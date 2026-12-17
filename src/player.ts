@@ -100,7 +100,9 @@ export class GamePlayer extends EventTarget {
     },{signal});
     document.addEventListener("visibilitychange",()=>{this.hidden=document.hidden;this.syncPause();},{signal});
     window.addEventListener("keydown",e=>{
-      if (e.code==="Escape" && this.host.matches(":focus-within")) this.setPaused(!this.userPaused);
+      if (e.code!=="Escape" || e.repeat || !this.host.matches(":focus-within")) return;
+      e.preventDefault();
+      this.setPaused(!this.userPaused);
     },{signal});
     this.restart();
   }

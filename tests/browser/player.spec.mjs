@@ -172,3 +172,38 @@ test("focused action button recovers when its keyup is missed",async({page})=>{
   });
   expect(result).toEqual({repeatHeld:false,cancelled:["cancelled"],freshPressed:true});
 });
+
+test("Space released after focus transfers to an action button clears the keyboard action",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  const observed=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
+    const {createGameInput}=await import("./_sdk/input/index.js");
+    const root=document.createElement("div"),scene=document.createElement("div");
+    root.append(scene);body.append(root);
+    const input=createGameInput({root,scene,config:{actions:["Jump"]},controls:"always"});
+    const button=root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
+    const emit=(target,type,code)=>target.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+    emit(root,"keydown","Space");
+    const held=input.readFrame().actions.action1.held;
+    button.focus();
+    emit(button,"keyup","Space");
+    const result=input.readFrame();
+    input.dispose();root.remove();
+    return {held,released:result.actions.action1.released,stillHeld:result.actions.action1.held};
+  });
+  expect(observed).toEqual({held:true,released:true,stillHeld:false});
+});
+test("repeating Escape in a focused toolbar only toggles pause once",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  await page.getByRole("button",{name:"Mute",exact:true}).focus();
+  await page.keyboard.down("Escape");
+  await expect(page.getByRole("button",{name:"Resume",exact:true})).toBeVisible();
+  await page.evaluate(()=>{
+    for(let i=0;i<5;i++) window.dispatchEvent(new KeyboardEvent("keydown",{code:"Escape",key:"Escape",repeat:true,bubbles:true,cancelable:true}));
+  });
+  await expect(page.getByRole("button",{name:"Resume",exact:true})).toBeVisible();
+  await page.keyboard.up("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeVisible();
+});

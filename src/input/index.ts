@@ -94,7 +94,16 @@ export class GameInput extends EventTarget {
       if (!isEditable(event.target)) options.root.focus({preventScroll:true});
     }, {signal});
     options.root.addEventListener("keydown", event => this.key(event, true), {signal});
-    window.addEventListener("keyup", event => this.key(event, false), {signal});
+    window.addEventListener("keyup", event => {
+      // Release button-origin keyboard actions regardless of the current focus.
+      // The main root handler cannot observe events originating in Shadow DOM.
+      if (event.code === "Space" || event.code === "Enter") {
+        for (let index = 0; index < (this.config.actions?.length ?? 0); index++) {
+          this.state.setAction(ACTION_IDS[index]!, "button-key:" + ACTION_IDS[index], false);
+        }
+      }
+      this.key(event, false);
+    }, {signal});
     // Keydowns may occur outside the game root while the host is paused.
     // Remember them without stealing input from the host controls.
     window.addEventListener("keydown", event => {
@@ -141,6 +150,13 @@ export class GameInput extends EventTarget {
     // Only its real keyup clears the suppression, including repeat events.
     if (!down && this.blockedKeys.delete(event.code)) {
       this.keys.delete(event.code);
+      // A keyup can arrive after focus moves to a virtual action button.
+      // The physical source must be released even when the key was blocked.
+      if (id) this.state.setAction(id, "key:" + event.code, false);
+      if (movement) {
+        const v = [...this.keys].reduce((sum, code) => ({ x: sum.x + (movementKeys[code]?.x ?? 0), y: sum.y + (movementKeys[code]?.y ?? 0) }), {x:0,y:0});
+        this.state.setMovement("keyboard", this.config.movement === "dpad" ? {x:Math.sign(v.x),y:Math.sign(v.y)} : v);
+      }
       event.preventDefault();
       return;
     }
@@ -250,8 +266,11 @@ export class GameInput extends EventTarget {
       button.addEventListener("keyup", e => {
         if (e.code!=="Space" && e.code!=="Enter") return;
         e.preventDefault(); e.stopPropagation();
+        // Keyboard releases are window-scoped because focus may have moved
+        // between the game root and a button while the key was held.
         this.keys.delete(e.code);
-        if (!this.blockedKeys.delete(e.code)) this.state.setAction(id,"button-key:"+id,false);
+        this.blockedKeys.delete(e.code);
+        this.state.setAction(id,"button-key:"+id,false);
       },{signal});
       button.addEventListener("blur",()=>this.state.setAction(id,"button-key:"+id,false,true),{signal});
     });
