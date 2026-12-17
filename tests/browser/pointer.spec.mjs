@@ -110,3 +110,39 @@ test("closed shadow scenes emit one tap and discard outside releases",async({pag
   expect(result.delta).toEqual({x:0,y:0});
   expect(result.taps.map(t=>t.pointerType)).toEqual(["mouse","touch"]);
 });
+
+test("detached input follows the scene across closed shadow mounts",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  const fixture=await page.evaluateHandle(async()=>{
+    const {createGameInput}=await import("./game/_sdk/input/index.js");
+    const root=document.createElement("div"),scene=document.createElement("div");
+    root.append(scene);
+    scene.style.cssText="width:160px;height:160px";
+    const input=createGameInput({root,scene,config:{camera:{type:"orbit"}}});
+    const taps=[];
+    input.addEventListener("tap",e=>taps.push(e.detail.x));
+    const host=document.createElement("div");
+    host.style.cssText="position:fixed;inset:0;z-index:100";
+    document.body.append(host);
+    return {host,root,input,taps};
+  });
+  try {
+    for(const depth of [1,2,0]){
+      await fixture.evaluate(({host,root},depth)=>{
+        host.replaceChildren();
+        let parent=host;
+        for(let i=0;i<depth;i++){
+          const child=document.createElement("div");
+          parent.append(child);
+          parent=child.attachShadow({mode:"closed"});
+        }
+        parent.append(root);
+      },depth);
+      await page.mouse.click(40+depth,50);
+    }
+    expect(await fixture.evaluate(({taps})=>taps)).toEqual([41,42,40]);
+  } finally {
+    await fixture.evaluate(({input,host})=>{input.dispose();host.remove();});
+    await fixture.dispose();
+  }
+});
