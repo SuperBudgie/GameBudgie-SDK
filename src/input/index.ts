@@ -235,10 +235,19 @@ export class GameInput extends EventTarget {
       const signal = this.abort.signal;
       button.addEventListener("pointerdown", e => {
         if (this.suspended || e.button !== 0) return;
-        e.preventDefault(); active.add(e.pointerId); button.setPointerCapture(e.pointerId);
-        button.dataset.held=""; this.state.setAction(id,"pointer:"+e.pointerId,true);
+        e.preventDefault();
+        active.add(e.pointerId);
+        button.dataset.held="";
+        this.state.setAction(id,"pointer:"+e.pointerId,true);
+        // Capture is best effort: some browser/device combinations reject
+        // capture during a mouse press in a touch-enabled browsing context.
+        try { button.setPointerCapture(e.pointerId); } catch (error) {
+          if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
+        }
       }, {signal});
       for (const type of ["pointerup","pointercancel","lostpointercapture"] as const) button.addEventListener(type,e=>release(e.pointerId,type!=="pointerup"),{signal});
+      // Release even if capture was unavailable and the pointer left the button.
+      for (const type of ["pointerup","pointercancel"] as const) window.addEventListener(type,e=>release(e.pointerId,type==="pointercancel"),{signal,capture:true});
       button.addEventListener("keydown", e => {
         if (e.code!=="Space" && e.code!=="Enter") return;
         e.stopPropagation();
