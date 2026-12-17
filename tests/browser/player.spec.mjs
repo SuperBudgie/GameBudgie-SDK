@@ -80,7 +80,7 @@ test("focused action button also suppresses repeats through pause and resume",as
     const {createGameInput}=await import("./_sdk/input/index.js");
     const root=document.createElement("div"),scene=document.createElement("div");root.append(scene);body.append(root);
     const input=createGameInput({root,scene,config:{actions:["Jump"]},controls:"always"});
-    const button=root.querySelector("[data-action='action1']") ?? root.querySelector("div").shadowRoot.querySelector("[data-action='action1']");
+    const button=root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
     const emit=(type,repeat=false)=>button.dispatchEvent(new KeyboardEvent(type,{code:"Enter",repeat,bubbles:true,cancelable:true}));
     emit("keydown");const first=input.readFrame();
     input.setSuspended(true);input.setSuspended(false);
