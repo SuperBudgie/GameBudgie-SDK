@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "canvas-demo",
+  "title": "Star Collector",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "input": {
+    "movement": "joystick",
+    "actions": [
+      "Boost"
+    ]
+  },
+  "translations": {
+    "es": {
+      "title": "Recolector de estrellas",
+      "actions": [
+        "Impulso"
+      ]
+    },
+    "zh-Hans": {
+      "title": "星星收集者",
+      "actions": [
+        "加速"
+      ]
+    }
+  }
+}

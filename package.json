@@ -1,0 +1,53 @@
+{
+  "name": "@gamebudgie/sdk",
+  "version": "0.1.0",
+  "description": "Engine-independent browser game SDK and static player",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./input": {
+      "types": "./dist/input/index.d.ts",
+      "import": "./dist/input/index.js"
+    },
+    "./player": {
+      "types": "./dist/player.d.ts",
+      "import": "./dist/player.js"
+    },
+    "./protocol": {
+      "types": "./dist/protocol.d.ts",
+      "import": "./dist/protocol.js"
+    },
+    "./i18n": {
+      "types": "./dist/i18n.d.ts",
+      "import": "./dist/i18n.js"
+    }
+  },
+  "bin": {
+    "gamebudgie": "./cli/gamebudgie.mjs"
+  },
+  "files": [
+    "dist",
+    "cli",
+    "templates",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepack": "npm run build",
+    "test:browser": "npm run build && playwright test"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3",
+    "@playwright/test": "1.56.1"
+  }
+}

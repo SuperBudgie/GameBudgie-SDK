@@ -1,0 +1,81 @@
+# GameBudgie SDK
+
+An engine-independent, Apache-2.0 browser game SDK for desktop, mobile and standalone static deployment. English is the official documentation and fallback UI language.
+
+**Status:** 0.1 development foundation; APIs are not yet stable. No platform account, backend, analytics or game engine is required.
+
+## Quick start
+
+Node.js 22+ is required for the development CLI.
+
+```sh
+npm install
+npm test
+node cli/gamebudgie.mjs create my-game
+node cli/gamebudgie.mjs dev my-game
+node cli/gamebudgie.mjs build my-game my-game-site
+node cli/gamebudgie.mjs pack my-game my-game-package
+```
+
+Open the URL printed by dev. The preview is a snapshot; restart the command after edits. Deploy the complete site directory to any HTTP(S) static host. Pack produces a portable game directory, not a ZIP archive. The output must be a new directory outside the source. The CLI copies compiled SDK files locally; it does not fetch CDN scripts. To test the 3D wireframe camera example, run `node cli/gamebudgie.mjs dev examples/camera-lab`.
+
+## Input
+
+```ts
+import { createGameSDK } from "@gamebudgie/sdk";
+const sdk = createGameSDK({ manifest });
+const input = sdk.createInput({ root, scene });
+sdk.ready();
+
+function update(dt: number) {
+  if (sdk.paused) return;
+  const frame = input.readFrame();
+  move(frame.movement.x, frame.movement.y, dt);
+  if (frame.actions.action1.pressed) jump();
+}
+```
+
+The manifest is the single source of input configuration. A game can omit all controls. The root is a positioned container; the scene is its child. For direct input only, skip creating input entirely. For the independent input API, import from `@gamebudgie/sdk/input`.
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "my-game",
+  "title": "My Game",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "input": {
+    "movement": "joystick",
+    "camera": { "type": "orbit" },
+    "actions": ["Jump", "Attack"]
+  },
+  "translations": {
+    "es": { "title": "Mi juego", "actions": ["Saltar", "Atacar"] }
+  }
+}
+```
+
+Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. Mobile action layout prioritizes the primary action rather than a physical controller diamond.
+
+## Audio and lifecycle
+
+```ts
+const unsubscribe = sdk.audio.onChange(({ volume, muted }) => {
+  setMasterVolume(muted ? 0 : volume);
+});
+sdk.addEventListener("pause", () => pauseGame());
+sdk.addEventListener("resume", () => resumeGame());
+sdk.addEventListener("dispose", () => destroyGame());
+```
+
+Read sdk.paused initially; a hosted game starts paused until the host state arrives. Stop simulation and audio while paused. The game owns mixing, playback and browser user-gesture audio unlocking. Local storage is game-ID namespaced and may be unavailable in third-party frames.
+
+## Internationalization
+
+The player uses BCP 47 locale tags, browser preference by default, per-field fallback to English, and direction-aware shell layout. Built-in catalogs: English, Spanish, Simplified Chinese. Add catalogs with registerMessages and set the player locale with setLocale. Game labels and titles are localized through manifest translations; game-specific content remains the developer's responsibility. Translated action arrays must retain the original count and order.
+
+## Deployment and security
+
+The generated same-origin player is for trusted developer-authored games only. For a production platform, use an isolated game origin and never enable trustedLocal for untrusted uploads. The iframe bridge checks source, exact origin, protocol version and per-load session. It is not an authorization boundary for competitive scores. No npm release is published yet.
+
+See [architecture and roadmap](docs/ARCHITECTURE.md) for contracts and remaining validation.

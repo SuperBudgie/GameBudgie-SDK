@@ -1,0 +1,35 @@
+import type { GameManifest, InputConfig } from "./protocol.js";
+const en = { pause: "Pause", resume: "Resume", restart: "Restart", mute: "Mute", unmute: "Unmute", volume: "Volume", fullscreen: "Fullscreen", share: "Share", copied: "Link copied", loading: "Loading game", error: "Game could not load", movement: "Movement", camera: "Camera", cameraJoystick: "Camera joystick", language: "Language" };
+export type Messages = typeof en;
+const catalogs = new Map<string, Partial<Messages>>([
+  ["en", en],
+  ["es", { pause:"Pausar", resume:"Continuar", restart:"Reiniciar", mute:"Silenciar", unmute:"Activar sonido", volume:"Volumen", fullscreen:"Pantalla completa", share:"Compartir", copied:"Enlace copiado", loading:"Cargando juego", error:"No se pudo cargar el juego", movement:"Movimiento", camera:"Cámara", cameraJoystick:"Control de cámara", language:"Idioma" }],
+  ["zh-Hans", { pause:"暂停", resume:"继续", restart:"重新开始", mute:"静音", unmute:"取消静音", volume:"音量", fullscreen:"全屏", share:"分享", copied:"链接已复制", loading:"正在加载游戏", error:"游戏加载失败", movement:"移动", camera:"镜头", cameraJoystick:"镜头摇杆", language:"语言" }]
+]);
+/** Canonicalize BCP 47 tags; invalid preferences fall back to English. */
+export function normalizeLocale(locale: string): string {
+  try { return Intl.getCanonicalLocales(locale)[0] ?? "en"; } catch { return "en"; }
+}
+export function localeChain(locale: string): string[] {
+  const canonical = normalizeLocale(locale);
+  const parsed = new Intl.Locale(canonical);
+  const maximized = parsed.maximize();
+  return [...new Set([canonical, parsed.baseName, parsed.script ? parsed.language + "-" + parsed.script : maximized.script ? parsed.language + "-" + maximized.script : parsed.language, parsed.language, "en"])];
+}
+export function registerMessages(locale: string, messages: Partial<Messages>): void {
+  const tag = Intl.getCanonicalLocales(locale)[0];
+  if (!tag) throw new Error("Invalid locale");
+  catalogs.set(tag, { ...catalogs.get(tag), ...messages });
+}
+export function messagesFor(locale: string): Messages {
+  return Object.assign({}, en, ...localeChain(locale).reverse().map(tag => catalogs.get(tag)));
+}
+export function localizedGame(manifest: GameManifest, locale: string): { title: string; input: InputConfig } {
+  const translations = new Map(Object.entries(manifest.translations ?? {}).map(([tag, value]) => [normalizeLocale(tag), value]));
+  const result = Object.assign({}, ...localeChain(locale).reverse().map(tag => translations.get(tag)));
+  return { title: result.title ?? manifest.title, input: { ...manifest.input, ...(result.actions ? { actions: result.actions } : {}) } };
+}
+export function textDirection(locale: string): "ltr" | "rtl" {
+  const script = new Intl.Locale(normalizeLocale(locale)).maximize().script;
+  return ["Arab", "Hebr", "Thaa", "Nkoo", "Adlm", "Syrc", "Rohg"].includes(script ?? "") ? "rtl" : "ltr";
+}
