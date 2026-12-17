@@ -72,3 +72,19 @@ test("cancel and pause release selection and restore panning",async({page})=>{
   await page.mouse.up();
   await expect.poll(position).not.toBe(initial);
 });
+
+test("Reset stays usable with the camera joystick visible",async({page},info)=>{
+  const {game,piece,select,drag}=await setup(page);
+  await page.getByRole("button",{name:"Camera joystick",exact:true}).click();
+  const joystick=game.locator(".cam");
+  await expect(joystick).toBeVisible();
+  await select(0);
+  await drag(0,0);
+  await expect(piece(0)).toHaveClass(/placed/);
+  const reset=game.getByRole("button",{name:"Reset",exact:true});
+  if(info.project.use.hasTouch) await reset.tap();
+  else await reset.click();
+  await expect(game.locator("output")).toHaveText("0 / 3");
+  await expect(game.locator(".placed")).toHaveCount(0);
+  await expect(joystick).toBeVisible();
+});
