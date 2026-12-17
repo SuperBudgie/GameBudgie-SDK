@@ -37,7 +37,7 @@ test("cancel never emits a normal release",()=>{
   state.cancel();
   const frame=state.readFrame();
   assert.deepEqual(frame.movement,{x:0,y:0});
-  assert.deepEqual(frame.edges,[{id:"action1",type:"cancelled"}]);
+  assert.deepEqual(frame.edges,[{id:"action1",type:"pressed"},{id:"action1",type:"cancelled"}]);
   assert.equal(frame.actions.action1.released,false);
   assert.equal(frame.camera.zoomDelta,0);
 });
