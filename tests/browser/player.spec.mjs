@@ -123,3 +123,52 @@ test("game storage is isolated from player audio preferences",async({page})=>{
   expect(observed.game).toEqual({level:12});
   expect(JSON.parse(observed.key)).toEqual({level:12});
 });
+
+test("missed keyup outside the iframe does not suppress a fresh keydown",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  const observed=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
+    const {createGameInput}=await import("./_sdk/input/index.js");
+    const root=document.createElement("div"),scene=document.createElement("div");
+    root.append(scene);body.append(root);
+    const input=createGameInput({root,scene,config:{movement:"joystick",actions:["Jump"]},controls:"never"});
+    const emit=(type,code,repeat=false)=>root.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,repeat,cancelable:true}));
+    emit("keydown","KeyW");emit("keydown","Space");
+    const initial=input.readFrame();
+    input.setSuspended(true);
+    // The corresponding keyup occurs in the host, never in this frame.
+    input.setSuspended(false);
+    emit("keydown","KeyW",true);emit("keydown","Space",true);
+    const repeated=input.readFrame();
+    emit("keydown","KeyW");emit("keydown","Space");
+    const fresh=input.readFrame();
+    input.dispose();root.remove();
+    return {
+      initial:{move:initial.movement.y,held:initial.actions.action1.held},
+      repeated:{move:repeated.movement.y,held:repeated.actions.action1.held,edges:repeated.edges.map(e=>e.type)},
+      fresh:{move:fresh.movement.y,pressed:fresh.actions.action1.pressed,held:fresh.actions.action1.held}
+    };
+  });
+  expect(observed.initial).toEqual({move:-1,held:true});
+  expect(observed.repeated).toEqual({move:0,held:false,edges:["cancelled"]});
+  expect(observed.fresh).toEqual({move:-1,pressed:true,held:true});
+});
+test("focused action button recovers when its keyup is missed",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  const result=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
+    const {createGameInput}=await import("./_sdk/input/index.js");
+    const root=document.createElement("div"),scene=document.createElement("div");
+    root.append(scene);body.append(root);
+    const input=createGameInput({root,scene,config:{actions:["Jump"]},controls:"always"});
+    const button=root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
+    const emit=repeat=>button.dispatchEvent(new KeyboardEvent("keydown",{code:"Enter",repeat,bubbles:true,cancelable:true}));
+    emit(false);input.readFrame();
+    input.setSuspended(true);input.setSuspended(false);
+    emit(true);const repeat=input.readFrame();
+    emit(false);const fresh=input.readFrame();
+    input.dispose();root.remove();
+    return {repeatHeld:repeat.actions.action1.held,cancelled:repeat.edges.map(e=>e.type),freshPressed:fresh.actions.action1.pressed};
+  });
+  expect(result).toEqual({repeatHeld:false,cancelled:["cancelled"],freshPressed:true});
+});
