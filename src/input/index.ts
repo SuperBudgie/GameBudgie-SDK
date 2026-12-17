@@ -49,6 +49,8 @@ export class GameInput extends EventTarget {
   private readonly overlay: HTMLDivElement;
   private readonly config: InputConfig;
   private readonly keys = new Set<string>();
+  /** Physical keys requiring an observed keyup after focus loss or pause. */
+  private readonly blockedKeys = new Set<string>();
   private readonly pointers = new Map<number, Point>();
   private readonly ignored = new Set<number>();
   private readonly cleanControls: (() => void)[] = [];
@@ -93,6 +95,15 @@ export class GameInput extends EventTarget {
     }, {signal});
     options.root.addEventListener("keydown", event => this.key(event, true), {signal});
     window.addEventListener("keyup", event => this.key(event, false), {signal});
+    // Keydowns may occur outside the game root while the host is paused.
+    // Remember them without stealing input from the host controls.
+    window.addEventListener("keydown", event => {
+      if (!this.suspended || isEditable(event.target)) return;
+      if ((this.config.movement && Object.hasOwn(movementKeys, event.code)) ||
+          actionKeys.includes(event.code === "ShiftRight" ? "ShiftLeft" : event.code)) {
+        this.blockedKeys.add(event.code);
+      }
+    }, {signal});
     options.root.addEventListener("focusout", event => {
       if (!(event.relatedTarget instanceof Node) || !options.root.contains(event.relatedTarget)) this.cancel();
     }, {signal});
@@ -121,11 +132,29 @@ export class GameInput extends EventTarget {
     this.overlay.classList.toggle("with-camera", visible);
   }
   private key(event: KeyboardEvent, down: boolean): void {
-    if (down && (this.suspended || isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey)) return;
     const movement = this.config.movement && Object.hasOwn(movementKeys,event.code) && movementKeys[event.code];
     const index = actionKeys.indexOf(event.code === "ShiftRight" ? "ShiftLeft" : event.code);
     const id = index >= 0 && index < (this.config.actions?.length ?? 0) ? ACTION_IDS[index] : undefined;
     if (!movement && !id) return;
+
+    // A held physical key is not a new press after pause, resume or blur.
+    // Only its real keyup clears the suppression, including repeat events.
+    if (!down && this.blockedKeys.delete(event.code)) {
+      this.keys.delete(event.code);
+      event.preventDefault();
+      return;
+    }
+    if (down && this.suspended) {
+      this.blockedKeys.add(event.code);
+      event.preventDefault();
+      return;
+    }
+    if (down && this.blockedKeys.has(event.code)) {
+      event.preventDefault();
+      return;
+    }
+    if (down && (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey)) return;
+
     if (down || this.keys.has(event.code)) event.preventDefault();
     if (down) this.keys.add(event.code); else this.keys.delete(event.code);
     if (movement) {
@@ -200,10 +229,18 @@ export class GameInput extends EventTarget {
       }, {signal});
       for (const type of ["pointerup","pointercancel","lostpointercapture"] as const) button.addEventListener(type,e=>release(e.pointerId,type!=="pointerup"),{signal});
       button.addEventListener("keydown", e => {
-        if (!this.suspended && (e.code==="Space" || e.code==="Enter")) { e.preventDefault(); e.stopPropagation(); this.state.setAction(id,"button-key:"+id,true); }
+        if (e.code!=="Space" && e.code!=="Enter") return;
+        e.preventDefault(); e.stopPropagation();
+        if (this.suspended) { this.blockedKeys.add(e.code); return; }
+        if (this.blockedKeys.has(e.code)) return;
+        this.keys.add(e.code);
+        this.state.setAction(id,"button-key:"+id,true);
       },{signal});
       button.addEventListener("keyup", e => {
-        if (e.code==="Space" || e.code==="Enter") { e.preventDefault(); e.stopPropagation(); this.state.setAction(id,"button-key:"+id,false); }
+        if (e.code!=="Space" && e.code!=="Enter") return;
+        e.preventDefault(); e.stopPropagation();
+        this.keys.delete(e.code);
+        if (!this.blockedKeys.delete(e.code)) this.state.setAction(id,"button-key:"+id,false);
       },{signal});
       button.addEventListener("blur",()=>this.state.setAction(id,"button-key:"+id,false,true),{signal});
     });
@@ -272,6 +309,7 @@ export class GameInput extends EventTarget {
     }
   }
   cancel(): void {
+    for (const code of this.keys) this.blockedKeys.add(code);
     this.keys.clear();
     this.state.cancel();
     for (const id of this.pointers.keys()) this.ignored.add(id);
@@ -281,7 +319,7 @@ export class GameInput extends EventTarget {
   dispose(): void {
     this.cancel(); this.abort.abort();
     for (const id of this.ignored) if (this.options.scene.hasPointerCapture(id)) this.options.scene.releasePointerCapture(id);
-    this.ignored.clear(); this.host.remove();
+    this.ignored.clear(); this.blockedKeys.clear(); this.host.remove();
     this.options.scene.style.touchAction=this.oldTouchAction;
     if (this.oldTabIndex===null) this.options.root.removeAttribute("tabindex"); else this.options.root.setAttribute("tabindex",this.oldTabIndex);
   }

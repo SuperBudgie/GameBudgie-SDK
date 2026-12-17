@@ -61,7 +61,9 @@ export class InputState {
   /** Cancel all active sources without producing normal release edges. */
   cancel(): void {
     this.moves.clear();
-    this.edges = [...this.buttons.keys()].map(id => ({ id, type: "cancelled" }));
+    // Preserve cancellation and other pending edges until the next readFrame.
+    // A second cancel must not erase an unconsumed cancellation.
+    for (const id of this.buttons.keys()) this.edges.push({ id, type: "cancelled" });
     this.buttons.clear(); this.clearCamera();
   }
   /** Consume transient edges and deltas once per game update. */

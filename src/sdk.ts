@@ -40,7 +40,8 @@ export class GameSDK extends EventTarget {
   constructor(private readonly options: SDKOptions) {
     super();
     validateManifest(options.manifest);
-    this.prefix="gamebudgie:"+options.manifest.id+":";
+    // Game data uses a distinct namespace from all player preferences.
+    this.prefix="gamebudgie:storage:"+options.manifest.id+":";
     const query=new URLSearchParams(location.search);
     const origin=query.get("gbParent"),session=query.get("gbSession");
     if (window.parent!==window && origin && session) {

@@ -65,3 +65,32 @@ test("volume validation rejects NaN and out of range",()=>{
   assert.equal(isAudioState({volume:.5,muted:true}),true);
   for(const volume of [NaN,Infinity,-1,1.1,"1"]) assert.equal(isAudioState({volume,muted:false}),false);
 });
+
+test("a second cancellation preserves pending cancelled edges",()=>{
+  const state=new InputState();
+  state.setAction("action1","keyboard",true);
+  state.cancel();
+  state.cancel();
+  const frame=state.readFrame();
+  assert.deepEqual(frame.edges,[
+    {id:"action1",type:"pressed"},
+    {id:"action1",type:"cancelled"}
+  ]);
+  assert.equal(frame.actions.action1.held,false);
+  assert.equal(frame.actions.action1.released,false);
+  assert.deepEqual(state.readFrame().edges,[]);
+});
+test("cancellation retains earlier ordered short taps",()=>{
+  const state=new InputState();
+  state.setAction("action1","keyboard",true);
+  state.setAction("action1","keyboard",false);
+  state.setAction("action2","keyboard",true);
+  state.cancel();
+  state.cancel();
+  assert.deepEqual(state.readFrame().edges,[
+    {id:"action1",type:"pressed"},
+    {id:"action1",type:"released"},
+    {id:"action2",type:"pressed"},
+    {id:"action2",type:"cancelled"}
+  ]);
+});

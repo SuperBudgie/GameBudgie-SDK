@@ -38,3 +38,88 @@ test("locale follows browser preferences and falls back",async({browser})=>{
     await expect(page.getByText("Recolector de estrellas",{exact:true})).toBeVisible();
   }finally{await context.close();}
 });
+
+test("held keyboard input requires physical keyup after resume",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  const observed=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
+    const {createGameInput}=await import("./_sdk/input/index.js");
+    const root=document.createElement("div"),scene=document.createElement("div");
+    root.append(scene);body.append(root);
+    const input=createGameInput({root,scene,config:{movement:"joystick",actions:["Jump"]},controls:"never"});
+    const emit=(type,code,repeat=false)=>root.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,repeat,cancelable:true}));
+    const read=()=>input.readFrame();
+    emit("keydown","Space");emit("keydown","KeyW");
+    const started=read();
+    input.setSuspended(true);
+    input.setSuspended(false);
+    // Browsers can continue dispatching repeat keydown while the key remains down.
+    emit("keydown","Space",true);emit("keydown","KeyW",true);
+    const repeated=read();
+    emit("keyup","Space");emit("keyup","KeyW");
+    const afterRelease=read();
+    emit("keydown","Space");emit("keydown","KeyW");
+    const fresh=read();
+    input.dispose();root.remove();
+    return {
+      started:{action:started.actions.action1.held,up:started.movement.y},
+      repeated:{action:repeated.actions.action1.held,up:repeated.movement.y,edges:repeated.edges.map(edge=>edge.type)},
+      afterRelease:{action:afterRelease.actions.action1.held,up:afterRelease.movement.y},
+      fresh:{action:fresh.actions.action1.pressed,up:fresh.movement.y}
+    };
+  });
+  expect(observed.started).toEqual({action:true,up:-1});
+  expect(observed.repeated).toEqual({action:false,up:0,edges:["cancelled"]});
+  expect(observed.afterRelease).toEqual({action:false,up:0});
+  expect(observed.fresh).toEqual({action:true,up:-1});
+});
+test("focused action button also suppresses repeats through pause and resume",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  const result=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
+    const {createGameInput}=await import("./_sdk/input/index.js");
+    const root=document.createElement("div"),scene=document.createElement("div");root.append(scene);body.append(root);
+    const input=createGameInput({root,scene,config:{actions:["Jump"]},controls:"always"});
+    const button=root.querySelector("[data-action='action1']") ?? root.querySelector("div").shadowRoot.querySelector("[data-action='action1']");
+    const emit=(type,repeat=false)=>button.dispatchEvent(new KeyboardEvent(type,{code:"Enter",repeat,bubbles:true,cancelable:true}));
+    emit("keydown");const first=input.readFrame();
+    input.setSuspended(true);input.setSuspended(false);
+    emit("keydown",true);const repeat=input.readFrame();
+    emit("keyup");const release=input.readFrame();
+    emit("keydown");const fresh=input.readFrame();
+    input.dispose();root.remove();
+    return {first:first.actions.action1.held,repeat:repeat.actions.action1.held,edges:repeat.edges.map(e=>e.type),released:release.actions.action1.released,fresh:fresh.actions.action1.pressed};
+  });
+  expect(result).toEqual({first:true,repeat:false,edges:["cancelled"],released:false,fresh:true});
+});
+test("game storage is isolated from player audio preferences",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  const observed=await page.evaluate(async()=>{
+    const {createGameSDK}=await import("./game/_sdk/sdk.js");
+    const preference={volume:.4,muted:true};
+    const original=localStorage.getItem("gamebudgie:player:audio");
+    const key="gamebudgie:storage:player:audio";
+    const prior=localStorage.getItem(key);
+    try{
+      localStorage.setItem("gamebudgie:player:audio",JSON.stringify(preference));
+      const sdk=createGameSDK({manifest:{schemaVersion:1,id:"player",title:"Player",version:"1",entry:"index.html"}});
+      try {
+        sdk.storage.set("audio",{level:12});
+        return {
+          player:JSON.parse(localStorage.getItem("gamebudgie:player:audio")),
+          game:sdk.storage.get("audio"),
+          key:localStorage.getItem(key)
+        };
+      } finally { sdk.dispose(); }
+    }finally{
+      if(original===null)localStorage.removeItem("gamebudgie:player:audio");
+      else localStorage.setItem("gamebudgie:player:audio",original);
+      if(prior===null)localStorage.removeItem(key);
+      else localStorage.setItem(key,prior);
+    }
+  });
+  expect(observed.player).toEqual({volume:.4,muted:true});
+  expect(observed.game).toEqual({level:12});
+  expect(JSON.parse(observed.key)).toEqual({level:12});
+});
