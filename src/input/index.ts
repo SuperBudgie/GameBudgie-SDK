@@ -43,6 +43,13 @@ const movementKeys: Record<string, Vector2> = {
 const actionKeys = ["Space","ShiftLeft","KeyJ","KeyE"];
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof Element && !!target.closest("input,textarea,select,button,[contenteditable]:not([contenteditable=false])");
+function capturePointer(element: HTMLElement, id: number): void {
+  // Some touch-enabled browsers reject capture for mouse input.
+  // Window listeners still handle releases outside the control.
+  try { element.setPointerCapture(id); } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
+  }
+}
 interface KeyBinding {
   /** Undefined for a movement key. */
   action?: ActionId;
@@ -62,6 +69,7 @@ export class GameInput extends EventTarget {
   private readonly ignored = new Set<number>();
   private readonly cleanControls: (() => void)[] = [];
   private cameraStick?: HTMLDivElement;
+  private stopSceneReleases?: () => void;
   private resetCameraStick?: () => void;
   private actionsPanel?: HTMLDivElement;
   private suspended = false;
@@ -194,6 +202,11 @@ export class GameInput extends EventTarget {
     };
     this.cleanControls.push(reset);
     if (camera) this.resetCameraStick = reset;
+    for (const type of ["pointerup","pointercancel"] as const) {
+      window.addEventListener(type,e=>{
+        if (e.pointerId === active) reset();
+      },{signal:this.abort.signal,capture:true});
+    }
     const update = (e: PointerEvent) => {
       const rect = el.getBoundingClientRect();
       const radius = Math.max(1, rect.width * .32);
@@ -213,7 +226,7 @@ export class GameInput extends EventTarget {
     const signal = this.abort.signal;
     el.addEventListener("pointerdown", e => {
       if (this.suspended || active !== undefined || e.button !== 0 || (camera && !this.state.cameraEnabled)) return;
-      e.preventDefault(); active=e.pointerId; el.setPointerCapture(e.pointerId); update(e);
+      e.preventDefault(); active=e.pointerId; capturePointer(el,e.pointerId); update(e);
     }, {signal});
     el.addEventListener("pointermove", e => { if (e.pointerId === active) update(e); }, {signal});
     for (const type of ["pointerup","pointercancel","lostpointercapture"] as const) el.addEventListener(type, e => { if (e.pointerId === active) reset(); }, {signal});
@@ -239,11 +252,7 @@ export class GameInput extends EventTarget {
         active.add(e.pointerId);
         button.dataset.held="";
         this.state.setAction(id,"pointer:"+e.pointerId,true);
-        // Capture is best effort: some browser/device combinations reject
-        // capture during a mouse press in a touch-enabled browsing context.
-        try { button.setPointerCapture(e.pointerId); } catch (error) {
-          if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
-        }
+        capturePointer(button,e.pointerId);
       }, {signal});
       for (const type of ["pointerup","pointercancel","lostpointercapture"] as const) button.addEventListener(type,e=>release(e.pointerId,type!=="pointerup"),{signal});
       // Release even if capture was unavailable and the pointer left the button.
@@ -277,10 +286,13 @@ export class GameInput extends EventTarget {
       return a && b ? Math.hypot(a.x-b.x,a.y-b.y) : 0;
     };
     scene.addEventListener("pointerdown",e=>{
-      if (this.suspended || !this.state.cameraEnabled || this.ignored.has(e.pointerId) || e.button!==0 || isEditable(e.target)) return;
+      // A new press may reuse an ID whose release was lost on blur.
+      this.ignored.delete(e.pointerId);
+      if (this.suspended || !this.state.cameraEnabled || e.button!==0 || isEditable(e.target)) return;
+      if (!this.pointers.size) watchReleases();
       this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,dragged:false});
       if (this.pointers.size>1) this.multi=true;
-      scene.setPointerCapture(e.pointerId);
+      capturePointer(scene,e.pointerId);
     },{signal});
     scene.addEventListener("pointermove",e=>{
       const p=this.pointers.get(e.pointerId);
@@ -305,10 +317,51 @@ export class GameInput extends EventTarget {
       if (!p) return;
       const tap=!cancelled && !p.dragged && !this.multi && Math.hypot(e.clientX-p.startX,e.clientY-p.startY)<6 && this.state.cameraEnabled;
       this.pointers.delete(e.pointerId);
-      if (!this.pointers.size) this.multi=false;
+      if (!this.pointers.size) {
+        this.multi=false;
+        stopWatching();
+      }
       if (tap) {
         const rect=scene.getBoundingClientRect();
         this.dispatchEvent(new CustomEvent("tap",{detail:{x:e.clientX-rect.left,y:e.clientY-rect.top,pointerType:e.pointerType}}));
+      }
+    };
+    // Input may be created detached or moved between games' shadow trees.
+    // Resolve the current boundaries on the first press of each gesture.
+    let releases: AbortController | undefined;
+    const stopWatching = () => {
+      releases?.abort();
+      releases=undefined;
+    };
+    this.stopSceneReleases=stopWatching;
+    this.cleanControls.push(stopWatching);
+    const watchReleases = () => {
+      stopWatching();
+      releases=new AbortController();
+      const signal=releases.signal;
+      // A closed shadow tree hides the scene from outer listeners. Check each
+      // boundary from its own tree, where the next host or scene is visible.
+      const watchOutside = (scope: Window | ShadowRoot, child: Element) => {
+        for (const type of ["pointerup","pointercancel"] as const) {
+          scope.addEventListener(type,(event: Event)=>{
+            if (!event.composedPath().includes(child)) end(event as PointerEvent,true);
+          },{signal,capture:true});
+        }
+      };
+      let child: Element = scene;
+      let tree = child.getRootNode();
+      while (tree instanceof ShadowRoot) {
+        watchOutside(tree,child);
+        child = tree.host;
+        tree = child.getRootNode();
+      }
+      watchOutside(window,child);
+      // A release directly on a host never enters its shadow tree. By bubble
+      // time any legitimate scene release has already consumed its pointer.
+      if (child !== scene) {
+        for (const type of ["pointerup","pointercancel"] as const) {
+          window.addEventListener(type,e=>end(e,true),{signal});
+        }
       }
     };
     scene.addEventListener("pointerup",e=>end(e,false),{signal});
@@ -329,6 +382,7 @@ export class GameInput extends EventTarget {
       for (const id of this.pointers.keys()) this.ignored.add(id);
       this.pointers.clear(); this.multi=false;
       // Do not transfer ownership of an already captured gesture.
+      this.stopSceneReleases?.();
       this.resetCameraStick?.();
     }
   }
