@@ -321,12 +321,29 @@ export class GameInput extends EventTarget {
         this.dispatchEvent(new CustomEvent("tap",{detail:{x:e.clientX-rect.left,y:e.clientY-rect.top,pointerType:e.pointerType}}));
       }
     };
-    // Without capture a release can land on a sibling. End the gesture
-    // without reporting an off-scene release as a tap.
-    for (const type of ["pointerup","pointercancel"] as const) {
-      window.addEventListener(type,e=>{
-        if (!e.composedPath().includes(scene)) end(e,true);
-      },{signal,capture:true});
+    // A closed shadow tree hides the scene from outer listeners. Check each
+    // boundary from its own tree, where the next host or scene is visible.
+    const watchOutside = (scope: Window | ShadowRoot, child: Element) => {
+      for (const type of ["pointerup","pointercancel"] as const) {
+        scope.addEventListener(type,(event: Event)=>{
+          if (!event.composedPath().includes(child)) end(event as PointerEvent,true);
+        },{signal,capture:true});
+      }
+    };
+    let child: Element = scene;
+    let tree = child.getRootNode();
+    while (tree instanceof ShadowRoot) {
+      watchOutside(tree,child);
+      child = tree.host;
+      tree = child.getRootNode();
+    }
+    watchOutside(window,child);
+    // A release directly on a host never enters its shadow tree. By bubble
+    // time any legitimate scene release has already consumed its pointer.
+    if (child !== scene) {
+      for (const type of ["pointerup","pointercancel"] as const) {
+        window.addEventListener(type,e=>end(e,true),{signal});
+      }
     }
     scene.addEventListener("pointerup",e=>end(e,false),{signal});
     scene.addEventListener("pointercancel",e=>end(e,true),{signal});

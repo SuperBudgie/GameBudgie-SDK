@@ -67,3 +67,46 @@ test("sticks and scene recover when capture fails and release lands elsewhere",a
   expect(result.fresh.camera.rotateDelta.x).toBeGreaterThan(0);
   expect(result.taps).toBe(0);
 });
+
+test("closed shadow scenes emit one tap and discard outside releases",async({page})=>{
+  await page.goto("http://127.0.0.1:4173");
+  const host=await page.evaluateHandle(async()=>{
+    const {createGameInput}=await import("./game/_sdk/input/index.js");
+    const host=document.createElement("div");
+    host.style.cssText="position:fixed;inset:0;z-index:100";
+    document.body.append(host);
+    const root=document.createElement("div"),scene=document.createElement("div");
+    host.attachShadow({mode:"closed"}).append(root);
+    scene.style.cssText="width:160px;height:160px";
+    root.append(scene);
+    const input=createGameInput({root,scene,config:{camera:{type:"orbit"}}});
+    host.taps=[];
+    input.addEventListener("tap",e=>host.taps.push(e.detail));
+    host.fixture={root,scene,input};
+    return host;
+  });
+  await page.mouse.click(40,50);
+  expect(await host.evaluate(el=>el.taps)).toEqual([{x:40,y:50,pointerType:"mouse"}]);
+  const result=await host.evaluate(el=>{
+    const {root,scene,input}=el.fixture;
+    scene.setPointerCapture=()=>{throw new DOMException("Unavailable","NotFoundError");};
+    const emit=(target,type,id,x=40)=>target.dispatchEvent(new PointerEvent(type,{
+      bubbles:true,composed:true,pointerType:"touch",pointerId:id,clientX:x,clientY:50
+    }));
+    for(const [id,target] of [root,el,document.body].entries()){
+      emit(scene,"pointerdown",id+2);
+      emit(target,"pointerup",id+2);
+      emit(scene,"pointermove",id+2,100);
+    }
+    emit(scene,"pointerdown",6);
+    emit(scene,"pointercancel",6);
+    emit(scene,"pointerdown",7);
+    emit(scene,"pointerup",7);
+    const delta=input.readFrame().camera.rotateDelta;
+    input.dispose();
+    el.remove();
+    return {delta,taps:el.taps};
+  });
+  expect(result.delta).toEqual({x:0,y:0});
+  expect(result.taps.map(t=>t.pointerType)).toEqual(["mouse","touch"]);
+});
