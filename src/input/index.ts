@@ -43,6 +43,13 @@ const movementKeys: Record<string, Vector2> = {
 const actionKeys = ["Space","ShiftLeft","KeyJ","KeyE"];
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof Element && !!target.closest("input,textarea,select,button,[contenteditable]:not([contenteditable=false])");
+function capturePointer(element: HTMLElement, id: number): void {
+  // Some touch-enabled browsers reject capture for mouse input.
+  // Window listeners still handle releases outside the control.
+  try { element.setPointerCapture(id); } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
+  }
+}
 interface KeyBinding {
   /** Undefined for a movement key. */
   action?: ActionId;
@@ -194,6 +201,11 @@ export class GameInput extends EventTarget {
     };
     this.cleanControls.push(reset);
     if (camera) this.resetCameraStick = reset;
+    for (const type of ["pointerup","pointercancel"] as const) {
+      window.addEventListener(type,e=>{
+        if (e.pointerId === active) reset();
+      },{signal:this.abort.signal,capture:true});
+    }
     const update = (e: PointerEvent) => {
       const rect = el.getBoundingClientRect();
       const radius = Math.max(1, rect.width * .32);
@@ -213,7 +225,7 @@ export class GameInput extends EventTarget {
     const signal = this.abort.signal;
     el.addEventListener("pointerdown", e => {
       if (this.suspended || active !== undefined || e.button !== 0 || (camera && !this.state.cameraEnabled)) return;
-      e.preventDefault(); active=e.pointerId; el.setPointerCapture(e.pointerId); update(e);
+      e.preventDefault(); active=e.pointerId; capturePointer(el,e.pointerId); update(e);
     }, {signal});
     el.addEventListener("pointermove", e => { if (e.pointerId === active) update(e); }, {signal});
     for (const type of ["pointerup","pointercancel","lostpointercapture"] as const) el.addEventListener(type, e => { if (e.pointerId === active) reset(); }, {signal});
@@ -239,11 +251,7 @@ export class GameInput extends EventTarget {
         active.add(e.pointerId);
         button.dataset.held="";
         this.state.setAction(id,"pointer:"+e.pointerId,true);
-        // Capture is best effort: some browser/device combinations reject
-        // capture during a mouse press in a touch-enabled browsing context.
-        try { button.setPointerCapture(e.pointerId); } catch (error) {
-          if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error;
-        }
+        capturePointer(button,e.pointerId);
       }, {signal});
       for (const type of ["pointerup","pointercancel","lostpointercapture"] as const) button.addEventListener(type,e=>release(e.pointerId,type!=="pointerup"),{signal});
       // Release even if capture was unavailable and the pointer left the button.
@@ -277,10 +285,12 @@ export class GameInput extends EventTarget {
       return a && b ? Math.hypot(a.x-b.x,a.y-b.y) : 0;
     };
     scene.addEventListener("pointerdown",e=>{
-      if (this.suspended || !this.state.cameraEnabled || this.ignored.has(e.pointerId) || e.button!==0 || isEditable(e.target)) return;
+      // A new press may reuse an ID whose release was lost on blur.
+      this.ignored.delete(e.pointerId);
+      if (this.suspended || !this.state.cameraEnabled || e.button!==0 || isEditable(e.target)) return;
       this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,dragged:false});
       if (this.pointers.size>1) this.multi=true;
-      scene.setPointerCapture(e.pointerId);
+      capturePointer(scene,e.pointerId);
     },{signal});
     scene.addEventListener("pointermove",e=>{
       const p=this.pointers.get(e.pointerId);
@@ -311,6 +321,13 @@ export class GameInput extends EventTarget {
         this.dispatchEvent(new CustomEvent("tap",{detail:{x:e.clientX-rect.left,y:e.clientY-rect.top,pointerType:e.pointerType}}));
       }
     };
+    // Without capture a release can land on a sibling. End the gesture
+    // without reporting an off-scene release as a tap.
+    for (const type of ["pointerup","pointercancel"] as const) {
+      window.addEventListener(type,e=>{
+        if (!e.composedPath().includes(scene)) end(e,true);
+      },{signal,capture:true});
+    }
     scene.addEventListener("pointerup",e=>end(e,false),{signal});
     scene.addEventListener("pointercancel",e=>end(e,true),{signal});
     scene.addEventListener("lostpointercapture",e=>end(e,true),{signal});
