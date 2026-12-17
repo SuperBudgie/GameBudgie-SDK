@@ -1,0 +1,16 @@
+import {defineConfig,devices} from "@playwright/test";
+export default defineConfig({
+  testDir:"./tests/browser",
+  timeout:30000,
+  use:{headless:true},
+  projects:[
+    {name:"chromium",use:{...devices["Desktop Chrome"]}},
+    {name:"mobile-chromium",use:{...devices["Pixel 7"]}},
+    {name:"webkit",use:{...devices["Desktop Safari"]}},
+    {name:"firefox",use:{...devices["Desktop Firefox"]}}
+  ],
+  webServer:[
+    {command:"node cli/gamebudgie.mjs dev templates/canvas 4173",url:"http://127.0.0.1:4173",reuseExistingServer:false},
+    {command:"node cli/gamebudgie.mjs dev examples/camera-lab 4174",url:"http://127.0.0.1:4174",reuseExistingServer:false}
+  ]
+});

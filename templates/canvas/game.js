@@ -24,8 +24,8 @@ function chime(){
 }
 const unsubscribe=sdk.audio.onChange(applyAudio);
 root.addEventListener("pointerdown",unlock);root.addEventListener("keydown",unlock);
-sdk.addEventListener("pause",()=>{applyAudio();audio?.suspend().catch(()=>{});});
-sdk.addEventListener("resume",()=>{applyAudio();audio?.resume().catch(()=>{});last=0;});
+sdk.addEventListener("pause",()=>{cancelAnimationFrame(raf);applyAudio();audio?.suspend().catch(()=>{});});
+sdk.addEventListener("resume",()=>{applyAudio();audio?.resume().catch(()=>{});last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);});
 sdk.addEventListener("dispose",()=>{cancelAnimationFrame(raf);unsubscribe();audio?.close().catch(()=>{});});
 function frame(now){
   const dt=Math.min(.05,(now-(last||now))/1000);last=now;
@@ -33,7 +33,7 @@ function frame(now){
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   if(!sdk.paused){
-    const state=input.readFrame(),speed=state.actions.action1.held?.55:.28;
+    const state=input.readFrame(),speed=state.actions.action1.held ? .55 : .28;
     player.x=Math.max(.04,Math.min(.96,player.x+state.movement.x*speed*dt));
     player.y=Math.max(.06,Math.min(.94,player.y+state.movement.y*speed*dt));
     if(Math.hypot((player.x-star.x)*w,(player.y-star.y)*h)<26){
@@ -50,4 +50,4 @@ function frame(now){
   ctx.fillStyle="white";ctx.font="600 18px system-ui";ctx.fillText("★ "+collected+" / "+score,16,28);
   raf=requestAnimationFrame(frame);
 }
-sdk.ready();raf=requestAnimationFrame(frame);
+sdk.ready();if(!sdk.paused)raf=requestAnimationFrame(frame);

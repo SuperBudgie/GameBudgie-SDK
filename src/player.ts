@@ -82,6 +82,7 @@ export class GamePlayer extends EventTarget {
         this.ready=true;this.failed=false;clearTimeout(this.timer);this.render();this.sendState();this.dispatchEvent(new Event("ready"));
       }
       if (e.data.type==="result") this.dispatchEvent(new CustomEvent("result",{detail:e.data.payload}));
+      if (e.data.type==="pause-request") this.setPaused(!this.userPaused);
     },{signal});
     this.pauseButton.addEventListener("click",()=>this.setPaused(!this.userPaused),{signal});
     this.restartButton.addEventListener("click",()=>this.restart(),{signal});
@@ -126,7 +127,7 @@ export class GamePlayer extends EventTarget {
   restart():void {
     if (this.session) this.send("dispose");
     clearTimeout(this.timer);
-    this.session=crypto.randomUUID();
+    this.session=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,"0")).join("");
     this.ready=false;this.failed=false;this.userPaused=false;this.state={...this.state,paused:this.hidden};
     const url=new URL(this.entry);url.searchParams.set("gbParent",location.origin);url.searchParams.set("gbSession",this.session);
     this.iframe.src=url.href;this.render();

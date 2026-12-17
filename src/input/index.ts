@@ -53,6 +53,7 @@ export class GameInput extends EventTarget {
   private readonly ignored = new Set<number>();
   private readonly cleanControls: (() => void)[] = [];
   private cameraStick?: HTMLDivElement;
+  private resetCameraStick?: () => void;
   private actionsPanel?: HTMLDivElement;
   private suspended = false;
   private multi = false;
@@ -114,14 +115,14 @@ export class GameInput extends EventTarget {
   }
   setCameraJoystickVisible(visible: boolean): void {
     if (!this.cameraStick) return;
-    if (!visible) this.cleanControls.forEach(clean => clean());
+    if (!visible) this.resetCameraStick?.();
     this.cameraStick.hidden = !visible;
     this.cameraStick.style.display = visible ? "" : "none";
     this.overlay.classList.toggle("with-camera", visible);
   }
   private key(event: KeyboardEvent, down: boolean): void {
     if (down && (this.suspended || isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey)) return;
-    const movement = this.config.movement && movementKeys[event.code];
+    const movement = this.config.movement && Object.hasOwn(movementKeys,event.code) && movementKeys[event.code];
     const index = actionKeys.indexOf(event.code === "ShiftRight" ? "ShiftLeft" : event.code);
     const id = index >= 0 && index < (this.config.actions?.length ?? 0) ? ACTION_IDS[index] : undefined;
     if (!movement && !id) return;
@@ -152,6 +153,7 @@ export class GameInput extends EventTarget {
       else this.state.setMovement("touch", {x:0,y:0});
     };
     this.cleanControls.push(reset);
+    if (camera) this.resetCameraStick = reset;
     const update = (e: PointerEvent) => {
       const rect = el.getBoundingClientRect();
       const radius = Math.max(1, rect.width * .32);
@@ -214,7 +216,7 @@ export class GameInput extends EventTarget {
       return a && b ? Math.hypot(a.x-b.x,a.y-b.y) : 0;
     };
     scene.addEventListener("pointerdown",e=>{
-      if (this.suspended || !this.state.cameraEnabled || e.button!==0 || isEditable(e.target)) return;
+      if (this.suspended || !this.state.cameraEnabled || this.ignored.has(e.pointerId) || e.button!==0 || isEditable(e.target)) return;
       this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,dragged:false});
       if (this.pointers.size>1) this.multi=true;
       scene.setPointerCapture(e.pointerId);
@@ -266,7 +268,7 @@ export class GameInput extends EventTarget {
       for (const id of this.pointers.keys()) this.ignored.add(id);
       this.pointers.clear(); this.multi=false;
       // Do not transfer ownership of an already captured gesture.
-      this.cleanControls[ this.config.movement ? 1 : 0 ]?.();
+      this.resetCameraStick?.();
     }
   }
   cancel(): void {

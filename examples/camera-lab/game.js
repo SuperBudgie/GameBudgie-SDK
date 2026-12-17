@@ -9,7 +9,8 @@ const edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[
 scene.addEventListener("pointerdown",e=>{if(locked){drag={id:e.pointerId,x:e.clientX,y:e.clientY};scene.setPointerCapture(e.pointerId);}});
 scene.addEventListener("pointermove",e=>{if(drag?.id===e.pointerId){offset.x+=e.clientX-drag.x;offset.y+=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;}});
 for(const type of ["pointerup","pointercancel","lostpointercapture"])scene.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=undefined;});
-sdk.addEventListener("pause",()=>{drag=undefined;});
+sdk.addEventListener("pause",()=>{drag=undefined;cancelAnimationFrame(raf);});
+sdk.addEventListener("resume",()=>{last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);});
 sdk.addEventListener("dispose",()=>cancelAnimationFrame(raf));
 function project([x,y,z],w,h){
   const xx=x*Math.cos(yaw)-z*Math.sin(yaw),zz=x*Math.sin(yaw)+z*Math.cos(yaw);
@@ -39,4 +40,4 @@ function frame(now){
   ctx.fillStyle="white";ctx.font="16px system-ui";ctx.fillText(locked?"Camera locked • drag object":"Drag to orbit • pinch / wheel to zoom",12,25);
   raf=requestAnimationFrame(frame);
 }
-sdk.ready();raf=requestAnimationFrame(frame);
+sdk.ready();if(!sdk.paused)raf=requestAnimationFrame(frame);

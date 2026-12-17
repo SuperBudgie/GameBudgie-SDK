@@ -1,4 +1,4 @@
-import { isEnvelope, isHostState, PROTOCOL_VERSION, type AudioState, type GameManifest, type HostState } from "./protocol.js";
+import { validateManifest, isEnvelope, isHostState, PROTOCOL_VERSION, type AudioState, type GameManifest, type HostState } from "./protocol.js";
 import { normalizeLocale, localizedGame } from "./i18n.js";
 import { createGameInput, type GameInput, type InputOptions } from "./input/index.js";
 export interface SDKOptions { manifest: GameManifest; locale?: string }
@@ -39,6 +39,7 @@ export class GameSDK extends EventTarget {
   };
   constructor(private readonly options: SDKOptions) {
     super();
+    validateManifest(options.manifest);
     this.prefix="gamebudgie:"+options.manifest.id+":";
     const query=new URLSearchParams(location.search);
     const origin=query.get("gbParent"),session=query.get("gbSession");
@@ -52,6 +53,9 @@ export class GameSDK extends EventTarget {
       if (!this.host || event.source!==window.parent || event.origin!==this.host.origin || !isEnvelope(event.data,this.host.session)) return;
       if (event.data.type==="state" && isHostState(event.data.payload)) this.applyHost(event.data.payload);
       if (event.data.type==="dispose") this.dispose();
+    },{signal});
+    window.addEventListener("keydown",event=>{
+      if (event.code==="Escape" && !event.repeat && this.host) { event.preventDefault();this.send("pause-request"); }
     },{signal});
     document.addEventListener("visibilitychange",()=>{
       this.localHidden=document.hidden;this.updatePause();
