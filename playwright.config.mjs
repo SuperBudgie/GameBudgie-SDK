@@ -10,6 +10,7 @@ export default defineConfig({
     {name:"firefox",use:{...devices["Desktop Firefox"]}}
   ],
   webServer:[
+    {command:"node cli/gamebudgie.mjs dev examples/orbit-match 4175",url:"http://127.0.0.1:4175",reuseExistingServer:false},
     {command:"node cli/gamebudgie.mjs dev templates/canvas 4173",url:"http://127.0.0.1:4173",reuseExistingServer:false},
     {command:"node cli/gamebudgie.mjs dev examples/camera-lab 4174",url:"http://127.0.0.1:4174",reuseExistingServer:false}
   ]
