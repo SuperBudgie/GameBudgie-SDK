@@ -150,8 +150,14 @@ export class GameInput extends EventTarget {
       return;
     }
     if (down && this.blockedKeys.has(event.code)) {
-      event.preventDefault();
-      return;
+      if (event.repeat) {
+        // A repeat is still part of the press that was cancelled.
+        event.preventDefault();
+        return;
+      }
+      // A non-repeating keydown is a fresh press, even when its previous
+      // keyup was delivered only to the parent page (outside this iframe).
+      this.blockedKeys.delete(event.code);
     }
     if (down && (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey)) return;
 
@@ -232,7 +238,12 @@ export class GameInput extends EventTarget {
         if (e.code!=="Space" && e.code!=="Enter") return;
         e.preventDefault(); e.stopPropagation();
         if (this.suspended) { this.blockedKeys.add(e.code); return; }
-        if (this.blockedKeys.has(e.code)) return;
+        if (this.blockedKeys.has(e.code)) {
+          if (e.repeat) return;
+          // A new keyboard press on a focused action button must also
+          // recover if the release happened outside the game iframe.
+          this.blockedKeys.delete(e.code);
+        }
         this.keys.add(e.code);
         this.state.setAction(id,"button-key:"+id,true);
       },{signal});
