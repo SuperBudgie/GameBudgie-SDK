@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "orbit-match",
+  "title": "Orbit Match",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "input": {
+    "camera": {
+      "type": "pan-zoom"
+    }
+  },
+  "translations": {
+    "es": {
+      "title": "Órbitas gemelas"
+    },
+    "zh-Hans": {
+      "title": "星轨配对"
+    }
+  }
+}

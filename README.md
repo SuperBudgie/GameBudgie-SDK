@@ -19,6 +19,12 @@ node cli/gamebudgie.mjs pack my-game my-game-package
 
 Open the URL printed by dev. The preview is a snapshot; restart the command after edits. Deploy the complete site directory to any HTTP(S) static host. Pack produces a portable game directory, not a ZIP archive. The output must be a new directory outside the source. The CLI copies compiled SDK files locally; it does not fetch CDN scripts. To test the 3D wireframe camera example, run `node cli/gamebudgie.mjs dev examples/camera-lab`.
 
+### Orbit Match
+
+Run `node cli/gamebudgie.mjs dev examples/orbit-match` or build with `node cli/gamebudgie.mjs build examples/orbit-match orbit-site`. Tap a piece, then drag it to the matching outline. Drag the background to pan, and pinch or use the wheel to zoom. Tap away to deselect.
+
+The example uses SDK taps for selection and locks the camera while the game owns the drag. A wrong drop, cancellation, pause or focus loss returns the piece home and restores camera gestures. The third match reports a win. Reset starts another round.
+
 ## Input
 
 ```ts
