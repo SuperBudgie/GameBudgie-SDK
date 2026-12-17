@@ -98,8 +98,15 @@ export class GameInput extends EventTarget {
     if (this.config.actions?.length) this.makeActions();
     const signal = this.abort.signal;
     options.root.addEventListener("pointerdown", event => {
-      if (!isEditable(event.target)) options.root.focus({preventScroll:true});
-    }, {signal});
+      // Establish game focus before a control registers its pointer source.
+      // Shadow DOM retargets controls to the host outside the shadow root.
+      const target = event.composedPath()[0];
+      if (target instanceof Node && this.host.shadowRoot?.contains(target)) {
+        options.root.focus({preventScroll:true});
+      } else if (!isEditable(event.target)) {
+        options.root.focus({preventScroll:true});
+      }
+    }, {signal,capture:true});
     options.root.addEventListener("keydown", event => this.keyDown(event), {signal});
     // Capture before a focused control can stop propagation. A release belongs
     // to the physical key's original binding, not to the current focus target.
