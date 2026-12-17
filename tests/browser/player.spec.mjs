@@ -193,6 +193,115 @@ test("Space released after focus transfers to an action button clears the keyboa
   });
   expect(observed).toEqual({held:true,released:true,stillHeld:false});
 });
+// Use the real browser keyboard and an independent input instance whose
+// frames are not consumed by the example game's animation loop.
+async function keyboardFixture(page) {
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  const game=page.frameLocator("iframe");
+  await game.locator("body").evaluate(async body=>{
+    const {createGameInput}=await import("./_sdk/input/index.js");
+    const root=document.createElement("div"),scene=document.createElement("div");
+    root.id="keyboard-test-root";
+    root.style.cssText="position:fixed;inset:0;z-index:100";
+    root.append(scene);body.append(root);
+    root.testInput=createGameInput({root,scene,config:{movement:"joystick",actions:["Jump","Dash"]},controls:"always"});
+  });
+  const root=game.locator("#keyboard-test-root");
+  return {
+    root, first:root.locator("[data-action='action1']"), second:root.locator("[data-action='action2']"),
+    read:()=>root.evaluate(el=>el.testInput.readFrame())
+  };
+}
+
+test("native Space keyup after Tab reaches the original gameplay action",async({page})=>{
+  const {root,first,read}=await keyboardFixture(page);
+  await root.focus();
+  await expect(root).toBeFocused();
+  await page.keyboard.down("Space");
+  expect((await read()).actions.action1).toEqual({held:true,pressed:true,released:false});
+
+  await page.keyboard.press("Tab");
+  await expect(first).toBeFocused();
+  expect((await read()).actions.action1.held).toBe(true);
+  await page.keyboard.up("Space");
+  const released=await read();
+  expect(released.actions.action1).toEqual({held:false,pressed:false,released:true});
+  expect(released.edges).toEqual([{id:"action1",type:"released"}]);
+
+  // A fresh Space press still activates the focused control normally.
+  await page.keyboard.down("Space");
+  expect((await read()).actions.action1.pressed).toBe(true);
+  await page.keyboard.up("Space");
+  expect((await read()).actions.action1).toEqual({held:false,pressed:false,released:true});
+});
+
+test("held keys retain their original actions when focus changes",async({page})=>{
+  const {root,second,read}=await keyboardFixture(page);
+  await root.focus();
+  await page.keyboard.down("Space");
+  await page.keyboard.down("w");
+  const started=await read();
+  expect(started.actions.action1.held).toBe(true);
+  expect(started.movement.y).toBe(-1);
+
+  await second.focus();
+  await expect(second).toBeFocused();
+  // An auto-repeat on the new focus target must not establish another binding.
+  await page.keyboard.down("Space");
+  const repeated=await read();
+  expect(repeated.actions.action1.held).toBe(true);
+  expect(repeated.actions.action2.held).toBe(false);
+  expect(repeated.edges).toEqual([]);
+
+  await page.keyboard.down("Enter");
+  expect((await read()).actions.action2.pressed).toBe(true);
+  await page.keyboard.up("Space");
+  await page.keyboard.up("w");
+  const released=await read();
+  expect(released.actions.action1).toEqual({held:false,pressed:false,released:true});
+  expect(released.actions.action2.held).toBe(true);
+  expect(released.movement).toEqual({x:0,y:0});
+  expect(released.edges).toEqual([{id:"action1",type:"released"}]);
+
+  await page.keyboard.up("Enter");
+  expect((await read()).actions.action2).toEqual({held:false,pressed:false,released:true});
+});
+
+test("Space and Enter are independent sources on the same action button",async({page})=>{
+  const {first,read}=await keyboardFixture(page);
+  await first.focus();
+  await page.keyboard.down("Space");
+  await page.keyboard.down("Enter");
+  expect((await read()).edges).toEqual([{id:"action1",type:"pressed"}]);
+  await page.keyboard.up("Space");
+  const partial=await read();
+  expect(partial.actions.action1.held).toBe(true);
+  expect(partial.edges).toEqual([]);
+  await page.keyboard.up("Enter");
+  expect((await read()).actions.action1).toEqual({held:false,pressed:false,released:true});
+});
+
+test("button blur cancels only its owned key and repeats cannot restart it",async({page})=>{
+  const {root,second,read}=await keyboardFixture(page);
+  await second.focus();
+  await page.keyboard.down("Space");
+  expect((await read()).actions.action2.pressed).toBe(true);
+  await root.focus();
+  const cancelled=await read();
+  expect(cancelled.actions.action2.held).toBe(false);
+  expect(cancelled.edges).toEqual([{id:"action2",type:"cancelled"}]);
+  await page.keyboard.down("Space");
+  const repeated=await read();
+  expect(repeated.actions.action1.held).toBe(false);
+  expect(repeated.edges).toEqual([]);
+  await page.keyboard.up("Space");
+  await page.keyboard.down("Space");
+  expect((await read()).actions.action1.pressed).toBe(true);
+  await page.keyboard.up("Space");
+  expect((await read()).actions.action1.held).toBe(false);
+});
+
 test("repeating Escape in a focused toolbar only toggles pause once",async({page})=>{
   await page.goto("http://127.0.0.1:4173");
   await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();

@@ -1,4 +1,4 @@
-import { ACTION_IDS, validateInput, type InputConfig, type Vector2 } from "../protocol.js";
+import { ACTION_IDS, validateInput, type ActionId, type InputConfig, type Vector2 } from "../protocol.js";
 import { messagesFor } from "../i18n.js";
 import { InputState, type InputFrame } from "./state.js";
 export * from "./state.js";
@@ -40,6 +40,12 @@ const movementKeys: Record<string, Vector2> = {
 const actionKeys = ["Space","ShiftLeft","KeyJ","KeyE"];
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof Element && !!target.closest("input,textarea,select,button,[contenteditable]:not([contenteditable=false])");
+interface KeyBinding {
+  /** Undefined for a movement key. */
+  action?: ActionId;
+  /** Present when the press originated on an on-screen action button. */
+  button?: HTMLButtonElement;
+}
 interface Point { x: number; y: number; startX: number; startY: number; dragged: boolean }
 /** Attach engine-independent input to a game scene. */
 export class GameInput extends EventTarget {
@@ -48,9 +54,7 @@ export class GameInput extends EventTarget {
   private readonly host = document.createElement("div");
   private readonly overlay: HTMLDivElement;
   private readonly config: InputConfig;
-  private readonly keys = new Set<string>();
-  /** Physical keys requiring an observed keyup after focus loss or pause. */
-  private readonly blockedKeys = new Set<string>();
+  private readonly keys = new Map<string, KeyBinding>();
   private readonly pointers = new Map<number, Point>();
   private readonly ignored = new Set<number>();
   private readonly cleanControls: (() => void)[] = [];
@@ -93,26 +97,12 @@ export class GameInput extends EventTarget {
     options.root.addEventListener("pointerdown", event => {
       if (!isEditable(event.target)) options.root.focus({preventScroll:true});
     }, {signal});
-    options.root.addEventListener("keydown", event => this.key(event, true), {signal});
+    options.root.addEventListener("keydown", event => this.keyDown(event), {signal});
+    // Capture before a focused control can stop propagation. A release belongs
+    // to the physical key's original binding, not to the current focus target.
     window.addEventListener("keyup", event => {
-      // Release button-origin keyboard actions regardless of the current focus.
-      // The main root handler cannot observe events originating in Shadow DOM.
-      if (event.code === "Space" || event.code === "Enter") {
-        for (let index = 0; index < (this.config.actions?.length ?? 0); index++) {
-          this.state.setAction(ACTION_IDS[index]!, "button-key:" + ACTION_IDS[index], false);
-        }
-      }
-      this.key(event, false);
-    }, {signal});
-    // Keydowns may occur outside the game root while the host is paused.
-    // Remember them without stealing input from the host controls.
-    window.addEventListener("keydown", event => {
-      if (!this.suspended || isEditable(event.target)) return;
-      if ((this.config.movement && Object.hasOwn(movementKeys, event.code)) ||
-          actionKeys.includes(event.code === "ShiftRight" ? "ShiftLeft" : event.code)) {
-        this.blockedKeys.add(event.code);
-      }
-    }, {signal});
+      if (this.releaseKey(event.code)) event.preventDefault();
+    }, {signal,capture:true});
     options.root.addEventListener("focusout", event => {
       if (!(event.relatedTarget instanceof Node) || !options.root.contains(event.relatedTarget)) this.cancel();
     }, {signal});
@@ -140,50 +130,39 @@ export class GameInput extends EventTarget {
     this.cameraStick.style.display = visible ? "" : "none";
     this.overlay.classList.toggle("with-camera", visible);
   }
-  private key(event: KeyboardEvent, down: boolean): void {
-    const movement = this.config.movement && Object.hasOwn(movementKeys,event.code) && movementKeys[event.code];
+  private keyDown(event: KeyboardEvent): void {
+    const movement = this.config.movement && Object.hasOwn(movementKeys,event.code);
     const index = actionKeys.indexOf(event.code === "ShiftRight" ? "ShiftLeft" : event.code);
-    const id = index >= 0 && index < (this.config.actions?.length ?? 0) ? ACTION_IDS[index] : undefined;
-    if (!movement && !id) return;
-
-    // A held physical key is not a new press after pause, resume or blur.
-    // Only its real keyup clears the suppression, including repeat events.
-    if (!down && this.blockedKeys.delete(event.code)) {
-      this.keys.delete(event.code);
-      // A keyup can arrive after focus moves to a virtual action button.
-      // The physical source must be released even when the key was blocked.
-      if (id) this.state.setAction(id, "key:" + event.code, false);
-      if (movement) {
-        const v = [...this.keys].reduce((sum, code) => ({ x: sum.x + (movementKeys[code]?.x ?? 0), y: sum.y + (movementKeys[code]?.y ?? 0) }), {x:0,y:0});
-        this.state.setMovement("keyboard", this.config.movement === "dpad" ? {x:Math.sign(v.x),y:Math.sign(v.y)} : v);
-      }
-      event.preventDefault();
-      return;
-    }
-    if (down && this.suspended) {
-      this.blockedKeys.add(event.code);
-      event.preventDefault();
-      return;
-    }
-    if (down && this.blockedKeys.has(event.code)) {
-      if (event.repeat) {
-        // A repeat is still part of the press that was cancelled.
-        event.preventDefault();
-        return;
-      }
-      // A non-repeating keydown is a fresh press, even when its previous
-      // keyup was delivered only to the parent page (outside this iframe).
-      this.blockedKeys.delete(event.code);
-    }
-    if (down && (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey)) return;
-
-    if (down || this.keys.has(event.code)) event.preventDefault();
-    if (down) this.keys.add(event.code); else this.keys.delete(event.code);
-    if (movement) {
-      const v = [...this.keys].reduce((sum, code) => ({ x: sum.x + (movementKeys[code]?.x ?? 0), y: sum.y + (movementKeys[code]?.y ?? 0) }), {x:0,y:0});
-      this.state.setMovement("keyboard", this.config.movement === "dpad" ? {x:Math.sign(v.x),y:Math.sign(v.y)} : v);
-    }
-    if (id) this.state.setAction(id, "key:" + event.code, down);
+    const action = index >= 0 && index < (this.config.actions?.length ?? 0) ? ACTION_IDS[index] : undefined;
+    if (!movement && !action) return;
+    if (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
+    this.pressKey(event, {action});
+  }
+  private pressKey(event: KeyboardEvent, binding: KeyBinding): void {
+    const code = event.code;
+    event.preventDefault();
+    // Only a fresh press can establish a binding. This also prevents held-key
+    // repeats from restarting input after cancellation, pause or focus changes,
+    // without depending on keyup events that may be lost outside the iframe.
+    if (this.suspended || event.repeat || this.keys.has(code)) return;
+    this.keys.set(code,binding);
+    if (binding.action) this.state.setAction(binding.action,"key:"+code,true);
+    else this.updateKeyboardMovement();
+  }
+  /** Release only the source that was bound when this physical key went down. */
+  private releaseKey(code: string, cancelled = false): boolean {
+    const binding = this.keys.get(code);
+    if (!binding) return false;
+    this.keys.delete(code);
+    if (binding.action) this.state.setAction(binding.action,"key:"+code,false,cancelled);
+    else this.updateKeyboardMovement();
+    return true;
+  }
+  private updateKeyboardMovement(): void {
+    const v = [...this.keys.keys()].reduce((sum, code) => ({
+      x:sum.x+(movementKeys[code]?.x ?? 0), y:sum.y+(movementKeys[code]?.y ?? 0)
+    }),{x:0,y:0});
+    this.state.setMovement("keyboard",this.config.movement === "dpad" ? {x:Math.sign(v.x),y:Math.sign(v.y)} : v);
   }
   private makeStick(camera: boolean): void {
     const el = document.createElement("div");
@@ -252,27 +231,23 @@ export class GameInput extends EventTarget {
       for (const type of ["pointerup","pointercancel","lostpointercapture"] as const) button.addEventListener(type,e=>release(e.pointerId,type!=="pointerup"),{signal});
       button.addEventListener("keydown", e => {
         if (e.code!=="Space" && e.code!=="Enter") return;
-        e.preventDefault(); e.stopPropagation();
-        if (this.suspended) { this.blockedKeys.add(e.code); return; }
-        if (this.blockedKeys.has(e.code)) {
-          if (e.repeat) return;
-          // A new keyboard press on a focused action button must also
-          // recover if the release happened outside the game iframe.
-          this.blockedKeys.delete(e.code);
-        }
-        this.keys.add(e.code);
-        this.state.setAction(id,"button-key:"+id,true);
+        e.stopPropagation();
+        this.pressKey(e,{action:id,button});
       },{signal});
       button.addEventListener("keyup", e => {
         if (e.code!=="Space" && e.code!=="Enter") return;
         e.preventDefault(); e.stopPropagation();
-        // Keyboard releases are window-scoped because focus may have moved
-        // between the game root and a button while the key was held.
-        this.keys.delete(e.code);
-        this.blockedKeys.delete(e.code);
-        this.state.setAction(id,"button-key:"+id,false);
+        // Also handle non-composed events dispatched directly on the button.
+        // Native releases have already been processed by the capture listener.
+        this.releaseKey(e.code);
       },{signal});
-      button.addEventListener("blur",()=>this.state.setAction(id,"button-key:"+id,false,true),{signal});
+      button.addEventListener("blur",()=>{
+        // Preserve cancellation when a button loses focus. Other held keys,
+        // including a gameplay key started on the root, belong to their owners.
+        for (const [code,binding] of this.keys) {
+          if (binding.button === button) this.releaseKey(code,true);
+        }
+      },{signal});
     });
     this.overlay.append(panel);
   }
@@ -339,7 +314,6 @@ export class GameInput extends EventTarget {
     }
   }
   cancel(): void {
-    for (const code of this.keys) this.blockedKeys.add(code);
     this.keys.clear();
     this.state.cancel();
     for (const id of this.pointers.keys()) this.ignored.add(id);
@@ -349,7 +323,7 @@ export class GameInput extends EventTarget {
   dispose(): void {
     this.cancel(); this.abort.abort();
     for (const id of this.ignored) if (this.options.scene.hasPointerCapture(id)) this.options.scene.releasePointerCapture(id);
-    this.ignored.clear(); this.blockedKeys.clear(); this.host.remove();
+    this.ignored.clear(); this.host.remove();
     this.options.scene.style.touchAction=this.oldTouchAction;
     if (this.oldTabIndex===null) this.options.root.removeAttribute("tabindex"); else this.options.root.setAttribute("tabindex",this.oldTabIndex);
   }
