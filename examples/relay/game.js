@@ -1,0 +1,117 @@
+import {createGameSDK,localeChain} from "./_sdk/index.js";
+import {messages} from "./messages.js";
+
+const manifest=await (await fetch("./game.json")).json();
+const sdk=createGameSDK({manifest});
+const root=document.querySelector("main"),scene=document.querySelector("#scene");
+const map=document.querySelector("#map"),replay=document.querySelector("button");
+const input=sdk.createInput({root,scene});
+let selected,won=false,zoom=1,panX=0,panY=0,last=0,raf;
+
+// World coordinates are fractions of the map, independent of viewport size.
+function place(el,p){
+  el.style.left=p.x*100+"%";
+  el.style.top=p.y*100+"%";
+}
+function icon(kind,label=""){
+  const el=document.createElement("i");
+  el.className=kind;
+  el.textContent=label;
+  map.append(el);
+  return el;
+}
+const units=["A","B"].map((label,i)=>{
+  const y=i ? .59 : .39;
+  const pad=icon("pad",label),goal={x:.61,y};
+  place(pad,goal);
+  return {pad,goal,start:{x:.39,y},marker:icon("marker"),token:icon("unit",label)};
+});
+function hud(){
+  const [choose,move,complete,again]=localeChain(sdk.locale).map(tag=>messages[tag]).find(Boolean);
+  document.documentElement.lang=sdk.locale;
+  document.querySelector("[role=status]").textContent=won?complete:selected?move:choose;
+  document.querySelector("output").textContent=units.filter(u=>u.linked).length+" / 2";
+  replay.hidden=!won;
+  replay.textContent=again;
+  for(const u of units){
+    u.token.classList.toggle("selected",selected===u);
+    u.pad.classList.toggle("online",u.linked);
+  }
+}
+function center(){
+  zoom=1;
+  panX=panY=0;
+  map.style.transform="none";
+}
+function reset(){
+  selected=null;
+  won=false;
+  for(const u of units){
+    u.position={...u.start};
+    u.target=null;
+    u.linked=false;
+    u.marker.hidden=true;
+    place(u.token,u.position);
+  }
+  center();
+  hud();
+}
+function distance(a,b,rect){
+  return Math.hypot((a.x-b.x)*rect.width,(a.y-b.y)*rect.height);
+}
+input.addEventListener("tap",({detail})=>{
+  if(won || sdk.paused) return;
+  const view=scene.getBoundingClientRect(),rect=map.getBoundingClientRect();
+  const point={x:(detail.x+view.left-rect.left)/rect.width,y:(detail.y+view.top-rect.top)/rect.height};
+  const hit=units.filter(u=>distance(point,u.position,rect)<26*zoom)
+    .sort((a,b)=>distance(point,a.position,rect)-distance(point,b.position,rect))[0];
+  if(hit){
+    selected=hit===selected?null:hit;
+  }else if(selected){
+    const u=selected;
+    if(units.some(other=>other!==u && distance(point,other.goal,rect)<36*zoom)) return;
+    const target=distance(point,u.goal,rect)<36*zoom?u.goal:point;
+    u.target=target;
+    u.linked=false;
+    place(u.marker,target);
+    u.marker.hidden=false;
+    selected=null;
+  }
+  hud();
+});
+function advance(u,dt){
+  if(!u.target) return;
+  const d=distance(u.position,u.target,{width:map.offsetWidth,height:map.offsetHeight});
+  const step=Math.min(1,dt*260/Math.max(.001,d));
+  for(const axis of ["x","y"]) u.position[axis]+=(u.target[axis]-u.position[axis])*step;
+  place(u.token,u.position);
+  if(step===1){
+    u.linked=u.target===u.goal;
+    u.target=null;
+    u.marker.hidden=true;
+    won=units.every(unit=>unit.linked);
+    if(won) sdk.reportResult({outcome:"win",score:2});
+    hud();
+  }
+}
+function frame(now){
+  const dt=Math.min(.05,(now-(last||now))/1000);
+  last=now;
+  const {camera,actions}=input.readFrame();
+  if(actions.action1.pressed) center();
+  zoom=Math.max(.8,Math.min(1.6,zoom*Math.exp(camera.zoomDelta)));
+  const bound=v=>Math.max(.5-zoom,Math.min(zoom-.5,v));
+  panX=bound(panX+camera.panDelta.x+dt*camera.panRate.x);
+  panY=bound(panY+camera.panDelta.y+dt*camera.panRate.y);
+  map.style.transform="translate("+panX*50+"%,"+panY*50+"%) scale("+zoom+")";
+  for(const u of units) advance(u,dt);
+  raf=requestAnimationFrame(frame);
+}
+replay.addEventListener("click",reset);
+sdk.addEventListener("localechange",hud);
+sdk.addEventListener("pause",()=>cancelAnimationFrame(raf));
+sdk.addEventListener("resume",()=>{last=0;raf=requestAnimationFrame(frame);});
+sdk.addEventListener("dispose",()=>cancelAnimationFrame(raf));
+reset();
+sdk.ready();
+if(!sdk.paused) raf=requestAnimationFrame(frame);

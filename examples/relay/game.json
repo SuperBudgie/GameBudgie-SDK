@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "relay",
+  "title": "Relay Command",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "input": {
+    "camera": {
+      "type": "pan-zoom"
+    },
+    "actions": [
+      "Center"
+    ]
+  },
+  "translations": {
+    "es": {
+      "title": "Mando de enlace",
+      "actions": [
+        "Centrar"
+      ]
+    },
+    "zh-Hans": {
+      "title": "中继行动",
+      "actions": [
+        "居中"
+      ]
+    }
+  }
+}

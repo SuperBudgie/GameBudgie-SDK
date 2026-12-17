@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay Command</title>
+<style>
+body{margin:0;background:#091c24;color:#eafffa;font:600 14px system-ui;user-select:none}
+main,#scene{position:absolute;inset:0;overflow:hidden}
+#scene{top:54px}
+#map{position:absolute;width:200%;height:200%;left:-50%;top:-50%;pointer-events:none;
+background:linear-gradient(#83dfcb12 1px,transparent 1px),linear-gradient(90deg,#83dfcb12 1px,transparent 1px),radial-gradient(ellipse at 42% 35%,#205254,transparent 36%),#102b35;
+background-size:32px 32px,32px 32px,auto,auto}
+header{height:54px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;background:#071820}
+output{white-space:nowrap;color:#76f1d4}
+i{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;font:700 16px monospace}
+.unit{width:42px;height:42px;background:#75f4d2;color:#073333;border-radius:45% 45% 24% 24%;box-shadow:0 4px #248978,0 8px 16px #001a}
+.selected{outline:3px solid white;outline-offset:5px}
+.pad{width:54px;height:54px;border:2px dashed #ffc96b;border-radius:50%;color:#ffc96b;box-shadow:0 0 0 9px #ffc96b12,0 0 0 18px #ffc96b08}
+.online{border:3px solid #75f4d2;box-shadow:0 0 25px #6fffc888}
+.marker{width:14px;height:14px;border:2px solid white;border-radius:50%}
+[hidden]{display:none}
+button{background:#75f4d2;border:none;border-radius:20px;padding:10px 16px;font:inherit;color:#073333}
+</style>
+</head>
+<body>
+<main id="root">
+<header><span role="status"></span><output></output><button hidden></button></header>
+<div id="scene"><div id="map"></div></div>
+</main>
+<script type="module" src="game.js"></script>
+</body></html>
