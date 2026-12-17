@@ -337,7 +337,34 @@ test("Camera Lab localizes both modes and fits Spanish labels in landscape",asyn
         return range.getClientRects().length;
       })).toBe(1);
     }
-    await game.getByRole("button",{name:"Bloquear",exact:true}).click();
+    await game.getByRole("button",{name:"Bloquear",exact:true}).tap();
     await expect(game.locator("#hint")).toContainText("Cámara bloqueada");
   }finally{await context.close();}
+});
+
+test("mouse press on a visible action releases outside the button",async({page},info)=>{
+  test.skip(info.project.use.hasTouch,"Touch contexts exercise native taps in Camera Lab");
+  await page.goto("http://127.0.0.1:4174");
+  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+  const game=page.frameLocator("iframe");
+  await game.locator("body").evaluate(async body=>{
+    const {createGameInput}=await import("./_sdk/input/index.js");
+    const root=document.createElement("div"),scene=document.createElement("div");
+    root.style.cssText="position:fixed;inset:0";
+    root.append(scene);body.append(root);
+    const input=createGameInput({root,scene,controls:"always",config:{actions:["Jump"]}});
+    root.addEventListener("read",()=>{root.dataset.held=String(input.readFrame().actions.action1.held);});
+    root.id="mouse-test";
+  });
+  const root=game.locator("#mouse-test");
+  const held=()=>root.evaluate(el=>{
+    el.dispatchEvent(new Event("read"));
+    return el.dataset.held;
+  });
+  await game.getByRole("button",{name:"Jump"}).hover();
+  await page.mouse.down();
+  expect(await held()).toBe("true");
+  await page.mouse.move(40,40);
+  await page.mouse.up();
+  expect(await held()).toBe("false");
 });
