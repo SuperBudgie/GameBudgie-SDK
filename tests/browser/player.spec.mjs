@@ -21,8 +21,8 @@ test("mobile actions use labels and camera stick is optional",async({page},info)
   await expect(camera).toBeHidden();
   await page.getByRole("button",{name:"Camera joystick",exact:true}).click();
   await expect(page.getByRole("button",{name:"Camera joystick",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(camera).toBeVisible();
   if(info.project.name==="mobile-chromium"){
-    await expect(camera).toBeVisible();
     await expect(game.getByRole("button",{name:"Lock",exact:true})).toBeVisible();
     await expect(game.locator("[data-action]")).toHaveCount(4);
   }
@@ -315,4 +315,29 @@ test("repeating Escape in a focused toolbar only toggles pause once",async({page
   await page.keyboard.up("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeVisible();
+});
+
+test("Camera Lab localizes both modes and fits Spanish labels in landscape",async({browser})=>{
+  const context=await browser.newContext({locale:"es-MX",hasTouch:true,viewport:{width:568,height:320}});
+  try{
+    const page=await context.newPage();
+    await page.goto("http://127.0.0.1:4174");
+    await expect(page.getByRole("button",{name:"Pausar",exact:true})).toBeEnabled();
+    await page.getByRole("button",{name:"Control de cámara"}).click();
+    const game=page.frameLocator("iframe");
+    await expect(game.locator("#hint")).toContainText("Arrastra para girar");
+    await expect(game.locator(".cam")).toBeVisible();
+    const buttons=game.locator("[data-action]");
+    await expect(buttons).toHaveCount(4);
+    for(const button of await buttons.all()){
+      await expect(button).toBeVisible();
+      expect(await button.evaluate(el=>{
+        const range=document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      })).toBe(1);
+    }
+    await game.getByRole("button",{name:"Bloquear",exact:true}).click();
+    await expect(game.locator("#hint")).toContainText("Cámara bloqueada");
+  }finally{await context.close();}
 });

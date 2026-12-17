@@ -1,9 +1,18 @@
-import {createGameSDK} from "./_sdk/index.js";
+import {instructions} from "./messages.js";
+import {createGameSDK,localeChain} from "./_sdk/index.js";
 const manifest=await(await fetch("./game.json")).json();
 const sdk=createGameSDK({manifest});
 const root=document.querySelector("#root"),scene=document.querySelector("#scene"),ctx=scene.getContext("2d");
 const input=sdk.createInput({root,scene});
 let yaw=.5,pitch=.4,zoom=1,locked=false,last=0,raf=0,offset={x:0,y:0},drag;
+const hint=document.querySelector("#hint");
+function updateHint(){
+  const messages=localeChain(sdk.locale).map(tag=>instructions[tag]).find(Boolean);
+  document.documentElement.lang=sdk.locale;
+  hint.textContent=locked?messages.locked:messages.orbit;
+}
+sdk.addEventListener("localechange",updateHint);
+updateHint();
 const vertices=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
 const edges=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
 scene.addEventListener("pointerdown",e=>{if(locked){drag={id:e.pointerId,x:e.clientX,y:e.clientY};scene.setPointerCapture(e.pointerId);}});
@@ -25,7 +34,7 @@ function frame(now){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   if(!sdk.paused){
     const f=input.readFrame();
-    if(f.actions.action1.pressed){locked=!locked;drag=undefined;input.camera.setEnabled(!locked);}
+    if(f.actions.action1.pressed){locked=!locked;updateHint();drag=undefined;input.camera.setEnabled(!locked);}
     if(f.actions.action2.pressed){yaw=.5;pitch=.4;zoom=1;offset={x:0,y:0};}
     if(!locked){yaw+=f.camera.rotateDelta.x+f.camera.rotateRate.x*dt;pitch+=f.camera.rotateDelta.y+f.camera.rotateRate.y*dt;zoom*=Math.exp(f.camera.zoomDelta);}
     if(f.actions.action3.held)zoom*=Math.exp(dt);
@@ -37,7 +46,6 @@ function frame(now){
   const points=vertices.map(v=>project(v,w,h));
   ctx.strokeStyle=locked?"#ffcf70":"#73d9e5";ctx.lineWidth=3;
   for(const [a,b] of edges){ctx.beginPath();ctx.moveTo(...points[a]);ctx.lineTo(...points[b]);ctx.stroke();}
-  ctx.fillStyle="white";ctx.font="16px system-ui";ctx.fillText(locked?"Camera locked • drag object":"Drag to orbit • pinch / wheel to zoom",12,25);
   raf=requestAnimationFrame(frame);
 }
 sdk.ready();if(!sdk.paused)raf=requestAnimationFrame(frame);
