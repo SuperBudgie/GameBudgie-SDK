@@ -28,7 +28,10 @@ async function validate(source){
   return {root,manifest};
 }
 async function copyGame(root,destination){
-  await cp(root,destination,{recursive:true,errorOnExist:true,force:false});
+  await mkdir(destination,{recursive:true});
+  for(const entry of await readdir(root)){
+    await cp(join(root,entry),join(destination,entry),{recursive:true,errorOnExist:true,force:false});
+  }
   await cp(join(sdkRoot,"dist"),join(destination,"_sdk"),{recursive:true});
   await cp(join(sdkRoot,"LICENSE"),join(destination,"_sdk","LICENSE"));
 }
@@ -48,7 +51,6 @@ async function output(source,dest,standalone){
       await writeFile(join(actual,"index.html"),html);
       await writeFile(join(actual,"player.js"),playerJS);
     }else{
-      // Copy into a child first, then expose the portable game directory as the output.
       await copyGame(root,actual);
     }
   }catch(error){await rm(actual,{recursive:true,force:true});throw error;}
