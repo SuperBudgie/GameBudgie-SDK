@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "three-parking",
+  "title": "3D Parking Challenge",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "input": {
+    "movement": "joystick",
+    "camera": {
+      "type": "orbit"
+    },
+    "actions": [
+      "Brake",
+      "Center"
+    ]
+  },
+  "translations": {
+    "es": {
+      "title": "Desafío de aparcamiento",
+      "actions": [
+        "Freno",
+        "Centrar"
+      ]
+    },
+    "zh-Hans": {
+      "title": "3D 停车挑战",
+      "actions": [
+        "刹车",
+        "居中"
+      ]
+    }
+  }
+}
