@@ -93,19 +93,24 @@ test("camera zoom and Center preserve selection",async({page},info)=>{
   await expect(units.first()).toHaveClass(/selected/);
   await tap(pads.first());
   await expect(pads.first()).toHaveClass(/online/);
+  await tap(units.last());
+  await expect(units.last()).toHaveClass(/selected/);
   await game.locator("main").focus();
   await page.keyboard.press("Space");
   await expect.poll(async()=>Math.abs((await map.boundingBox()).width-width)).toBeLessThan(1);
+  await expect(units.last()).toHaveClass(/selected/);
 });
 
 test("unsupported locale falls back and translated title is applied",async({browser})=>{
-  for(const [locale,title] of [["es-MX","Mando de enlace"],["fr-FR","Relay Command"]]){
+  for(const [locale,title] of [["es-MX","Mando de enlace"],["zh-CN","中继行动"],["fr-FR","Relay Command"]]){
     const context=await browser.newContext({locale});
     try{
       const page=await context.newPage();
       await page.goto("http://127.0.0.1:4176");
       const game=page.frameLocator("iframe");
       await expect(game.locator(".unit")).toHaveCount(2);
+      await expect(page).toHaveTitle(title);
+      await expect(page.locator(".title")).toHaveText(title);
       await expect.poll(()=>game.locator("html").evaluate(el=>el.ownerDocument.title)).toBe(title);
     }finally{await context.close();}
   }
