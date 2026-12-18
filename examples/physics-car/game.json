@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "physics-car",
+  "title": "Physics Car Challenge",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "input": {
+    "movement": "joystick",
+    "actions": [
+      "Brake",
+      "Boost"
+    ]
+  },
+  "translations": {
+    "es": {
+      "title": "Desafío de conducción",
+      "actions": [
+        "Freno",
+        "Turbo"
+      ]
+    },
+    "zh-Hans": {
+      "title": "物理赛车挑战",
+      "actions": [
+        "刹车",
+        "加速"
+      ]
+    }
+  }
+}
