@@ -66,3 +66,47 @@ test("victory clears a drone selected during the final order",async({page},info)
   await expect(game.locator("output")).toHaveText("2 / 2",{timeout:10000});
   await expect(game.locator(".selected")).toHaveCount(0);
 });
+
+test("overlapping drones can be selected independently",async({page},info)=>{
+  const {game,units,tap}=await setup(page,info);
+  const scene=await game.locator("#scene").boundingBox();
+  const x=scene.x+scene.width*.5,y=scene.y+scene.height*.5;
+  const destination=async()=>{
+    if(info.project.use.hasTouch) await page.touchscreen.tap(x,y);
+    else await page.mouse.click(x,y);
+  };
+  await tap(units.first());await destination();
+  await tap(units.last());await destination();
+  await expect(game.locator(".marker:visible")).toHaveCount(0);
+  await tap(units.first());
+  const first=await game.locator(".selected").textContent();
+  await tap(units.first());
+  await expect(game.locator(".selected")).not.toHaveText(first);
+});
+
+test("camera zoom and Center preserve selection",async({page},info)=>{
+  const {game,units,pads,tap}=await setup(page,info);
+  const map=game.locator("#map"),width=(await map.boundingBox()).width;
+  await tap(units.first());
+  await game.locator("#scene").dispatchEvent("wheel",{deltaY:-120,deltaMode:0});
+  await expect.poll(async()=>(await map.boundingBox()).width).toBeGreaterThan(width+1);
+  await expect(units.first()).toHaveClass(/selected/);
+  await tap(pads.first());
+  await expect(pads.first()).toHaveClass(/online/);
+  await game.locator("main").focus();
+  await page.keyboard.press("Space");
+  await expect.poll(async()=>Math.abs((await map.boundingBox()).width-width)).toBeLessThan(1);
+});
+
+test("unsupported locale falls back and translated title is applied",async({browser})=>{
+  for(const [locale,title] of [["es-MX","Mando de enlace"],["fr-FR","Relay Command"]]){
+    const context=await browser.newContext({locale});
+    try{
+      const page=await context.newPage();
+      await page.goto("http://127.0.0.1:4176");
+      const game=page.frameLocator("iframe");
+      await expect(game.locator(".unit")).toHaveCount(2);
+      await expect.poll(()=>game.locator("html").evaluate(el=>el.ownerDocument.title)).toBe(title);
+    }finally{await context.close();}
+  }
+});

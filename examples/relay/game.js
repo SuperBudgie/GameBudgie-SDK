@@ -1,4 +1,4 @@
-import {createGameSDK,localeChain} from "./_sdk/index.js";
+import {createGameSDK,localeChain,localizedGame} from "./_sdk/index.js";
 import {messages} from "./messages.js";
 
 const manifest=await (await fetch("./game.json")).json();
@@ -27,7 +27,8 @@ const units=["A","B"].map((label,i)=>{
   return {pad,goal,start:{x:.39,y},marker:icon("marker"),token:icon("unit",label)};
 });
 function hud(){
-  const [choose,move,complete,again]=localeChain(sdk.locale).map(tag=>messages[tag]).find(Boolean);
+  const [choose,move,complete,again]=localeChain(sdk.locale).map(tag=>messages[tag]).find(Boolean) ?? messages.en;
+  document.title=localizedGame(manifest,sdk.locale).title;
   document.documentElement.lang=sdk.locale;
   document.querySelector("[role=status]").textContent=won?complete:selected?move:choose;
   document.querySelector("output").textContent=units.filter(u=>u.linked).length+" / 2";
@@ -35,6 +36,7 @@ function hud(){
   replay.textContent=again;
   for(const u of units){
     u.token.classList.toggle("selected",selected===u);
+    u.token.style.zIndex=selected===u?"1":"";
     u.pad.classList.toggle("online",u.linked);
   }
 }
@@ -63,10 +65,11 @@ input.addEventListener("tap",({detail})=>{
   if(won || sdk.paused) return;
   const view=scene.getBoundingClientRect(),rect=map.getBoundingClientRect();
   const point={x:(detail.x+view.left-rect.left)/rect.width,y:(detail.y+view.top-rect.top)/rect.height};
-  const hit=units.filter(u=>distance(point,u.position,rect)<26*zoom)
-    .sort((a,b)=>distance(point,a.position,rect)-distance(point,b.position,rect))[0];
-  if(hit){
-    selected=hit===selected?null:hit;
+  const hits=units.filter(u=>distance(point,u.position,rect)<26*zoom)
+    .sort((a,b)=>distance(point,a.position,rect)-distance(point,b.position,rect));
+  if(hits.length){
+    const index=hits.indexOf(selected);
+    selected=hits.length===1 && index===0?null:hits[(index+1)%hits.length];
   }else if(selected){
     const u=selected;
     // On short maps the hit areas overlap. Prefer the nearest pad,
@@ -74,7 +77,7 @@ input.addEventListener("tap",({detail})=>{
     const ownDistance=distance(point,u.goal,rect);
     const radius=36*zoom;
     if(units.some(other=>other!==u && distance(point,other.goal,rect)<Math.min(radius,ownDistance))) return;
-    const target=ownDistance<radius?u.goal:point;
+    const target=ownDistance<radius?u.goal:{x:Math.max(0,Math.min(1,point.x)),y:Math.max(0,Math.min(1,point.y))};
     u.target=target;
     u.linked=false;
     place(u.marker,target);
