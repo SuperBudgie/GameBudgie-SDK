@@ -25,6 +25,10 @@ Run `node cli/gamebudgie.mjs dev examples/orbit-match` or build with `node cli/g
 
 The example uses SDK taps for selection and locks the camera while the game owns the drag. A wrong drop, cancellation, pause or focus loss returns the piece home and restores camera gestures. The third match reports a win. Reset starts another round.
 
+### Relay Command
+
+Run `node cli/gamebudgie.mjs dev examples/relay` or `node cli/gamebudgie.mjs build examples/relay relay-site`. Select a drone, then tap the map to send it to a destination. Match both letters to bring the relays online. Tap a single selected drone again to deselect; repeated taps on overlapping drones cycle through them. Drag to pan even during selection, pinch or scroll to zoom, and use Center (Space) to restore the view. Orders continue while you command the other drone.
+
 ## Input
 
 ```ts

@@ -36,7 +36,7 @@ async function copyGame(root,destination){
   await cp(join(sdkRoot,"LICENSE"),join(destination,"_sdk","LICENSE"));
 }
 const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Game Player</title><style>html,body,#player{height:100%;margin:0}body{background:#111827}</style></head><body><main id="player"></main><script type="module" src="./player.js"></script></body></html>\n';
-const playerJS='import {createGamePlayer} from "./game/_sdk/player.js";\nconst response=await fetch("./game/game.json");\nif(!response.ok)throw new Error("Manifest load failed");\nconst manifest=await response.json();\nconst player=createGamePlayer({root:document.querySelector("#player"),manifest,gameBase:new URL("./game/",location.href),trustedLocal:true});\ndocument.title=manifest.title;\n';
+const playerJS='import {createGamePlayer} from "./game/_sdk/player.js";\nimport {localizedGame} from "./game/_sdk/i18n.js";\nconst response=await fetch("./game/game.json");\nif(!response.ok)throw new Error("Manifest load failed");\nconst manifest=await response.json();\nconst player=createGamePlayer({root:document.querySelector("#player"),manifest,gameBase:new URL("./game/",location.href),trustedLocal:true});\ndocument.title=localizedGame(manifest,navigator.language).title;\n';
 async function output(source,dest,standalone){
   const {root}=await validate(source);
   const target=resolve(dest);
