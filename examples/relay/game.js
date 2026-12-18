@@ -69,8 +69,12 @@ input.addEventListener("tap",({detail})=>{
     selected=hit===selected?null:hit;
   }else if(selected){
     const u=selected;
-    if(units.some(other=>other!==u && distance(point,other.goal,rect)<36*zoom)) return;
-    const target=distance(point,u.goal,rect)<36*zoom?u.goal:point;
+    // On short maps the hit areas overlap. Prefer the nearest pad,
+    // breaking an exact tie in favor of the selected drone.
+    const ownDistance=distance(point,u.goal,rect);
+    const radius=36*zoom;
+    if(units.some(other=>other!==u && distance(point,other.goal,rect)<Math.min(radius,ownDistance))) return;
+    const target=ownDistance<radius?u.goal:point;
     u.target=target;
     u.linked=false;
     place(u.marker,target);
@@ -90,7 +94,10 @@ function advance(u,dt){
     u.target=null;
     u.marker.hidden=true;
     won=units.every(unit=>unit.linked);
-    if(won) sdk.reportResult({outcome:"win",score:2});
+    if(won){
+      selected=null;
+      sdk.reportResult({outcome:"win",score:2});
+    }
     hud();
   }
 }
