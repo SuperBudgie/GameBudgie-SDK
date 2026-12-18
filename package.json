@@ -44,10 +44,12 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepack": "npm run build",
-    "test:browser": "npm run build && playwright test"
+    "test:browser": "npm run build && npm run prepare:three && playwright test",
+    "prepare:three": "node scripts/prepare-three-example.mjs"
   },
   "devDependencies": {
     "typescript": "5.8.3",
-    "@playwright/test": "1.56.1"
+    "@playwright/test": "1.56.1",
+    "three": "0.180.0"
   }
 }

@@ -33,6 +33,10 @@ Run `node cli/gamebudgie.mjs dev examples/relay` or `node cli/gamebudgie.mjs bui
 
 Run `node cli/gamebudgie.mjs dev examples/physics-car` or build with `node cli/gamebudgie.mjs build examples/physics-car car-site`. Drive through numbered gates using continuous throttle and steering, with Brake and Boost actions.
 
+### 3D Parking Challenge
+
+Run `npm run prepare:three` after installing dependencies, then `node cli/gamebudgie.mjs dev examples/three-parking` or build with `node cli/gamebudgie.mjs build examples/three-parking parking-site`. Three.js is a pinned example-only dependency; its modules and MIT license are copied into the static game. WebGL 2 is required.
+
 ## Input
 
 ```ts
