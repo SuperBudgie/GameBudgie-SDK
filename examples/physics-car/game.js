@@ -30,9 +30,15 @@ function frame(now){
  if(!won){stepCar(car,state,dt);const g=gates[next];if(Math.hypot(car.x-g.x,car.y-g.y)<.055){next++;won=next===gates.length;if(won){car.speed=0;sdk.reportResult({outcome:"win",score:next});}hud();}}
  draw();raf=requestAnimationFrame(frame);
 }
-replay.addEventListener("click",reset);
+replay.addEventListener("click",()=>{
+ if(sdk.paused) return;
+ // Move focus before hiding the Replay button so keyboard input stays in the game.
+ root.focus({preventScroll:true});
+ input.cancel();
+ reset();draw();
+});
 sdk.addEventListener("localechange",hud);
-sdk.addEventListener("pause",()=>cancelAnimationFrame(raf));
-sdk.addEventListener("resume",()=>{last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);});
+sdk.addEventListener("pause",()=>{cancelAnimationFrame(raf);root.dataset.paused="true";});
+sdk.addEventListener("resume",()=>{root.dataset.paused="false";last=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);});
 sdk.addEventListener("dispose",()=>cancelAnimationFrame(raf));
-reset();draw();sdk.ready();if(!sdk.paused)raf=requestAnimationFrame(frame);
+reset();draw();root.dataset.paused=String(sdk.paused);sdk.ready();if(!sdk.paused)raf=requestAnimationFrame(frame);
