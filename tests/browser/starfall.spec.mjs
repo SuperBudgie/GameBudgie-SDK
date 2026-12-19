@@ -1,20 +1,37 @@
 import {test,expect} from "@playwright/test";
 
 const url="http://127.0.0.1:4179";
-test("Starfall provides a localized message when WebGL 2 is unavailable",async({browser})=>{
-  const page=await browser.newPage({locale:"es-MX"});
-  try{
-    await page.addInitScript(()=>{
-      const original=HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext=function(type,...args){
-        return type==="webgl2"?null:original.call(this,type,...args);
-      };
-    });
-    await page.goto(url);
-    await expect(page.getByRole("button",{name:"Pausar",exact:true})).toBeEnabled();
-    await expect(page.frameLocator("iframe").locator("#error")).toContainText("requiere WebGL 2");
-  }finally{await page.close();}
-});
+async function requireGraphics(game){
+  if(!await game.locator("#error").isVisible()) return;
+  const supported=await game.locator("canvas").evaluate(el=>!!el.getContext("webgl2"));
+  test.skip(!supported,"This browser has no WebGL 2 context");
+  throw new Error("Starfall failed to initialize with an available WebGL 2 context");
+}
+
+for(const failure of ["null context","context exception","renderer exception"]){
+  test("Starfall shows localized WebGL fallback for "+failure,async({browser})=>{
+    const page=await browser.newPage({locale:"es-MX"});
+    const errors=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    try{
+      await page.addInitScript(mode=>{
+        const original=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(type,...args){
+          if(type!=="webgl2") return original.call(this,type,...args);
+          if(mode==="null context") return null;
+          if(mode==="context exception") throw new DOMException("WebGL disabled","InvalidStateError");
+          // Context creation succeeds but the renderer cannot query its capabilities.
+          return new Proxy({},{get(){throw new Error("Context lost during initialization");}});
+        };
+      },failure);
+      await page.goto(url);
+      await expect(page.getByRole("button",{name:"Pausar",exact:true})).toBeEnabled();
+      await expect(page.locator(".status")).toBeHidden();
+      await expect(page.frameLocator("iframe").locator("#error")).toContainText("requiere WebGL 2");
+      expect(errors).toEqual([]);
+    }finally{await page.close();}
+  });
+}
 
 test("Starfall collects stars, lights the beacon once and replays",async({page})=>{
   test.setTimeout(60000);
@@ -40,9 +57,7 @@ test("Starfall collects stars, lights the beacon once and replays",async({page})
   await page.goto(url);
   await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled({timeout:15000});
   const game=page.frameLocator("iframe"),root=game.locator("main"),score=game.locator("output");
-  if(await game.locator("#error").isVisible()){
-    test.skip(true,"This browser has no WebGL 2 context");
-  }
+  await requireGraphics(game);
   await page.evaluate(()=>{
     window.wins=[];
     window.addEventListener("message",e=>{if(e.data?.type==="result") window.wins.push(e.data.payload);});
@@ -83,7 +98,7 @@ test("Starfall pauses movement, resumes and restarts with an empty score",async(
   const game=page.frameLocator("iframe"),root=game.locator("main"),score=game.locator("output");
   const pause=page.getByRole("button",{name:"Pause",exact:true});
   await expect(pause).toBeEnabled({timeout:15000});
-  test.skip(await game.locator("#error").isVisible(),"This browser has no WebGL 2 context");
+  await requireGraphics(game);
   await page.getByRole("button",{name:"Camera joystick"}).click();
   await expect(game.locator(".cam")).toBeVisible();
   await pause.click();

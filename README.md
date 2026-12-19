@@ -21,7 +21,7 @@ Open the URL printed by dev. The preview is a snapshot; restart the command afte
 
 ### Starfall Cay
 
-Run `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
+After installing dependencies, run `npm run prepare:three`. Preview with `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
 
 Guide the puffin to three stars, jump to reach the floating star, then approach the lighthouse and light the beacon. A gold arrow points toward the next objective when it is off screen.
 
@@ -33,7 +33,7 @@ Guide the puffin to three stars, jump to reach the floating star, then approach 
 | Jump | Space | Jump |
 | Light the beacon | Shift | Light |
 
-The example generates its meshes locally. It includes the [Three.js r169](https://github.com/mrdoob/three.js/tree/r169) browser module from `three@0.169.0` and its [MIT license](examples/starfall/vendor/THREE-LICENSE.txt). The SDK and its npm package have no Three.js dependency. No CDN or separate asset download is required.
+Starfall Cay and 3D Parking Challenge share the pinned Three.js development dependency. The preparation script copies the browser modules and MIT license into each example. Starfall generates its meshes locally, so the built game needs no CDN and the SDK has no runtime dependency on Three.js.
 
 ### Orbit Match
 

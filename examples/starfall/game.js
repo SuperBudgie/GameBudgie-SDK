@@ -10,14 +10,14 @@ const status=document.querySelector("[role=status]"),output=document.querySelect
 const key=document.querySelector("kbd"),guide=document.querySelector("aside");
 const dialog=document.querySelector("dialog"),replay=document.querySelector("button");
 const error=document.querySelector("#error"),arrow=document.querySelector("#arrow");
-const context=canvas.getContext("webgl2",{antialias:true,alpha:false});
+const view=createScene(canvas);
 let state=start(),last=0,raf=0,previous="";
 function hud(){
   const m=localeChain(sdk.locale).map(tag=>messages[tag]).find(Boolean);
   const game=localizedGame(manifest,sdk.locale);
   document.documentElement.lang=sdk.locale;
   document.title=game.title;
-  if(!context){
+  if(!view){
     error.hidden=false;
     error.textContent=m.unavailable;
     return;
@@ -34,8 +34,7 @@ function hud(){
 }
 sdk.addEventListener("localechange",hud);
 hud();
-if(context){
-  const view=createScene(canvas,context);
+if(view){
   const input=sdk.createInput({root,scene:canvas});
   function frame(now){
     const dt=Math.min(.05,(now-(last||now))/1000);

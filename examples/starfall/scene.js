@@ -1,8 +1,16 @@
-import * as T from "./vendor/three.module.min.js";
+import * as T from "./vendor/three.module.js";
 import {stars,beacon,distance} from "./world.js";
 
-export function createScene(canvas,context){
-  const renderer=new T.WebGLRenderer({canvas,context,antialias:true});
+export function createScene(canvas){
+  let renderer;
+  try{
+    const context=canvas.getContext("webgl2",{antialias:true,alpha:false});
+    if(!context) return null;
+    renderer=new T.WebGLRenderer({canvas,context,antialias:true});
+  }catch{
+    // Some browsers throw instead of returning null when WebGL is blocked.
+    return null;
+  }
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(52,1,.1,110);
   scene.background=new T.Color(0xffe4af);
   scene.fog=new T.FogExp2(0xffeed0,.026);
