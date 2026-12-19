@@ -10,8 +10,8 @@ export default defineConfig({
     {name:"firefox",use:{...devices["Desktop Firefox"]}}
   ],
   webServer:[
-    {command:"node cli/gamebudgie.mjs dev examples/starfall 4178",url:"http://127.0.0.1:4178",reuseExistingServer:false},
     {command:"node cli/gamebudgie.mjs dev examples/physics-car 4177",url:"http://127.0.0.1:4177",reuseExistingServer:false},
+    {command:"node cli/gamebudgie.mjs dev examples/starfall 4179",url:"http://127.0.0.1:4179",reuseExistingServer:false},
     {command:"node cli/gamebudgie.mjs dev examples/relay 4176",url:"http://127.0.0.1:4176",reuseExistingServer:false},
     {command:"node cli/gamebudgie.mjs dev examples/orbit-match 4175",url:"http://127.0.0.1:4175",reuseExistingServer:false},
     {command:"node cli/gamebudgie.mjs dev templates/canvas 4173",url:"http://127.0.0.1:4173",reuseExistingServer:false},

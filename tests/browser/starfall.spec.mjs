@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 
-const url="http://127.0.0.1:4178";
+const url="http://127.0.0.1:4179";
 test("Starfall provides a localized message when WebGL 2 is unavailable",async({browser})=>{
   const page=await browser.newPage({locale:"es-MX"});
   try{

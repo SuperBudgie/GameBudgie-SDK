@@ -19,20 +19,6 @@ node cli/gamebudgie.mjs pack my-game my-game-package
 
 Open the URL printed by dev. The preview is a snapshot; restart the command after edits. Deploy the complete site directory to any HTTP(S) static host. Pack produces a portable game directory, not a ZIP archive. The output must be a new directory outside the source. The CLI copies compiled SDK files locally; it does not fetch CDN scripts. To test the 3D wireframe camera example, run `node cli/gamebudgie.mjs dev examples/camera-lab`.
 
-### Orbit Match
-
-Run `node cli/gamebudgie.mjs dev examples/orbit-match` or build with `node cli/gamebudgie.mjs build examples/orbit-match orbit-site`. Tap a piece, then drag it to the matching outline. Drag the background to pan, and pinch or use the wheel to zoom. Tap away to deselect.
-
-The example uses SDK taps for selection and locks the camera while the game owns the drag. A wrong drop, cancellation, pause or focus loss returns the piece home and restores camera gestures. The third match reports a win. Reset starts another round.
-
-### Relay Command
-
-Run `node cli/gamebudgie.mjs dev examples/relay` or `node cli/gamebudgie.mjs build examples/relay relay-site`. Select a drone, then tap the map to send it to a destination. Match both letters to bring the relays online. Tap a single selected drone again to deselect; repeated taps on overlapping drones cycle through them. Drag to pan even during selection, pinch or scroll to zoom, and use Center (Space) to restore the view. Orders continue while you command the other drone.
-
-### Physics Car Challenge
-
-Run `node cli/gamebudgie.mjs dev examples/physics-car` or build with `node cli/gamebudgie.mjs build examples/physics-car car-site`. Drive through numbered gates using continuous throttle and steering, with Brake and Boost actions.
-
 ### Starfall Cay
 
 Run `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
@@ -48,6 +34,20 @@ Guide the puffin to three stars, jump to reach the floating star, then approach 
 | Light the beacon | Shift | Light |
 
 The example generates its meshes locally. It includes the [Three.js r169](https://github.com/mrdoob/three.js/tree/r169) browser module from `three@0.169.0` and its [MIT license](examples/starfall/vendor/THREE-LICENSE.txt). The SDK and its npm package have no Three.js dependency. No CDN or separate asset download is required.
+
+### Orbit Match
+
+Run `node cli/gamebudgie.mjs dev examples/orbit-match` or build with `node cli/gamebudgie.mjs build examples/orbit-match orbit-site`. Tap a piece, then drag it to the matching outline. Drag the background to pan, and pinch or use the wheel to zoom. Tap away to deselect.
+
+The example uses SDK taps for selection and locks the camera while the game owns the drag. A wrong drop, cancellation, pause or focus loss returns the piece home and restores camera gestures. The third match reports a win. Reset starts another round.
+
+### Relay Command
+
+Run `node cli/gamebudgie.mjs dev examples/relay` or `node cli/gamebudgie.mjs build examples/relay relay-site`. Select a drone, then tap the map to send it to a destination. Match both letters to bring the relays online. Tap a single selected drone again to deselect; repeated taps on overlapping drones cycle through them. Drag to pan even during selection, pinch or scroll to zoom, and use Center (Space) to restore the view. Orders continue while you command the other drone.
+
+### Physics Car Challenge
+
+Run `node cli/gamebudgie.mjs dev examples/physics-car` or build with `node cli/gamebudgie.mjs build examples/physics-car car-site`. Drive through numbered gates using continuous throttle and steering, with Brake and Boost actions.
 
 ## Input
 
