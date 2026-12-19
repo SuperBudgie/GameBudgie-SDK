@@ -33,6 +33,22 @@ Run `node cli/gamebudgie.mjs dev examples/relay` or `node cli/gamebudgie.mjs bui
 
 Run `node cli/gamebudgie.mjs dev examples/physics-car` or build with `node cli/gamebudgie.mjs build examples/physics-car car-site`. Drive through numbered gates using continuous throttle and steering, with Brake and Boost actions.
 
+### Starfall Cay
+
+Run `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
+
+Guide the puffin to three stars, jump to reach the floating star, then approach the lighthouse and light the beacon. A gold arrow points toward the next objective when it is off screen.
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Move relative to camera | WASD or arrow keys | Left stick |
+| Orbit | Drag the scene | Drag or enable the camera joystick |
+| Zoom | Mouse wheel | Pinch |
+| Jump | Space | Jump |
+| Light the beacon | Shift | Light |
+
+The example generates its meshes locally. It includes the [Three.js r169](https://github.com/mrdoob/three.js/tree/r169) browser module from `three@0.169.0` and its [MIT license](examples/starfall/vendor/THREE-LICENSE.txt). The SDK and its npm package have no Three.js dependency. No CDN or separate asset download is required.
+
 ## Input
 
 ```ts

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "starfall",
+  "title": "Starfall Cay",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "input": {
+    "movement": "joystick",
+    "actions": ["Jump", "Light"],
+    "camera": { "type": "orbit" }
+  },
+  "translations": {
+    "es": { "title": "Cayo Estelar", "actions": ["Saltar", "Encender"] },
+    "zh-Hans": { "title": "星落岛", "actions": ["跳跃", "点亮"] }
+  }
+}
