@@ -19,6 +19,22 @@ node cli/gamebudgie.mjs pack my-game my-game-package
 
 Open the URL printed by dev. The preview is a snapshot; restart the command after edits. Deploy the complete site directory to any HTTP(S) static host. Pack produces a portable game directory, not a ZIP archive. The output must be a new directory outside the source. The CLI copies compiled SDK files locally; it does not fetch CDN scripts. To test the 3D wireframe camera example, run `node cli/gamebudgie.mjs dev examples/camera-lab`.
 
+### Starfall Cay
+
+After installing dependencies, run `npm run prepare:three`. Preview with `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
+
+Guide the puffin to three stars, jump to reach the floating star, then approach the lighthouse and light the beacon. A gold arrow points toward the next objective when it is off screen.
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Move relative to camera | WASD or arrow keys | Left stick |
+| Orbit | Drag the scene | Drag or enable the camera joystick |
+| Zoom | Mouse wheel | Pinch |
+| Jump | Space | Jump |
+| Light the beacon | Shift | Light |
+
+Starfall Cay and 3D Parking Challenge share the pinned Three.js development dependency. The preparation script copies the browser modules and MIT license into each example. Starfall generates its meshes locally, so the built game needs no CDN and the SDK has no runtime dependency on Three.js.
+
 ### Orbit Match
 
 Run `node cli/gamebudgie.mjs dev examples/orbit-match` or build with `node cli/gamebudgie.mjs build examples/orbit-match orbit-site`. Tap a piece, then drag it to the matching outline. Drag the background to pan, and pinch or use the wheel to zoom. Tap away to deselect.

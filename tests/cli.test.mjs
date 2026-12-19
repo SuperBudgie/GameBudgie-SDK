@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,rm,readFile,stat,symlink} from "node:fs/promises";
+import {mkdtemp,rm,readFile,stat,symlink,cp,mkdir} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {execFileSync} from "node:child_process";
@@ -16,5 +16,28 @@ test("create, validate, build and pack produce portable static files",async()=>{
     assert.throws(()=>run("build","demo","demo/nested"));
     await symlink(join(cwd,"site"),join(cwd,"demo","escape"));
     assert.throws(()=>run("validate","demo"));
+  }finally{await rm(cwd,{recursive:true,force:true});}
+});
+
+test("both 3D examples package the installed Three.js modules and license",async()=>{
+  const cwd=await mkdtemp(join(tmpdir(),"gb-three-"));
+  try{
+    await mkdir(join(cwd,"scripts"));
+    const script="scripts/prepare-three-example.mjs";
+    await cp(script,join(cwd,script));
+    await symlink(resolve("node_modules"),join(cwd,"node_modules"),"junction");
+    const games=["starfall","three-parking"];
+    for(const game of games){
+      const source=join("examples",game);
+      await cp(source,join(cwd,source),{recursive:true,filter:path=>path!==join(source,"vendor")});
+    }
+    execFileSync(process.execPath,[script],{cwd});
+    for(const game of games){
+      execFileSync(process.execPath,[cli,"pack",join("examples",game),game],{cwd});
+      for(const name of ["three.module.js","three.core.js","LICENSE"]){
+        const original=join("node_modules","three",name==="LICENSE"?"":"build",name);
+        assert.deepEqual(await readFile(join(cwd,game,"vendor",name)),await readFile(original));
+      }
+    }
   }finally{await rm(cwd,{recursive:true,force:true});}
 });
