@@ -12,7 +12,7 @@
         font: 600 14px system-ui;
       }
       main,
-      #scene {
+      #canvas {
         position: absolute;
         inset: 0;
         overflow: hidden;
@@ -38,8 +38,8 @@
     </style>
   </head>
   <body>
-    <main>
-      <div id="scene"></div>
+    <main id="game">
+      <div id="canvas"></div>
       <header><span role="status"></span><button hidden></button></header>
     </main>
     <script type="module" src="game.js"></script>

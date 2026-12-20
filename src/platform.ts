@@ -17,8 +17,6 @@ export type PlatformEvent = { type: "state"; state: HostState } | { type: "dispo
 
 /** Runtime boundary between the SDK and its publishing platform. */
 export interface PlatformAdapter {
-  /** Whether the game runs without a host. */
-  readonly standalone?: boolean;
   /** Connect and deliver the initial state before resolving. */
   initialize(onEvent: (event: PlatformEvent) => void, signal: AbortSignal): Promise<void>;
   /** Release platform resources. */

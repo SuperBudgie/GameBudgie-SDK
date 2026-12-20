@@ -6,19 +6,13 @@ import { normalizeLocale, localizedGame } from "./i18n.js";
 import { createGameInput, type GameInput, type InputOptions } from "./input/index.js";
 
 /** Startup settings for the game runtime. */
-export interface SDKOptions {
-  /** Cancel a pending connection. */
-  signal?: AbortSignal;
+export interface RuntimeOptions {
   /** Game identity, localized metadata and controls. */
   manifest: GameManifest;
   /** Initial language. A connected player can override it. */
   locale?: string;
-  /** Optional publishing platform runtime. */
-  adapter?: PlatformAdapter;
 }
 
-/** Call to detach a registered listener. */
-export type Unsubscribe = () => void;
 const defaultAudio = (): AudioState => ({ volume: 1, muted: false });
 
 /** Game-side runtime. No platform service or engine is required. */
@@ -37,30 +31,17 @@ export class GameRuntime extends EventTarget {
   private localHidden = document.hidden;
   private hostPaused = false;
   private adPaused = false;
-  /** Read player preferences and apply changes to the game's audio engine. */
-  readonly audio = {
-    /** Return a copy of the current audio settings. */
-    getState: (): AudioState => ({ ...this.state.audio }),
-    /**
-     * Invoke the listener immediately and on subsequent changes.
-     *
-     * @param listener - Receives a fresh copy of the audio settings.
-     * @returns A function that removes the listener.
-     */
-    onChange: (listener: (state: AudioState) => void): Unsubscribe => {
-      const callback = () => listener({ ...this.state.audio });
-      this.addEventListener("audiochange", callback);
-      callback();
-      return () => this.removeEventListener("audiochange", callback);
-    },
-  };
+  /** Current platform preferences before temporary muting. */
+  get audio(): AudioState {
+    return { ...this.state.audio };
+  }
   /** Asynchronous JSON saves. */
   readonly storage: ReturnType<typeof storageFor>;
   /** Optional ad placements. */
   readonly ads: ReturnType<typeof adsFor>;
   /** Initialize with a platform selected outside the runtime. */
   constructor(
-    private readonly options: SDKOptions,
+    private readonly options: RuntimeOptions,
     private readonly adapter: PlatformAdapter,
   ) {
     super();
@@ -143,7 +124,7 @@ export class GameRuntime extends EventTarget {
         this.dispose();
         throw error;
       });
-    // Legacy synchronous callers may not await initialization.
+    // Direct runtime tests may cancel before awaiting the connection.
     void this.initialization.catch(() => {});
   }
 
@@ -155,11 +136,6 @@ export class GameRuntime extends EventTarget {
   /** Whether the host or document visibility is suspending gameplay. */
   get paused(): boolean {
     return this.state.paused;
-  }
-
-  /** Whether the runtime is operating without a player connection. */
-  get standalone(): boolean {
-    return this.adapter.standalone ?? false;
   }
 
   /**
@@ -237,8 +213,7 @@ export class GameRuntime extends EventTarget {
       paused: old.paused,
       locale: normalizeLocale(next.locale),
     };
-    if (old.audio.volume !== next.audio.volume || old.audio.muted !== next.audio.muted)
-      this.dispatchEvent(new Event("audiochange"));
+
     if (old.locale !== this.state.locale) {
       const labels = localizedGame(this.options.manifest, this.locale).input.actions;
       for (const input of this.inputs) input.setLocale(this.locale, labels);
@@ -250,6 +225,8 @@ export class GameRuntime extends EventTarget {
           next.cameraJoystick ?? this.options.manifest.input?.camera?.showJoystick ?? false,
         );
     this.updatePause();
+    if (!this.disposed && (old.audio.volume !== next.audio.volume || old.audio.muted !== next.audio.muted))
+      this.dispatchEvent(new Event("audiochange"));
   }
 
   private updatePause(): void {

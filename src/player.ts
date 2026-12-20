@@ -12,6 +12,8 @@ import { localizedGame, messagesFor, normalizeLocale, textDirection } from "./i1
 
 /** Mount point, game location and initial player preferences. */
 export interface PlayerOptions {
+  /** Allow playback immediately after loading. */
+  autoplay?: boolean;
   /** Container for the player interface and game frame. */
   root: HTMLElement;
   /** Game metadata used to resolve the entry and localized controls. */
@@ -139,6 +141,11 @@ export class GamePlayer extends EventTarget {
   private userPaused = false;
   private hidden = document.hidden;
   private ready = false;
+  private active = false;
+  /** Last reported effective play state. */
+  get playing() {
+    return this.active;
+  }
   private failed = false;
   private timer?: ReturnType<typeof setTimeout>;
 
@@ -222,6 +229,13 @@ export class GamePlayer extends EventTarget {
         )
           return;
         if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
+        if (this.ready && (e.data.type === "gameplay-start" || e.data.type === "gameplay-stop")) {
+          const active = e.data.type === "gameplay-start";
+          if (this.active !== active) {
+            this.active = active;
+            this.dispatchEvent(new Event(active ? "gameplaystart" : "gameplaystop"));
+          }
+        }
         if (e.data.type === "hello") this.sendState();
         if (e.data.type === "ready" && !this.ready) {
           this.ready = true;
@@ -331,6 +345,22 @@ export class GamePlayer extends EventTarget {
     this.sendState();
   }
 
+  /** Permit playback. */
+  play() {
+    this.setPaused(false);
+  }
+  /** Suspend playback. */
+  pause() {
+    this.setPaused(true);
+  }
+  /** Set gain without changing mute. */
+  setVolume(volume: number) {
+    this.setAudio({ ...this.state.audio, volume });
+  }
+  /** Change mute without changing gain. */
+  setMuted(muted: boolean) {
+    this.setAudio({ ...this.state.audio, muted });
+  }
   /** Set the user's pause preference. Hidden documents remain paused until visible. */
   setPaused(paused: boolean): void {
     this.userPaused = paused;
@@ -371,6 +401,7 @@ export class GamePlayer extends EventTarget {
 
   /** Load a new session and clear user pause. Messages from earlier sessions are ignored. */
   restart(): void {
+    this.active = false;
     if (this.session) this.send("dispose");
     clearTimeout(this.timer);
     this.session = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
@@ -378,8 +409,8 @@ export class GamePlayer extends EventTarget {
     ).join("");
     this.ready = false;
     this.failed = false;
-    this.userPaused = false;
-    this.state = { ...this.state, paused: this.hidden };
+    this.userPaused = this.options.autoplay === false;
+    this.state = { ...this.state, paused: this.hidden || this.userPaused };
     const url = new URL(this.entry);
     url.searchParams.set("gbParent", location.origin);
     url.searchParams.set("gbSession", this.session);
@@ -420,6 +451,7 @@ export class GamePlayer extends EventTarget {
 
   /** Ask the game to dispose, stop the load timer and remove the player. */
   dispose(): void {
+    this.active = false;
     this.send("dispose");
     clearTimeout(this.timer);
     this.abort.abort();
@@ -433,6 +465,6 @@ export class GamePlayer extends EventTarget {
  * @param options - Host container, manifest and game location.
  * @returns A player that owns the embedded frame and toolbar.
  */
-export function createGamePlayer(options: PlayerOptions): GamePlayer {
+export function createPlayer(options: PlayerOptions): GamePlayer {
   return new GamePlayer(options);
 }

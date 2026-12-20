@@ -58,21 +58,22 @@ Run `npm run prepare:three` after installing dependencies, then `node cli/gamebu
 ## Input
 
 ```ts
-import { createGameSDK } from "@gamebudgie/sdk";
-const sdk = await createGameSDK({ manifest });
-const input = sdk.createInput({ root, scene });
-sdk.ready();
-sdk.start();
+import { createGame } from "@gamebudgie/sdk";
 
-function update(dt: number) {
-  if (sdk.paused) return;
-  const frame = input.readFrame();
-  move(frame.movement.x, frame.movement.y, dt);
-  if (frame.actions.action1.pressed) jump();
-}
+const game = await createGame({
+  manifest,
+  async onLoad(game) {
+    const progress = await game.storage.get("progress").catch(() => undefined);
+    await engine.load(game.input, progress, game.locale);
+  },
+  onPlay() { engine.play() },
+  onPause() { engine.pause() },
+  onVolumeChange(game, volume, muted) { engine.setGain(muted ? 0 : volume) },
+  onDispose() { engine.destroy() }
+});
 ```
 
-The manifest is the single source of input configuration. A game can omit all controls. The root is a positioned container; the scene is its child. For direct input only, skip creating input entirely. For the independent input API, import from `@gamebudgie/sdk/input`.
+The example assumes your engine implements the methods shown. Mount a positioned `#game` element. For controls provide a child `#canvas` (a canvas or DOM scene) by the end of onLoad. A game without input configuration needs no scene. The same game and input handles are available during loading and after startup. Read `game.input.readFrame()` once per frame. For independent input use `@gamebudgie/sdk/input`.
 
 ```json
 {
@@ -102,16 +103,9 @@ Positive `rotateRate` and `panRate` components steer the view right and down. Mu
 
 ## Audio and lifecycle
 
-```ts
-const unsubscribe = sdk.audio.onChange(({ volume, muted }) => {
-  setMasterVolume(muted ? 0 : volume);
-});
-sdk.addEventListener("pause", () => pauseGame());
-sdk.addEventListener("resume", () => resumeGame());
-sdk.addEventListener("dispose", () => destroyGame());
-```
+The SDK waits for onLoad, binds controls from the manifest, synchronizes volume and signals readiness. Initial playback and subsequent resumes both call onPlay. A paused preload waits for permission. Stop timers and simulation in onPause and release resources in onDispose. The game owns its engine loop and audio unlock. The SDK combines temporary mute with the saved preference.
 
-Read sdk.paused initially; a hosted game starts paused until the host state arrives. Stop simulation and audio while paused. The game owns mixing, playback and browser user-gesture audio unlocking. Local storage is game-ID namespaced and may be unavailable in third-party frames.
+Import `createPlayer` from `@gamebudgie/sdk/player`. Set `autoplay: false` to preload. Use play(), pause(), setVolume(), setMuted(), setLocale(), setCameraJoystickVisible(), restart() and dispose(). Restart loads a fresh session.
 
 ## Internationalization
 
@@ -131,11 +125,9 @@ Document exported declarations and public members with a TSDoc summary. Describe
 
 ## Lifecycle and publishing
 
-Call `ready()` once after loading. Call `start()` when play begins, `stop()` at the end of a round and `start()` again on replay. The game owns its loop. Host pause, hidden pages and ads suspend gameplay independently. Dispose the SDK on teardown.
+**Storage migration.** Await `game.storage.get("best")`, `game.storage.set("best", score)` and `game.storage.remove("best")`. Missing keys resolve to undefined. JSON null is preserved. Handle StorageError.code for unavailable storage, read failures, write failures and invalid values. Each serialized value is limited to 256 KiB of UTF-8. No fallback silently redirects a failed save.
 
-**Storage migration.** Await `sdk.storage.get("best")`, `sdk.storage.set("best", score)` and `sdk.storage.remove("best")`. Missing keys resolve to undefined. JSON null is preserved. Handle StorageError.code for unavailable storage, read failures, write failures and invalid values. Each serialized value is limited to 256 KiB of UTF-8. No fallback silently redirects a failed save.
-
-Check `sdk.ads.isSupported("rewarded")` before offering an ad. Grant a reward only if `await sdk.ads.show("rewarded")` returns `"completed"`. Both built-in exports return unavailable. No ad network is included.
+Check `game.ads.isSupported("rewarded")` before offering an ad. Grant a reward only if `await game.ads.show("rewarded")` returns `"completed"`. Both built-in exports return unavailable. No ad network is included.
 
 Use `gamebudgie export web my-game site` for a trusted static site or `gamebudgie export gamebudgie my-game package-dir` for an isolated game upload. The build and pack aliases remain available. The CLI packages static game files with precompiled SDK modules. Build game TypeScript separately.
 
@@ -155,9 +147,9 @@ Both exporters provide a storage interface. Browser policy may still deny access
 
 ### Connection and ad state
 
-Use `const sdk = await createGameSDK({ manifest, signal })`. The optional AbortSignal cancels startup. A failed connection rejects the factory promise. Synchronous platform notification errors emit `platformerror` with the exception in `event.detail`. Cleanup continues independently.
+Pass an optional AbortSignal to cancel startup. A failed connection or load rejects createGame. Handle partial initialization in onDispose. Cancel engine-owned async work when torn down.
 
-`sdk.ads.isSupported(type)` checks platform capability. A supported placement can be requested when `sdk.ads.state` is `available`. While `presenting`, a second request returns unavailable. A timeout returns failed and changes state to `closure-unknown`. Gameplay stays suspended until the adapter calls the third argument to showAd, `confirmClosed()`, or the game is torn down. Late results cannot grant rewards. After teardown the state is `disposed`.
+`game.ads.isSupported(type)` checks platform capability. A supported placement can be requested when `game.ads.state` is `available`. While `presenting`, a second request returns unavailable. A timeout returns failed and changes state to `closure-unknown`. Gameplay stays suspended until the adapter calls the third argument to showAd, `confirmClosed()`, or the game is torn down. Late results cannot grant rewards. After teardown the state is `disposed`.
 
 ### Static dependency checks
 

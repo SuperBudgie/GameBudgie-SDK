@@ -1,7 +1,7 @@
 import { GameRuntime } from "../dist/runtime.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGameSDK } from "../dist/sdk.js";
+import { connectGame } from "../dist/sdk.js";
 
 const manifest = { schemaVersion: 1, id: "sample", title: "Demo", version: "1", entry: "index.html" };
 const snapshot = (paused) => ({
@@ -206,11 +206,103 @@ test("storage and factory wait for initialization and support abort", async () =
   sdk.dispose();
   await assert.rejects(sdk.initialization);
   const controller = new AbortController();
-  const pending = createGameSDK({
-    manifest,
-    signal: controller.signal,
-    adapter: { initialize: () => new Promise(() => {}), dispose() {} },
-  });
+  const pending = connectGame(
+    {
+      onLoad() {},
+      onPlay() {},
+      onPause() {},
+      onVolumeChange() {},
+      onDispose() {},
+      manifest,
+      signal: controller.signal,
+    },
+    { initialize: () => new Promise(() => {}), dispose() {} },
+  );
   controller.abort();
   await assert.rejects(pending, { name: "AbortError" });
+});
+test("one game instance survives preload, playback and teardown", async () => {
+  globalThis.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => ({}) });
+  globalThis.window = new EventTarget();
+  const seen = [],
+    log = [];
+  let emit;
+  const game = await connectGame(
+    {
+      manifest,
+      async onLoad(game) {
+        seen.push(game);
+        assert.ok(game.paused);
+        assert.equal(game.input.readFrame().movement.x, 0);
+        log.push("load");
+      },
+      onPlay(game) {
+        seen.push(game);
+        log.push("play");
+      },
+      onPause(game) {
+        seen.push(game);
+        log.push("pause");
+      },
+      onVolumeChange(game, volume, muted) {
+        seen.push(game);
+        log.push(muted ? "mute" : volume);
+      },
+      onDispose(game) {
+        seen.push(game);
+        log.push("dispose");
+      },
+    },
+    {
+      async initialize(send) {
+        emit = send;
+        send(snapshot(true));
+      },
+      ready() {
+        log.push("ready");
+      },
+      start() {},
+      stop() {},
+      dispose() {},
+    },
+  );
+  assert.deepEqual(log, ["load", "mute", "ready"]);
+  emit(snapshot(false));
+  emit(snapshot(false));
+  emit(snapshot(true));
+  emit(snapshot(false));
+  game.dispose();
+  game.dispose();
+  assert.deepEqual(log, ["load", "mute", "ready", 0.5, "play", "mute", "pause", 0.5, "play", "dispose"]);
+  assert.ok(seen.every((item) => item === game));
+});
+test("abort during load releases partial game without play", async () => {
+  const controller = new AbortController();
+  const log = [];
+  const result = connectGame(
+    {
+      manifest,
+      signal: controller.signal,
+      onLoad() {
+        controller.abort();
+        return new Promise(() => {});
+      },
+      onDispose() {
+        log.push("dispose");
+      },
+      onPlay() {
+        log.push("play");
+      },
+      onPause() {},
+      onVolumeChange() {},
+    },
+    {
+      async initialize(send) {
+        send(snapshot(false));
+      },
+      dispose() {},
+    },
+  );
+  await assert.rejects(result, { name: "AbortError" });
+  assert.deepEqual(log, ["dispose"]);
 });

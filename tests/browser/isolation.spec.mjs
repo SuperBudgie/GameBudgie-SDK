@@ -3,19 +3,19 @@ import { test, expect } from "@playwright/test";
 test("isolated frame rejects stale, malformed and misdirected messages", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173/game/index.html");
   await page.evaluate(async () => {
-    const { createGamePlayer } = await import("./_sdk/player.js");
+    const { createPlayer } = await import("./_sdk/player.js");
     const manifest = await (await fetch("./game.json")).json();
     const root = document.createElement("section");
     document.body.replaceChildren(root);
     const options = { root, manifest, gameBase: new URL("./", location.href) };
     let rejected = false;
     try {
-      createGamePlayer(options);
+      createPlayer(options);
     } catch (error) {
       rejected = error.message.includes("trustedLocal");
     }
     if (!rejected) throw Error("Expected untrusted same-origin rejection");
-    const player = createGamePlayer({ ...options, gameBase: "http://127.0.0.1:4174/game/" });
+    const player = createPlayer({ ...options, gameBase: "http://127.0.0.1:4174/game/" });
     window.results = [];
     player.addEventListener("result", (e) => window.results.push(e.detail.score));
   });
@@ -65,4 +65,26 @@ test("isolated frame rejects stale, malformed and misdirected messages", async (
   );
   expect(blocked).toBe(2);
   await expect.poll(() => page.evaluate(() => window.results)).toEqual([3]);
+});
+
+test("player preloads a game and reports effective play", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/game/index.html");
+  await page.evaluate(async () => {
+    const { createPlayer } = await import("./_sdk/player.js");
+    const manifest = await (await fetch("./game.json")).json();
+    const root = document.createElement("section");
+    document.body.append(root);
+    window.player = createPlayer({
+      root,
+      manifest,
+      gameBase: "http://127.0.0.1:4174/game/",
+      autoplay: false,
+    });
+  });
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => window.player.playing)).toBe(false);
+  await page.evaluate(() => window.player.play());
+  await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
+  await page.evaluate(() => window.player.pause());
+  await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(false);
 });

@@ -48,7 +48,7 @@ test("cancel and pause release selection and restore panning", async ({ page }) 
   const position = () => board.evaluate((el) => el.style.transform);
   await select(0);
   const initial = await position();
-  await game.locator("#scene").evaluate((scene) => {
+  await game.locator("#canvas").evaluate((scene) => {
     scene.addEventListener(
       "pointerdown",
       (e) => {
@@ -61,7 +61,7 @@ test("cancel and pause release selection and restore panning", async ({ page }) 
   await page.mouse.down();
   await page.mouse.move(...(await center(board)), { steps: 4 });
   expect(await position()).toBe(initial);
-  await game.locator("#scene").evaluate((scene) => {
+  await game.locator("#canvas").evaluate((scene) => {
     // Use the ID of the captured mouse pointer recorded during this drag.
     scene.dispatchEvent(new PointerEvent("pointercancel", { pointerId: scene.dragId, bubbles: true }));
   });

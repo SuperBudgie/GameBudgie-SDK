@@ -13,7 +13,7 @@ test("Three.js parking moves and orbits independently", async ({ page }) => {
   await expect.poll(async () => Number(await root.getAttribute("data-z"))).toBeLessThan(3.8);
   await page.keyboard.up("ArrowUp");
   const yaw = Number(await root.getAttribute("data-yaw"));
-  const r = await game.locator("#scene").boundingBox();
+  const r = await game.locator("#canvas").boundingBox();
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
   await page.mouse.down();
   await page.mouse.move(r.x + r.width / 2 + 45, r.y + r.height / 2, { steps: 5 });
@@ -66,7 +66,7 @@ test("parking fits the portrait view and only resizes the buffer on viewport cha
   // At zero yaw the obstacles span x = -4 to +4; even the center plane
   // must fit their full width, with the obstacles farther from the camera.
   const halfWidth = await root.evaluate((el) => {
-    const surface = el.querySelector("#scene");
+    const surface = el.querySelector("#canvas");
     return (
       (Number(el.dataset.distance) * Math.tan((24 * Math.PI) / 180) * surface.clientWidth) /
       surface.clientHeight

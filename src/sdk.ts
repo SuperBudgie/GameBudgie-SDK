@@ -1,26 +1,182 @@
-import { GameRuntime, type SDKOptions } from "./runtime.js";
+import { GameRuntime } from "./runtime.js";
 import { createAdapter } from "./binding.js";
-export type { SDKOptions, Unsubscribe } from "./runtime.js";
+import { InputState } from "./input/state.js";
+import type { GameInput } from "./input/index.js";
+import type { GameManifest } from "./protocol.js";
+import type { GameResult, PlatformAdapter } from "./platform.js";
 export { StorageError } from "./services.js";
 
-/** A fully connected SDK instance. */
-export type GameSDK = Omit<GameRuntime, "initialization">;
+/** Services shared by every callback and the factory result. */
+export interface Game {
+  /** Stable input handle, neutral until the scene is mounted. */
+  readonly input: Pick<
+    GameInput,
+    "readFrame" | "cancel" | "camera" | "addEventListener" | "removeEventListener"
+  >;
+  /** Namespaced asynchronous saves. */
+  readonly storage: GameRuntime["storage"];
+  /** Optional ad placements. */
+  readonly ads: GameRuntime["ads"];
+  /** Current language tag. */
+  readonly locale: string;
+  /** True while loading, suspended or disposed. */
+  readonly paused: boolean;
+  /** Publish an untrusted result. */
+  reportResult(result: GameResult): void;
+  /** Release resources once. */
+  dispose(): void;
+}
+/** Register engine callbacks before loading resources. */
+export interface GameOptions {
+  /** Input and game metadata. */
+  manifest: GameManifest;
+  /** Cancel startup including asynchronous loading. */
+  signal?: AbortSignal;
+  /** Resolve once assets and the scene are ready. */
+  onLoad(game: Game): void | Promise<void>;
+  /** Start or resume the engine. */
+  onPlay(game: Game): void;
+  /** Suspend the engine. */
+  onPause(game: Game): void;
+  /** Apply effective audio settings. */
+  onVolumeChange(game: Game, volume: number, muted: boolean): void;
+  /** Refresh localized content. */
+  onLocaleChange?(game: Game, locale: string): void;
+  /** Release engine resources, including partially loaded assets. */
+  onDispose(game: Game): void;
+}
 
-/** Connect to the selected platform. The optional signal cancels startup only. */
-export async function createGameSDK(options: SDKOptions): Promise<GameSDK> {
-  const { signal } = options;
+class SceneInput extends EventTarget {
+  private controller?: GameInput;
+  private neutral = new InputState();
+  private enabled?: boolean;
+  readonly camera = {
+    setEnabled: (value: boolean) => {
+      this.enabled = value;
+      this.controller?.camera.setEnabled(value);
+    },
+    getEnabled: () => this.controller?.camera.getEnabled() ?? this.enabled ?? false,
+  };
+  readFrame() {
+    return this.controller?.readFrame() ?? this.neutral.readFrame();
+  }
+  cancel() {
+    this.controller?.cancel();
+  }
+  attach(controller: GameInput) {
+    this.controller = controller;
+    if (this.enabled !== undefined) controller.camera.setEnabled(this.enabled);
+    controller.addEventListener("tap", (event) =>
+      this.dispatchEvent(new CustomEvent("tap", { detail: (event as CustomEvent).detail })),
+    );
+  }
+}
+
+/** Load a game using the platform selected at build time. */
+export async function createGame(options: GameOptions): Promise<Game> {
+  options.signal?.throwIfAborted();
+  return connectGame(options, createAdapter(navigator.language));
+}
+
+/** Internal composition point for the runtime and adapter contract tests. */
+export async function connectGame(options: GameOptions, adapter: PlatformAdapter): Promise<Game> {
+  const { signal, manifest } = options;
   signal?.throwIfAborted();
-  const runtime = new GameRuntime(
-    options,
-    options.adapter ?? createAdapter(options.locale ?? navigator.language),
-  );
+  for (const key of ["onLoad", "onPlay", "onPause", "onVolumeChange", "onDispose"] as const)
+    if (typeof options[key] !== "function") throw new TypeError("Missing callback: " + key);
+  const runtime = new GameRuntime({ manifest }, adapter);
   const cancel = () => runtime.dispose();
   signal?.addEventListener("abort", cancel, { once: true });
   try {
     if (signal?.aborted) cancel();
     await runtime.initialization;
     signal?.throwIfAborted();
-    return runtime;
+    const input = new SceneInput();
+    let loaded = false,
+      disposed = false;
+    const game: Game = {
+      input,
+      storage: runtime.storage,
+      ads: runtime.ads,
+      get paused() {
+        return !loaded || runtime.paused || disposed;
+      },
+      get locale() {
+        return runtime.locale;
+      },
+      reportResult: (result) => runtime.reportResult(result),
+      dispose: cancel,
+    };
+    const aborted = () => new DOMException("Game disposed", "AbortError");
+    const interrupted = new Promise<never>((_, reject) => {
+      runtime.addEventListener(
+        "dispose",
+        () => {
+          disposed = true;
+          reject(aborted());
+          try {
+            options.onDispose(game);
+          } catch (error) {
+            console.error(error);
+          }
+        },
+        { once: true },
+      );
+    });
+    const locale = game.locale;
+    await Promise.race([
+      interrupted,
+      Promise.resolve().then(() => {
+        if (disposed) throw aborted();
+        return options.onLoad(game);
+      }),
+    ]);
+    if (disposed) throw aborted();
+    const root = document.getElementById("game");
+    if (!root) throw new Error("Missing #game root");
+    const config = manifest.input;
+    if (config && (config.camera || config.movement || config.actions?.length)) {
+      const scene = root.querySelector<HTMLElement>("#canvas");
+      if (!(scene instanceof HTMLElement)) throw new Error("Input requires a #canvas scene inside #game");
+      input.attach(runtime.createInput({ root, scene }));
+    }
+    let previous = "";
+    function syncAudio() {
+      const { volume, muted } = runtime.audio;
+      const effective = muted || game.paused;
+      const key = volume + ":" + effective;
+      if (key === previous) return;
+      previous = key;
+      options.onVolumeChange(game, volume, effective);
+    }
+    function syncPlayback() {
+      if (disposed) return;
+      try {
+        syncAudio();
+      } catch (error) {
+        console.error(error);
+      }
+      if (disposed) return;
+      if (game.paused) options.onPause(game);
+      else options.onPlay(game);
+    }
+    runtime.addEventListener("audiochange", syncAudio);
+    runtime.addEventListener("localechange", () => options.onLocaleChange?.(game, game.locale));
+    runtime.addEventListener("pause", syncPlayback);
+    runtime.addEventListener("resume", syncPlayback);
+    loaded = true;
+    if (locale !== game.locale) options.onLocaleChange?.(game, game.locale);
+    if (disposed) throw aborted();
+    syncAudio();
+    if (disposed) throw aborted();
+    runtime.ready();
+    if (!game.paused) options.onPlay(game);
+    if (disposed) throw aborted();
+    runtime.start();
+    return game;
+  } catch (error) {
+    cancel();
+    throw error;
   } finally {
     signal?.removeEventListener("abort", cancel);
   }

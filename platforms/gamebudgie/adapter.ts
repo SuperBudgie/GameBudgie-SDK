@@ -26,11 +26,6 @@ export class GameBudgieAdapter implements PlatformAdapter {
     }
   }
 
-  /** Whether no first-party host was discovered. */
-  get standalone(): boolean {
-    return !this.host;
-  }
-
   /** Subscribe before sending hello; resolve after the first valid snapshot. */
   initialize(onEvent: (event: PlatformEvent) => void, signal: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -96,11 +91,15 @@ export class GameBudgieAdapter implements PlatformAdapter {
     this.send("ready");
   }
 
-  /** First-party player currently requires no gameplay-start message. */
-  start(): void {}
+  /** Report active play. */
+  start(): void {
+    this.send("gameplay-start");
+  }
 
-  /** First-party player currently requires no gameplay-stop message. */
-  stop(): void {}
+  /** Report suspended play. */
+  stop(): void {
+    this.send("gameplay-stop");
+  }
 
   /** Forward an untrusted outcome. */
   reportResult(result: GameResult): void {

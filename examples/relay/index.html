@@ -13,12 +13,12 @@
         user-select: none;
       }
       main,
-      #scene {
+      #canvas {
         position: absolute;
         inset: 0;
         overflow: hidden;
       }
-      #scene {
+      #canvas {
         top: 54px;
       }
       #map {
@@ -106,9 +106,9 @@
     </style>
   </head>
   <body>
-    <main id="root">
+    <main id="game">
       <header><span role="status"></span><output></output><button hidden></button></header>
-      <div id="scene"><div id="map"></div></div>
+      <div id="canvas"><div id="map"></div></div>
     </main>
     <script type="module" src="game.js"></script>
   </body>
