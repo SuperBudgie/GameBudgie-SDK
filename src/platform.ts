@@ -39,8 +39,8 @@ export interface PlatformAdapter {
   removeItem?(key: string): Promise<void>;
   /** Check whether a placement is supported. */
   isAdSupported?(type: AdType): boolean;
-  /** Resolve on confirmed close. Abort cancels observation. */
-  showAd?(type: AdType, signal: AbortSignal): Promise<AdResult>;
+  /** Resolve on confirmed close. After timeout, confirmClosed releases the pause without granting a reward. */
+  showAd?(type: AdType, signal: AbortSignal, confirmClosed: () => void): Promise<AdResult>;
   /** Presentation deadline in milliseconds. Defaults to 60 seconds. */
   readonly adTimeoutMs?: number;
 }

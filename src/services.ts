@@ -19,9 +19,9 @@ export class StorageError extends Error {
 }
 
 /** Scope serialized values to one game and keep missing keys distinct from JSON null. */
-export function storageFor(adapter: PlatformAdapter, id: string, signal: AbortSignal) {
+export function storageFor(adapter: PlatformAdapter, id: string, signal: AbortSignal, ready: () => boolean) {
   function scope(key: string) {
-    if (signal.aborted || !adapter.getItem || !adapter.setItem || !adapter.removeItem)
+    if (!ready() || signal.aborted || !adapter.getItem || !adapter.setItem || !adapter.removeItem)
       throw new StorageError("STORAGE_UNAVAILABLE");
     return "gamebudgie:storage:" + id + ":" + key;
   }
@@ -69,39 +69,59 @@ export function adsFor(
   ready: () => boolean,
   pause: (value: boolean) => void,
 ) {
-  let busy = false;
+  let state: "available" | "presenting" | "closure-unknown" = "available";
   function isSupported(type: AdType) {
-    return ready() && !signal.aborted && !!adapter.showAd && adapter.isAdSupported?.(type) === true;
+    try {
+      return ready() && !signal.aborted && !!adapter.showAd && adapter.isAdSupported?.(type) === true;
+    } catch {
+      return false;
+    }
   }
   async function show(type: AdType): Promise<AdResult> {
-    if (busy || !isSupported(type)) return "unavailable";
-    busy = true;
+    if (state !== "available" || !isSupported(type)) return "unavailable";
     const request = new AbortController();
+    const deadline = adapter.adTimeoutMs ?? 60000;
+    state = "presenting";
     return new Promise((resolve) => {
-      let settled = false;
-      const deadline = adapter.adTimeoutMs ?? 60000;
-      const timer = setTimeout(cancel, deadline > 0 && deadline <= 2147483647 ? deadline : 60000);
-      function cancel() {
-        finish("failed", true);
+      let settled = false,
+        released = false;
+      const timer = setTimeout(
+        () => finish("failed", true),
+        deadline > 0 && deadline <= 2147483647 ? deadline : 60000,
+      );
+      function release() {
+        if (released) return;
+        released = true;
+        state = "available";
+        pause(false);
       }
-      function finish(result: AdResult, cancelled = false) {
+      function cancel() {
+        finish("failed");
+      }
+      function finish(result: AdResult, timeout = false) {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         signal.removeEventListener("abort", cancel);
-        // A timed-out presentation may still be visible. Require a new runtime.
-        if (cancelled) request.abort();
-        else busy = false;
-        pause(false);
         resolve(
           result === "completed" || result === "skipped" || result === "unavailable" ? result : "failed",
         );
+        if (timeout) {
+          state = "closure-unknown";
+          request.abort();
+        } else {
+          if (signal.aborted) request.abort();
+          release();
+        }
+      }
+      function confirmClosed() {
+        if (settled && !released && !signal.aborted) release();
       }
       signal.addEventListener("abort", cancel, { once: true });
       pause(true);
       if (settled) return;
       try {
-        Promise.resolve(adapter.showAd!(type, request.signal)).then(
+        Promise.resolve(adapter.showAd!(type, request.signal, confirmClosed)).then(
           (result) => finish(result),
           () => finish("failed"),
         );
@@ -110,5 +130,11 @@ export function adsFor(
       }
     });
   }
-  return { isSupported, show };
+  return {
+    isSupported,
+    show,
+    get state() {
+      return signal.aborted ? ("disposed" as const) : state;
+    },
+  };
 }

@@ -1,3 +1,4 @@
+import { dependencies } from "./dependencies.js";
 import type { PlatformExporter, ExportContext, Diagnostic } from "./exporter.js";
 import { writeFile, cp, mkdir, readFile, readdir, realpath, lstat, rm, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -218,5 +219,6 @@ export async function validateLayout(
         file: "game.json",
       });
   }
+  issues.push(...(await dependencies(game, manifest.entry, stage === "source")));
   return issues;
 }

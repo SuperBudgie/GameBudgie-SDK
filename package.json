@@ -61,5 +61,9 @@
     "prettier": "3.10.3",
     "three": "0.180.0",
     "typescript": "5.8.3"
+  },
+  "dependencies": {
+    "es-module-lexer": "1.7.0",
+    "parse5": "7.3.0"
   }
 }

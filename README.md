@@ -59,9 +59,8 @@ Run `npm run prepare:three` after installing dependencies, then `node cli/gamebu
 
 ```ts
 import { createGameSDK } from "@gamebudgie/sdk";
-const sdk = createGameSDK({ manifest });
+const sdk = await createGameSDK({ manifest });
 const input = sdk.createInput({ root, scene });
-await sdk.initialization;
 sdk.ready();
 sdk.start();
 
@@ -153,3 +152,13 @@ Optional game.json fields can declare local assets and required or optional capa
 ```
 
 Both exporters provide a storage interface. Browser policy may still deny access at runtime. Unsupported required capabilities fail export. An optional capability needs a nonempty fallback description. Export diagnostics include a code, severity, message and affected file or field. Validation checks the source and generated files and removes failed output. See [architecture](docs/ARCHITECTURE.md) for isolation requirements.
+
+### Connection and ad state
+
+Use `const sdk = await createGameSDK({ manifest, signal })`. The optional AbortSignal cancels startup. A failed connection rejects the factory promise. Synchronous platform notification errors emit `platformerror` with the exception in `event.detail`. Cleanup continues independently.
+
+`sdk.ads.isSupported(type)` checks platform capability. A supported placement can be requested when `sdk.ads.state` is `available`. While `presenting`, a second request returns unavailable. A timeout returns failed and changes state to `closure-unknown`. Gameplay stays suspended until the adapter calls the third argument to showAd, `confirmClosed()`, or the game is torn down. Late results cannot grant rewards. After teardown the state is `disposed`.
+
+### Static dependency checks
+
+The CLI follows script sources, stylesheet links, inline modules and relative module imports, re-exports and literal dynamic imports from the HTML entry. Paths must stay inside the game directory. Generated SDK imports are verified after packaging. List runtime resources in `assets`. Computed URLs, CSS dependencies, import maps, custom base URLs, bare module names and remote resources require separate testing. The HTML and module parsers run only in the CLI.

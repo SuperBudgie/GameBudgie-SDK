@@ -1,3 +1,4 @@
+import { GameRuntime } from "../dist/runtime.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameSDK } from "../dist/sdk.js";
@@ -12,9 +13,9 @@ function setup(overrides = {}) {
   globalThis.window = new EventTarget();
   const log = [];
   let emit;
-  const sdk = createGameSDK({
-    manifest,
-    adapter: {
+  const sdk = new GameRuntime(
+    { manifest },
+    {
       async initialize(send) {
         emit = send;
         send(snapshot(false));
@@ -25,7 +26,7 @@ function setup(overrides = {}) {
       dispose: () => log.push("dispose"),
       ...overrides,
     },
-  });
+  );
   return { sdk, log, host: (paused) => emit(snapshot(paused)) };
 }
 test("ordered updates during initialization and idempotent intent", async () => {
@@ -144,4 +145,72 @@ test("storage preserves null and namespace and distinguishes failures", async ()
   for (const value of [undefined, 1n, "界".repeat(90000)])
     await assert.rejects(sdk.storage.set("a", value), { code: "STORAGE_INVALID_VALUE" });
   sdk.dispose();
+});
+test("throwing notifications cannot strand ads or cleanup", { timeout: 1000 }, async () => {
+  const { sdk, log } = setup({
+    start() {
+      throw Error("restart");
+    },
+    stop() {
+      throw Error("stop");
+    },
+    dispose() {
+      log.push("dispose");
+      throw Error("dispose");
+    },
+    isAdSupported: () => true,
+    async showAd() {
+      return "completed";
+    },
+  });
+  await sdk.initialization;
+  sdk.addEventListener("dispose", () => log.push("event"));
+  sdk.ready();
+  sdk.start();
+  assert.equal(await sdk.ads.show("rewarded"), "completed");
+  sdk.dispose();
+  sdk.dispose();
+  assert.deepEqual(log, ["ready", "dispose", "event"]);
+});
+test("timed out presentation needs explicit closure", async () => {
+  let close;
+  const { sdk } = setup({
+    adTimeoutMs: 5,
+    isAdSupported: () => true,
+    showAd(_type, _signal, confirm) {
+      close = confirm;
+      return new Promise(() => {});
+    },
+  });
+  await sdk.initialization;
+  assert.equal(await sdk.ads.show("rewarded"), "failed");
+  assert.equal(sdk.ads.state, "closure-unknown");
+  assert.ok(sdk.paused);
+  close();
+  assert.equal(sdk.ads.state, "available");
+  assert.equal(sdk.paused, false);
+  sdk.dispose();
+});
+test("storage and factory wait for initialization and support abort", async () => {
+  let writes = 0;
+  const { sdk } = setup({
+    initialize: () => new Promise(() => {}),
+    getItem() {},
+    setItem() {
+      writes++;
+    },
+    removeItem() {},
+  });
+  await assert.rejects(sdk.storage.set("x", 1), { code: "STORAGE_UNAVAILABLE" });
+  assert.equal(writes, 0);
+  sdk.dispose();
+  await assert.rejects(sdk.initialization);
+  const controller = new AbortController();
+  const pending = createGameSDK({
+    manifest,
+    signal: controller.signal,
+    adapter: { initialize: () => new Promise(() => {}), dispose() {} },
+  });
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
 });

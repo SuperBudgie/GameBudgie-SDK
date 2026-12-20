@@ -4,7 +4,7 @@ import { start, update, objective, stars } from "./world.js";
 import { createScene } from "./scene.js";
 
 const manifest = await (await fetch("./game.json")).json();
-const sdk = createGameSDK({ manifest });
+const sdk = await createGameSDK({ manifest });
 const root = document.querySelector("main"),
   canvas = document.querySelector("canvas");
 const status = document.querySelector("[role=status]"),

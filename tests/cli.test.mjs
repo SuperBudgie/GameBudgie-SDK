@@ -108,3 +108,24 @@ test("export validates capabilities and rejects a damaged artifact without leavi
     await rm(cwd, { recursive: true, force: true });
   }
 });
+test("both exports reject missing HTML and transitive module references", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-links-"));
+  try {
+    const game = join(cwd, "game");
+    await cp("templates/canvas", game, { recursive: true });
+    await writeFile(
+      join(game, "index.html"),
+      '<script type="module" src="./missing.js"></script><link rel="stylesheet" href="./style.css">',
+    );
+    for (const platform of ["web", "gamebudgie"]) {
+      const run = () =>
+        execFileSync(process.execPath, [cli, "export", platform, game, join(cwd, "out")], { stdio: "pipe" });
+      assert.throws(run, /INVALID_DEPENDENCY/);
+      await writeFile(join(game, "missing.js"), 'export * from "./absent.js?x=1"');
+      assert.throws(run, /absent.js/);
+      await rm(join(game, "missing.js"));
+    }
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});

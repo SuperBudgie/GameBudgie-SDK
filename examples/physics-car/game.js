@@ -3,7 +3,7 @@ import { messages } from "./messages.js";
 import { stepCar } from "./physics.js";
 
 const manifest = await (await fetch("./game.json")).json(),
-  sdk = createGameSDK({ manifest });
+  sdk = await createGameSDK({ manifest });
 const root = document.querySelector("main"),
   canvas = document.querySelector("canvas"),
   ctx = canvas.getContext("2d");

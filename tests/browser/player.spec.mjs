@@ -158,7 +158,7 @@ test("game storage is isolated from player audio preferences", async ({ page }) 
     const prior = localStorage.getItem(key);
     try {
       localStorage.setItem("gamebudgie:player:audio", JSON.stringify(preference));
-      const sdk = createGameSDK({
+      const sdk = await createGameSDK({
         manifest: { schemaVersion: 1, id: "player", title: "Player", version: "1", entry: "index.html" },
       });
       try {

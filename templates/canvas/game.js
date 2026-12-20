@@ -1,8 +1,7 @@
 import { createGameSDK } from "./_sdk/index.js";
 
 const manifest = await (await fetch("./game.json")).json();
-const sdk = createGameSDK({ manifest });
-await sdk.initialization;
+const sdk = await createGameSDK({ manifest });
 const root = document.querySelector("#root"),
   canvas = document.querySelector("#scene");
 const ctx = canvas.getContext("2d");

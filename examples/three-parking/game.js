@@ -3,7 +3,7 @@ import { createGameSDK, localeChain, localizedGame } from "./_sdk/index.js";
 import { messages } from "./messages.js";
 
 const manifest = await (await fetch("./game.json")).json(),
-  sdk = createGameSDK({ manifest });
+  sdk = await createGameSDK({ manifest });
 const root = document.querySelector("main"),
   surface = document.querySelector("#scene"),
   status = document.querySelector("[role=status]"),

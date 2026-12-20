@@ -7,6 +7,8 @@ import { createGameInput, type GameInput, type InputOptions } from "./input/inde
 
 /** Startup settings for the game runtime. */
 export interface SDKOptions {
+  /** Cancel a pending connection. */
+  signal?: AbortSignal;
   /** Game identity, localized metadata and controls. */
   manifest: GameManifest;
   /** Initial language. A connected player can override it. */
@@ -63,7 +65,7 @@ export class GameRuntime extends EventTarget {
   ) {
     super();
     validateManifest(options.manifest);
-    this.storage = storageFor(adapter, options.manifest.id, this.abort.signal);
+    this.storage = storageFor(adapter, options.manifest.id, this.abort.signal, () => this.initialized);
     this.ads = adsFor(
       adapter,
       this.abort.signal,
@@ -134,7 +136,7 @@ export class GameRuntime extends EventTarget {
       .then(() => {
         if (this.disposed) throw new DOMException("SDK disposed", "AbortError");
         this.initialized = true;
-        if (this.readySent) this.adapter.ready();
+        if (this.readySent) this.notify(() => this.adapter.ready());
         this.updatePause();
       })
       .catch((error: unknown) => {
@@ -184,7 +186,7 @@ export class GameRuntime extends EventTarget {
   ready(): void {
     if (!this.readySent && !this.disposed) {
       this.readySent = true;
-      if (this.initialized) this.adapter.ready();
+      if (this.initialized) this.notify(() => this.adapter.ready());
       this.updateActive();
     }
   }
@@ -195,7 +197,7 @@ export class GameRuntime extends EventTarget {
    * @param result - Outcome and optional metrics. Duration is in milliseconds.
    */
   reportResult(result: GameResult): void {
-    if (this.initialized && !this.disposed) this.adapter.reportResult?.(result);
+    if (this.initialized && !this.disposed) this.notify(() => this.adapter.reportResult?.(result));
   }
 
   /** Express gameplay intent without controlling the engine. */
@@ -211,12 +213,19 @@ export class GameRuntime extends EventTarget {
     this.updateActive();
   }
 
+  private notify(operation: () => void) {
+    try {
+      operation();
+    } catch (error) {
+      this.dispatchEvent(new CustomEvent("platformerror", { detail: error }));
+    }
+  }
   private updateActive(): void {
     const active = this.initialized && this.readySent && this.started && !this.paused && !this.disposed;
     if (active === this.active) return;
     this.active = active;
-    if (active) this.adapter.start();
-    else this.adapter.stop();
+    if (active) this.notify(() => this.adapter.start());
+    else this.notify(() => this.adapter.stop());
   }
 
   private applyHost(next: HostState): void {
@@ -251,7 +260,7 @@ export class GameRuntime extends EventTarget {
       return;
     }
     this.state = { ...this.state, paused };
-    for (const input of this.inputs) input.setSuspended(paused);
+    for (const input of this.inputs) this.notify(() => input.setSuspended(paused));
     this.updateActive();
     this.dispatchEvent(new Event(paused ? "pause" : "resume"));
   }
@@ -262,9 +271,9 @@ export class GameRuntime extends EventTarget {
     this.disposed = true;
     this.state.paused = true;
     this.updateActive();
-    this.abort.abort();
-    this.adapter.dispose();
-    for (const input of this.inputs) input.dispose();
+    this.notify(() => this.abort.abort());
+    this.notify(() => this.adapter.dispose());
+    for (const input of this.inputs) this.notify(() => input.dispose());
     this.inputs.clear();
     this.dispatchEvent(new Event("dispose"));
   }

@@ -2,7 +2,7 @@ import { createGameSDK, localeChain } from "./_sdk/index.js";
 import { messages } from "./messages.js";
 
 const manifest = await (await fetch("./game.json")).json();
-const sdk = createGameSDK({ manifest });
+const sdk = await createGameSDK({ manifest });
 const root = document.querySelector("#root"),
   scene = document.querySelector("#scene");
 const board = document.querySelector("#board"),

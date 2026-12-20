@@ -3,15 +3,25 @@ import { createAdapter } from "./binding.js";
 export type { SDKOptions, Unsubscribe } from "./runtime.js";
 export { StorageError } from "./services.js";
 
-/** Browser SDK with the adapter selected by the distribution. */
-export class GameSDK extends GameRuntime {
-  /** Use the packaged adapter unless the caller supplies one. */
-  constructor(options: SDKOptions) {
-    super(options, options.adapter ?? createAdapter(options.locale ?? navigator.language));
-  }
-}
+/** A fully connected SDK instance. */
+export type GameSDK = Omit<GameRuntime, "initialization">;
 
-/** Create a runtime and await its initialization before using platform services. */
-export function createGameSDK(options: SDKOptions): GameSDK {
-  return new GameSDK(options);
+/** Connect to the selected platform. The optional signal cancels startup only. */
+export async function createGameSDK(options: SDKOptions): Promise<GameSDK> {
+  const { signal } = options;
+  signal?.throwIfAborted();
+  const runtime = new GameRuntime(
+    options,
+    options.adapter ?? createAdapter(options.locale ?? navigator.language),
+  );
+  const cancel = () => runtime.dispose();
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    if (signal?.aborted) cancel();
+    await runtime.initialization;
+    signal?.throwIfAborted();
+    return runtime;
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
 }
