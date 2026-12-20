@@ -9,25 +9,16 @@
     "camera": {
       "type": "orbit"
     },
-    "actions": [
-      "Brake",
-      "Center"
-    ]
+    "actions": ["Brake", "Center"]
   },
   "translations": {
     "es": {
       "title": "Desafío de aparcamiento",
-      "actions": [
-        "Freno",
-        "Centrar"
-      ]
+      "actions": ["Freno", "Centrar"]
     },
     "zh-Hans": {
       "title": "3D 停车挑战",
-      "actions": [
-        "刹车",
-        "居中"
-      ]
+      "actions": ["刹车", "居中"]
     }
   }
 }

@@ -91,6 +91,12 @@ The manifest is the single source of input configuration. A game can omit all co
 
 Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. Mobile action layout prioritizes the primary action rather than a physical controller diamond.
 
+### Camera joystick direction
+
+Push right to look or pan right and up to look or pan up.
+
+Positive `rotateRate` and `panRate` components steer the view right and down. Multiply rates by elapsed seconds. When translating a board, subtract the camera movement from its screen position. Drag deltas follow the pointer.
+
 ## Audio and lifecycle
 
 ```ts
@@ -113,3 +119,9 @@ The player uses BCP 47 locale tags, browser preference by default, per-field fal
 The generated same-origin player is for trusted developer-authored games only. For a production platform, use an isolated game origin and never enable trustedLocal for untrusted uploads. The iframe bridge checks source, exact origin, protocol version and per-load session. It is not an authorization boundary for competitive scores. No npm release is published yet.
 
 See [architecture and roadmap](docs/ARCHITECTURE.md) for contracts and remaining validation.
+
+## Development checks
+
+Run `npm run format` before committing. Run `npm run lint` to check formatting, JavaScript, strict TypeScript and TSDoc. Use `npm test` for the build and unit tests, then `npm run test:browser` for the packaged examples.
+
+Document exported declarations and public members with a TSDoc summary. Describe units, ownership, side effects and failure cases where they affect callers. Use `@param name - description`, `@returns` and `@throws` for contracts that need detail. Use inline comments to explain decisions such as why a captured gesture must finish before another control takes over. Keep translations in catalogs or manifests. Generated SDK output and vendored libraries are excluded from style checks.

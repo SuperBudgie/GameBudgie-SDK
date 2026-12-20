@@ -1,4 +1,51 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Physics Car Challenge</title>
-<style>body{margin:0;background:#10262a;color:#fff;font:600 14px system-ui}main{position:absolute;inset:0;overflow:hidden}canvas{width:100%;height:100%;display:block}header{position:absolute;top:0;left:0;right:0;padding:12px;background:#10262acc;display:flex;justify-content:space-between;gap:8px;pointer-events:none}button{pointer-events:auto}output{white-space:nowrap}</style></head>
-<body><main id="root"><canvas id="scene"></canvas><header><span role="status"></span><output></output><button hidden></button></header></main><script type="module" src="game.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Physics Car Challenge</title>
+    <style>
+      body {
+        margin: 0;
+        background: #10262a;
+        color: #fff;
+        font: 600 14px system-ui;
+      }
+      main {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      header {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: 12px;
+        background: #10262acc;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        pointer-events: none;
+      }
+      button {
+        pointer-events: auto;
+      }
+      output {
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="root">
+      <canvas id="scene"></canvas>
+      <header><span role="status"></span><output></output><button hidden></button></header>
+    </main>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>

@@ -6,25 +6,16 @@
   "entry": "index.html",
   "input": {
     "movement": "joystick",
-    "actions": [
-      "Brake",
-      "Boost"
-    ]
+    "actions": ["Brake", "Boost"]
   },
   "translations": {
     "es": {
       "title": "Desafío de conducción",
-      "actions": [
-        "Freno",
-        "Turbo"
-      ]
+      "actions": ["Freno", "Turbo"]
     },
     "zh-Hans": {
       "title": "物理赛车挑战",
-      "actions": [
-        "刹车",
-        "加速"
-      ]
+      "actions": ["刹车", "加速"]
     }
   }
 }

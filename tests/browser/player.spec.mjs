@@ -1,247 +1,366 @@
-import {test,expect} from "@playwright/test";
-test("player handshake, volume, pause and restart",async({page})=>{
-  const errors=[];page.on("pageerror",error=>errors.push(error.message));
+import { test, expect } from "@playwright/test";
+
+test("player handshake, volume, pause and restart", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  await page.getByRole("button",{name:"Mute",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Unmute",exact:true})).toHaveAttribute("aria-pressed","true");
-  await page.getByRole("button",{name:"Pause",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Resume",exact:true})).toBeVisible();
-  await page.getByRole("button",{name:"Resume",exact:true}).click();
-  await page.getByRole("button",{name:"Restart",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  await expect(page.getByRole("button",{name:"Unmute",exact:true})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Mute", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Unmute", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await page.getByRole("button", { name: "Restart", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Unmute", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
-test("mobile actions use labels and camera stick is optional",async({page},info)=>{
+
+test("mobile actions use labels and camera stick is optional", async ({ page }, info) => {
   await page.goto("http://127.0.0.1:4174");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const game=page.frameLocator("iframe");
-  const camera=game.locator(".cam");
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const game = page.frameLocator("iframe");
+  const camera = game.locator(".cam");
   await expect(camera).toBeHidden();
-  await page.getByRole("button",{name:"Camera joystick",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Camera joystick",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("button", { name: "Camera joystick", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Camera joystick", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(camera).toBeVisible();
-  if(info.project.name==="mobile-chromium"){
-    await expect(game.getByRole("button",{name:"Lock",exact:true})).toBeVisible();
+  if (info.project.name === "mobile-chromium") {
+    await expect(game.getByRole("button", { name: "Lock", exact: true })).toBeVisible();
     await expect(game.locator("[data-action]")).toHaveCount(4);
   }
-  await page.getByRole("button",{name:"Camera joystick",exact:true}).click();
+  await page.getByRole("button", { name: "Camera joystick", exact: true }).click();
   await expect(camera).toBeHidden();
 });
-test("locale follows browser preferences and falls back",async({browser})=>{
-  const context=await browser.newContext({locale:"es-MX"});
-  const page=await context.newPage();
-  try{
+
+test("locale follows browser preferences and falls back", async ({ browser }) => {
+  const context = await browser.newContext({ locale: "es-MX" });
+  const page = await context.newPage();
+  try {
     await page.goto("http://127.0.0.1:4173");
-    await expect(page.getByRole("button",{name:"Pausar",exact:true})).toBeEnabled();
-    await expect(page.getByText("Recolector de estrellas",{exact:true})).toBeVisible();
-  }finally{await context.close();}
+    await expect(page.getByRole("button", { name: "Pausar", exact: true })).toBeEnabled();
+    await expect(page.getByText("Recolector de estrellas", { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });
 
-test("held keyboard input requires physical keyup after resume",async({page})=>{
+test("held keyboard input requires physical keyup after resume", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const observed=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
-    const {createGameInput}=await import("./_sdk/input/index.js");
-    const root=document.createElement("div"),scene=document.createElement("div");
-    root.append(scene);body.append(root);
-    const input=createGameInput({root,scene,config:{movement:"joystick",actions:["Jump"]},controls:"never"});
-    const emit=(type,code,repeat=false)=>root.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,repeat,cancelable:true}));
-    const read=()=>input.readFrame();
-    emit("keydown","Space");emit("keydown","KeyW");
-    const started=read();
-    input.setSuspended(true);
-    input.setSuspended(false);
-    // Browsers can continue dispatching repeat keydown while the key remains down.
-    emit("keydown","Space",true);emit("keydown","KeyW",true);
-    const repeated=read();
-    emit("keyup","Space");emit("keyup","KeyW");
-    const afterRelease=read();
-    emit("keydown","Space");emit("keydown","KeyW");
-    const fresh=read();
-    input.dispose();root.remove();
-    return {
-      started:{action:started.actions.action1.held,up:started.movement.y},
-      repeated:{action:repeated.actions.action1.held,up:repeated.movement.y,edges:repeated.edges.map(edge=>edge.type)},
-      afterRelease:{action:afterRelease.actions.action1.held,up:afterRelease.movement.y},
-      fresh:{action:fresh.actions.action1.pressed,up:fresh.movement.y}
-    };
-  });
-  expect(observed.started).toEqual({action:true,up:-1});
-  expect(observed.repeated).toEqual({action:false,up:0,edges:["cancelled"]});
-  expect(observed.afterRelease).toEqual({action:false,up:0});
-  expect(observed.fresh).toEqual({action:true,up:-1});
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const observed = await page
+    .frameLocator("iframe")
+    .locator("body")
+    .evaluate(async (body) => {
+      const { createGameInput } = await import("./_sdk/input/index.js");
+      const root = document.createElement("div"),
+        scene = document.createElement("div");
+      root.append(scene);
+      body.append(root);
+      const input = createGameInput({
+        root,
+        scene,
+        config: { movement: "joystick", actions: ["Jump"] },
+        controls: "never",
+      });
+      const emit = (type, code, repeat = false) =>
+        root.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, repeat, cancelable: true }));
+      const read = () => input.readFrame();
+      emit("keydown", "Space");
+      emit("keydown", "KeyW");
+      const started = read();
+      input.setSuspended(true);
+      input.setSuspended(false);
+      // Browsers can continue dispatching repeat keydown while the key remains down.
+      emit("keydown", "Space", true);
+      emit("keydown", "KeyW", true);
+      const repeated = read();
+      emit("keyup", "Space");
+      emit("keyup", "KeyW");
+      const afterRelease = read();
+      emit("keydown", "Space");
+      emit("keydown", "KeyW");
+      const fresh = read();
+      input.dispose();
+      root.remove();
+      return {
+        started: { action: started.actions.action1.held, up: started.movement.y },
+        repeated: {
+          action: repeated.actions.action1.held,
+          up: repeated.movement.y,
+          edges: repeated.edges.map((edge) => edge.type),
+        },
+        afterRelease: { action: afterRelease.actions.action1.held, up: afterRelease.movement.y },
+        fresh: { action: fresh.actions.action1.pressed, up: fresh.movement.y },
+      };
+    });
+  expect(observed.started).toEqual({ action: true, up: -1 });
+  expect(observed.repeated).toEqual({ action: false, up: 0, edges: ["cancelled"] });
+  expect(observed.afterRelease).toEqual({ action: false, up: 0 });
+  expect(observed.fresh).toEqual({ action: true, up: -1 });
 });
-test("focused action button also suppresses repeats through pause and resume",async({page})=>{
+
+test("focused action button also suppresses repeats through pause and resume", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const result=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
-    const {createGameInput}=await import("./_sdk/input/index.js");
-    const root=document.createElement("div"),scene=document.createElement("div");root.append(scene);body.append(root);
-    const input=createGameInput({root,scene,config:{actions:["Jump"]},controls:"always"});
-    const button=root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
-    const emit=(type,repeat=false)=>button.dispatchEvent(new KeyboardEvent(type,{code:"Enter",repeat,bubbles:true,cancelable:true}));
-    emit("keydown");const first=input.readFrame();
-    input.setSuspended(true);input.setSuspended(false);
-    emit("keydown",true);const repeat=input.readFrame();
-    emit("keyup");const release=input.readFrame();
-    emit("keydown");const fresh=input.readFrame();
-    input.dispose();root.remove();
-    return {first:first.actions.action1.held,repeat:repeat.actions.action1.held,edges:repeat.edges.map(e=>e.type),released:release.actions.action1.released,fresh:fresh.actions.action1.pressed};
-  });
-  expect(result).toEqual({first:true,repeat:false,edges:["cancelled"],released:false,fresh:true});
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const result = await page
+    .frameLocator("iframe")
+    .locator("body")
+    .evaluate(async (body) => {
+      const { createGameInput } = await import("./_sdk/input/index.js");
+      const root = document.createElement("div"),
+        scene = document.createElement("div");
+      root.append(scene);
+      body.append(root);
+      const input = createGameInput({ root, scene, config: { actions: ["Jump"] }, controls: "always" });
+      const button = root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
+      const emit = (type, repeat = false) =>
+        button.dispatchEvent(
+          new KeyboardEvent(type, { code: "Enter", repeat, bubbles: true, cancelable: true }),
+        );
+      emit("keydown");
+      const first = input.readFrame();
+      input.setSuspended(true);
+      input.setSuspended(false);
+      emit("keydown", true);
+      const repeat = input.readFrame();
+      emit("keyup");
+      const release = input.readFrame();
+      emit("keydown");
+      const fresh = input.readFrame();
+      input.dispose();
+      root.remove();
+      return {
+        first: first.actions.action1.held,
+        repeat: repeat.actions.action1.held,
+        edges: repeat.edges.map((e) => e.type),
+        released: release.actions.action1.released,
+        fresh: fresh.actions.action1.pressed,
+      };
+    });
+  expect(result).toEqual({ first: true, repeat: false, edges: ["cancelled"], released: false, fresh: true });
 });
-test("game storage is isolated from player audio preferences",async({page})=>{
+
+test("game storage is isolated from player audio preferences", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const observed=await page.evaluate(async()=>{
-    const {createGameSDK}=await import("./game/_sdk/sdk.js");
-    const preference={volume:.4,muted:true};
-    const original=localStorage.getItem("gamebudgie:player:audio");
-    const key="gamebudgie:storage:player:audio";
-    const prior=localStorage.getItem(key);
-    try{
-      localStorage.setItem("gamebudgie:player:audio",JSON.stringify(preference));
-      const sdk=createGameSDK({manifest:{schemaVersion:1,id:"player",title:"Player",version:"1",entry:"index.html"}});
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const observed = await page.evaluate(async () => {
+    const { createGameSDK } = await import("./game/_sdk/sdk.js");
+    const preference = { volume: 0.4, muted: true };
+    const original = localStorage.getItem("gamebudgie:player:audio");
+    const key = "gamebudgie:storage:player:audio";
+    const prior = localStorage.getItem(key);
+    try {
+      localStorage.setItem("gamebudgie:player:audio", JSON.stringify(preference));
+      const sdk = createGameSDK({
+        manifest: { schemaVersion: 1, id: "player", title: "Player", version: "1", entry: "index.html" },
+      });
       try {
-        sdk.storage.set("audio",{level:12});
+        sdk.storage.set("audio", { level: 12 });
         return {
-          player:JSON.parse(localStorage.getItem("gamebudgie:player:audio")),
-          game:sdk.storage.get("audio"),
-          key:localStorage.getItem(key)
+          player: JSON.parse(localStorage.getItem("gamebudgie:player:audio")),
+          game: sdk.storage.get("audio"),
+          key: localStorage.getItem(key),
         };
-      } finally { sdk.dispose(); }
-    }finally{
-      if(original===null)localStorage.removeItem("gamebudgie:player:audio");
-      else localStorage.setItem("gamebudgie:player:audio",original);
-      if(prior===null)localStorage.removeItem(key);
-      else localStorage.setItem(key,prior);
+      } finally {
+        sdk.dispose();
+      }
+    } finally {
+      if (original === null) localStorage.removeItem("gamebudgie:player:audio");
+      else localStorage.setItem("gamebudgie:player:audio", original);
+      if (prior === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, prior);
     }
   });
-  expect(observed.player).toEqual({volume:.4,muted:true});
-  expect(observed.game).toEqual({level:12});
-  expect(JSON.parse(observed.key)).toEqual({level:12});
+  expect(observed.player).toEqual({ volume: 0.4, muted: true });
+  expect(observed.game).toEqual({ level: 12 });
+  expect(JSON.parse(observed.key)).toEqual({ level: 12 });
 });
 
-test("missed keyup outside the iframe does not suppress a fresh keydown",async({page})=>{
+test("missed keyup outside the iframe does not suppress a fresh keydown", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const observed=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
-    const {createGameInput}=await import("./_sdk/input/index.js");
-    const root=document.createElement("div"),scene=document.createElement("div");
-    root.append(scene);body.append(root);
-    const input=createGameInput({root,scene,config:{movement:"joystick",actions:["Jump"]},controls:"never"});
-    const emit=(type,code,repeat=false)=>root.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,repeat,cancelable:true}));
-    emit("keydown","KeyW");emit("keydown","Space");
-    const initial=input.readFrame();
-    input.setSuspended(true);
-    // The corresponding keyup occurs in the host, never in this frame.
-    input.setSuspended(false);
-    emit("keydown","KeyW",true);emit("keydown","Space",true);
-    const repeated=input.readFrame();
-    emit("keydown","KeyW");emit("keydown","Space");
-    const fresh=input.readFrame();
-    input.dispose();root.remove();
-    return {
-      initial:{move:initial.movement.y,held:initial.actions.action1.held},
-      repeated:{move:repeated.movement.y,held:repeated.actions.action1.held,edges:repeated.edges.map(e=>e.type)},
-      fresh:{move:fresh.movement.y,pressed:fresh.actions.action1.pressed,held:fresh.actions.action1.held}
-    };
-  });
-  expect(observed.initial).toEqual({move:-1,held:true});
-  expect(observed.repeated).toEqual({move:0,held:false,edges:["cancelled"]});
-  expect(observed.fresh).toEqual({move:-1,pressed:true,held:true});
-});
-test("focused action button recovers when its keyup is missed",async({page})=>{
-  await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const result=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
-    const {createGameInput}=await import("./_sdk/input/index.js");
-    const root=document.createElement("div"),scene=document.createElement("div");
-    root.append(scene);body.append(root);
-    const input=createGameInput({root,scene,config:{actions:["Jump"]},controls:"always"});
-    const button=root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
-    const emit=repeat=>button.dispatchEvent(new KeyboardEvent("keydown",{code:"Enter",repeat,bubbles:true,cancelable:true}));
-    emit(false);input.readFrame();
-    input.setSuspended(true);input.setSuspended(false);
-    emit(true);const repeat=input.readFrame();
-    emit(false);const fresh=input.readFrame();
-    input.dispose();root.remove();
-    return {repeatHeld:repeat.actions.action1.held,cancelled:repeat.edges.map(e=>e.type),freshPressed:fresh.actions.action1.pressed};
-  });
-  expect(result).toEqual({repeatHeld:false,cancelled:["cancelled"],freshPressed:true});
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const observed = await page
+    .frameLocator("iframe")
+    .locator("body")
+    .evaluate(async (body) => {
+      const { createGameInput } = await import("./_sdk/input/index.js");
+      const root = document.createElement("div"),
+        scene = document.createElement("div");
+      root.append(scene);
+      body.append(root);
+      const input = createGameInput({
+        root,
+        scene,
+        config: { movement: "joystick", actions: ["Jump"] },
+        controls: "never",
+      });
+      const emit = (type, code, repeat = false) =>
+        root.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, repeat, cancelable: true }));
+      emit("keydown", "KeyW");
+      emit("keydown", "Space");
+      const initial = input.readFrame();
+      input.setSuspended(true);
+      // The corresponding keyup occurs in the host, never in this frame.
+      input.setSuspended(false);
+      emit("keydown", "KeyW", true);
+      emit("keydown", "Space", true);
+      const repeated = input.readFrame();
+      emit("keydown", "KeyW");
+      emit("keydown", "Space");
+      const fresh = input.readFrame();
+      input.dispose();
+      root.remove();
+      return {
+        initial: { move: initial.movement.y, held: initial.actions.action1.held },
+        repeated: {
+          move: repeated.movement.y,
+          held: repeated.actions.action1.held,
+          edges: repeated.edges.map((e) => e.type),
+        },
+        fresh: {
+          move: fresh.movement.y,
+          pressed: fresh.actions.action1.pressed,
+          held: fresh.actions.action1.held,
+        },
+      };
+    });
+  expect(observed.initial).toEqual({ move: -1, held: true });
+  expect(observed.repeated).toEqual({ move: 0, held: false, edges: ["cancelled"] });
+  expect(observed.fresh).toEqual({ move: -1, pressed: true, held: true });
 });
 
-test("Space released after focus transfers to an action button clears the keyboard action",async({page})=>{
+test("focused action button recovers when its keyup is missed", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const observed=await page.frameLocator("iframe").locator("body").evaluate(async body=>{
-    const {createGameInput}=await import("./_sdk/input/index.js");
-    const root=document.createElement("div"),scene=document.createElement("div");
-    root.append(scene);body.append(root);
-    const input=createGameInput({root,scene,config:{actions:["Jump"]},controls:"always"});
-    const button=root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
-    const emit=(target,type,code)=>target.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
-    emit(root,"keydown","Space");
-    const held=input.readFrame().actions.action1.held;
-    button.focus();
-    emit(button,"keyup","Space");
-    const result=input.readFrame();
-    input.dispose();root.remove();
-    return {held,released:result.actions.action1.released,stillHeld:result.actions.action1.held};
-  });
-  expect(observed).toEqual({held:true,released:true,stillHeld:false});
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const result = await page
+    .frameLocator("iframe")
+    .locator("body")
+    .evaluate(async (body) => {
+      const { createGameInput } = await import("./_sdk/input/index.js");
+      const root = document.createElement("div"),
+        scene = document.createElement("div");
+      root.append(scene);
+      body.append(root);
+      const input = createGameInput({ root, scene, config: { actions: ["Jump"] }, controls: "always" });
+      const button = root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
+      const emit = (repeat) =>
+        button.dispatchEvent(
+          new KeyboardEvent("keydown", { code: "Enter", repeat, bubbles: true, cancelable: true }),
+        );
+      emit(false);
+      input.readFrame();
+      input.setSuspended(true);
+      input.setSuspended(false);
+      emit(true);
+      const repeat = input.readFrame();
+      emit(false);
+      const fresh = input.readFrame();
+      input.dispose();
+      root.remove();
+      return {
+        repeatHeld: repeat.actions.action1.held,
+        cancelled: repeat.edges.map((e) => e.type),
+        freshPressed: fresh.actions.action1.pressed,
+      };
+    });
+  expect(result).toEqual({ repeatHeld: false, cancelled: ["cancelled"], freshPressed: true });
 });
+
+test("Space released after focus transfers to an action button clears the keyboard action", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173");
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const observed = await page
+    .frameLocator("iframe")
+    .locator("body")
+    .evaluate(async (body) => {
+      const { createGameInput } = await import("./_sdk/input/index.js");
+      const root = document.createElement("div"),
+        scene = document.createElement("div");
+      root.append(scene);
+      body.append(root);
+      const input = createGameInput({ root, scene, config: { actions: ["Jump"] }, controls: "always" });
+      const button = root.lastElementChild.shadowRoot.querySelector("[data-action='action1']");
+      const emit = (target, type, code) =>
+        target.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+      emit(root, "keydown", "Space");
+      const held = input.readFrame().actions.action1.held;
+      button.focus();
+      emit(button, "keyup", "Space");
+      const result = input.readFrame();
+      input.dispose();
+      root.remove();
+      return { held, released: result.actions.action1.released, stillHeld: result.actions.action1.held };
+    });
+  expect(observed).toEqual({ held: true, released: true, stillHeld: false });
+});
+
 // Use the real browser keyboard and an independent input instance whose
 // frames are not consumed by the example game's animation loop.
 async function keyboardFixture(page) {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const game=page.frameLocator("iframe");
-  await game.locator("body").evaluate(async body=>{
-    const {createGameInput}=await import("./_sdk/input/index.js");
-    const root=document.createElement("div"),scene=document.createElement("div");
-    root.id="keyboard-test-root";
-    root.style.cssText="position:fixed;inset:0;z-index:100";
-    root.append(scene);body.append(root);
-    root.testInput=createGameInput({root,scene,config:{movement:"joystick",actions:["Jump","Dash"]},controls:"always"});
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const game = page.frameLocator("iframe");
+  await game.locator("body").evaluate(async (body) => {
+    const { createGameInput } = await import("./_sdk/input/index.js");
+    const root = document.createElement("div"),
+      scene = document.createElement("div");
+    root.id = "keyboard-test-root";
+    root.style.cssText = "position:fixed;inset:0;z-index:100";
+    root.append(scene);
+    body.append(root);
+    root.testInput = createGameInput({
+      root,
+      scene,
+      config: { movement: "joystick", actions: ["Jump", "Dash"] },
+      controls: "always",
+    });
   });
-  const root=game.locator("#keyboard-test-root");
+  const root = game.locator("#keyboard-test-root");
   return {
-    root, first:root.locator("[data-action='action1']"), second:root.locator("[data-action='action2']"),
-    read:()=>root.evaluate(el=>el.testInput.readFrame())
+    root,
+    first: root.locator("[data-action='action1']"),
+    second: root.locator("[data-action='action2']"),
+    read: () => root.evaluate((el) => el.testInput.readFrame()),
   };
 }
 
-test("native Space keyup after Tab reaches the original gameplay action",async({page})=>{
-  const {root,first,read}=await keyboardFixture(page);
+test("native Space keyup after Tab reaches the original gameplay action", async ({ page }) => {
+  const { root, first, read } = await keyboardFixture(page);
   await root.focus();
   await expect(root).toBeFocused();
   await page.keyboard.down("Space");
-  expect((await read()).actions.action1).toEqual({held:true,pressed:true,released:false});
+  expect((await read()).actions.action1).toEqual({ held: true, pressed: true, released: false });
 
   await page.keyboard.press("Tab");
   await expect(first).toBeFocused();
   expect((await read()).actions.action1.held).toBe(true);
   await page.keyboard.up("Space");
-  const released=await read();
-  expect(released.actions.action1).toEqual({held:false,pressed:false,released:true});
-  expect(released.edges).toEqual([{id:"action1",type:"released"}]);
+  const released = await read();
+  expect(released.actions.action1).toEqual({ held: false, pressed: false, released: true });
+  expect(released.edges).toEqual([{ id: "action1", type: "released" }]);
 
   // A fresh Space press still activates the focused control normally.
   await page.keyboard.down("Space");
   expect((await read()).actions.action1.pressed).toBe(true);
   await page.keyboard.up("Space");
-  expect((await read()).actions.action1).toEqual({held:false,pressed:false,released:true});
+  expect((await read()).actions.action1).toEqual({ held: false, pressed: false, released: true });
 });
 
-test("held keys retain their original actions when focus changes",async({page})=>{
-  const {root,second,read}=await keyboardFixture(page);
+test("held keys retain their original actions when focus changes", async ({ page }) => {
+  const { root, second, read } = await keyboardFixture(page);
   await root.focus();
   await page.keyboard.down("Space");
   await page.keyboard.down("w");
-  const started=await read();
+  const started = await read();
   expect(started.actions.action1.held).toBe(true);
   expect(started.movement.y).toBe(-1);
 
@@ -249,7 +368,7 @@ test("held keys retain their original actions when focus changes",async({page})=
   await expect(second).toBeFocused();
   // An auto-repeat on the new focus target must not establish another binding.
   await page.keyboard.down("Space");
-  const repeated=await read();
+  const repeated = await read();
   expect(repeated.actions.action1.held).toBe(true);
   expect(repeated.actions.action2.held).toBe(false);
   expect(repeated.edges).toEqual([]);
@@ -258,41 +377,41 @@ test("held keys retain their original actions when focus changes",async({page})=
   expect((await read()).actions.action2.pressed).toBe(true);
   await page.keyboard.up("Space");
   await page.keyboard.up("w");
-  const released=await read();
-  expect(released.actions.action1).toEqual({held:false,pressed:false,released:true});
+  const released = await read();
+  expect(released.actions.action1).toEqual({ held: false, pressed: false, released: true });
   expect(released.actions.action2.held).toBe(true);
-  expect(released.movement).toEqual({x:0,y:0});
-  expect(released.edges).toEqual([{id:"action1",type:"released"}]);
+  expect(released.movement).toEqual({ x: 0, y: 0 });
+  expect(released.edges).toEqual([{ id: "action1", type: "released" }]);
 
   await page.keyboard.up("Enter");
-  expect((await read()).actions.action2).toEqual({held:false,pressed:false,released:true});
+  expect((await read()).actions.action2).toEqual({ held: false, pressed: false, released: true });
 });
 
-test("Space and Enter are independent sources on the same action button",async({page})=>{
-  const {first,read}=await keyboardFixture(page);
+test("Space and Enter are independent sources on the same action button", async ({ page }) => {
+  const { first, read } = await keyboardFixture(page);
   await first.focus();
   await page.keyboard.down("Space");
   await page.keyboard.down("Enter");
-  expect((await read()).edges).toEqual([{id:"action1",type:"pressed"}]);
+  expect((await read()).edges).toEqual([{ id: "action1", type: "pressed" }]);
   await page.keyboard.up("Space");
-  const partial=await read();
+  const partial = await read();
   expect(partial.actions.action1.held).toBe(true);
   expect(partial.edges).toEqual([]);
   await page.keyboard.up("Enter");
-  expect((await read()).actions.action1).toEqual({held:false,pressed:false,released:true});
+  expect((await read()).actions.action1).toEqual({ held: false, pressed: false, released: true });
 });
 
-test("button blur cancels only its owned key and repeats cannot restart it",async({page})=>{
-  const {root,second,read}=await keyboardFixture(page);
+test("button blur cancels only its owned key and repeats cannot restart it", async ({ page }) => {
+  const { root, second, read } = await keyboardFixture(page);
   await second.focus();
   await page.keyboard.down("Space");
   expect((await read()).actions.action2.pressed).toBe(true);
   await root.focus();
-  const cancelled=await read();
+  const cancelled = await read();
   expect(cancelled.actions.action2.held).toBe(false);
-  expect(cancelled.edges).toEqual([{id:"action2",type:"cancelled"}]);
+  expect(cancelled.edges).toEqual([{ id: "action2", type: "cancelled" }]);
   await page.keyboard.down("Space");
-  const repeated=await read();
+  const repeated = await read();
   expect(repeated.actions.action1.held).toBe(false);
   expect(repeated.edges).toEqual([]);
   await page.keyboard.up("Space");
@@ -302,69 +421,91 @@ test("button blur cancels only its owned key and repeats cannot restart it",asyn
   expect((await read()).actions.action1.held).toBe(false);
 });
 
-test("repeating Escape in a focused toolbar only toggles pause once",async({page})=>{
+test("repeating Escape in a focused toolbar only toggles pause once", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  await page.getByRole("button",{name:"Mute",exact:true}).focus();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Mute", exact: true }).focus();
   await page.keyboard.down("Escape");
-  await expect(page.getByRole("button",{name:"Resume",exact:true})).toBeVisible();
-  await page.evaluate(()=>{
-    for(let i=0;i<5;i++) window.dispatchEvent(new KeyboardEvent("keydown",{code:"Escape",key:"Escape",repeat:true,bubbles:true,cancelable:true}));
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    for (let i = 0; i < 5; i++)
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          code: "Escape",
+          key: "Escape",
+          repeat: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
   });
-  await expect(page.getByRole("button",{name:"Resume",exact:true})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
   await page.keyboard.up("Escape");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 });
 
-test("Camera Lab localizes both modes and fits Spanish labels in landscape",async({browser})=>{
-  const context=await browser.newContext({locale:"es-MX",hasTouch:true,viewport:{width:568,height:320}});
-  try{
-    const page=await context.newPage();
+test("Camera Lab localizes both modes and fits Spanish labels in landscape", async ({ browser }) => {
+  const context = await browser.newContext({
+    locale: "es-MX",
+    hasTouch: true,
+    viewport: { width: 568, height: 320 },
+  });
+  try {
+    const page = await context.newPage();
     await page.goto("http://127.0.0.1:4174");
-    await expect(page.getByRole("button",{name:"Pausar",exact:true})).toBeEnabled();
-    await page.getByRole("button",{name:"Control de cámara"}).click();
-    const game=page.frameLocator("iframe");
+    await expect(page.getByRole("button", { name: "Pausar", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "Control de cámara" }).click();
+    const game = page.frameLocator("iframe");
     await expect(game.locator("#hint")).toContainText("Arrastra para girar");
     await expect(game.locator(".cam")).toBeVisible();
-    const buttons=game.locator("[data-action]");
+    const buttons = game.locator("[data-action]");
     await expect(buttons).toHaveCount(4);
-    for(const button of await buttons.all()){
+    for (const button of await buttons.all()) {
       await expect(button).toBeVisible();
-      expect(await button.evaluate(el=>{
-        const range=document.createRange();
-        range.selectNodeContents(el);
-        return range.getClientRects().length;
-      })).toBe(1);
+      expect(
+        await button.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length;
+        }),
+      ).toBe(1);
     }
-    await game.getByRole("button",{name:"Bloquear",exact:true}).tap();
+    await game.getByRole("button", { name: "Bloquear", exact: true }).tap();
     await expect(game.locator("#hint")).toContainText("Cámara bloqueada");
-  }finally{await context.close();}
+  } finally {
+    await context.close();
+  }
 });
 
-test("mouse press on a visible action releases outside the button",async({page},info)=>{
-  test.skip(info.project.use.hasTouch,"Touch contexts exercise native taps in Camera Lab");
+test("mouse press on a visible action releases outside the button", async ({ page }, info) => {
+  test.skip(info.project.use.hasTouch, "Touch contexts exercise native taps in Camera Lab");
   await page.goto("http://127.0.0.1:4174");
-  await expect(page.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
-  const game=page.frameLocator("iframe");
-  await game.locator("body").evaluate(async body=>{
-    const {createGameInput}=await import("./_sdk/input/index.js");
-    const root=document.createElement("div"),scene=document.createElement("div");
-    root.style.cssText="position:fixed;inset:0";
-    root.append(scene);body.append(root);
-    const input=createGameInput({root,scene,controls:"always",config:{actions:["Jump"]}});
-    root.addEventListener("read",()=>{root.dataset.held=String(input.readFrame().actions.action1.held);});
-    root.id="mouse-test";
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  const game = page.frameLocator("iframe");
+  await game.locator("body").evaluate(async (body) => {
+    const { createGameInput } = await import("./_sdk/input/index.js");
+    const root = document.createElement("div"),
+      scene = document.createElement("div");
+    root.style.cssText = "position:fixed;inset:0";
+    root.append(scene);
+    body.append(root);
+    const input = createGameInput({ root, scene, controls: "always", config: { actions: ["Jump"] } });
+    root.addEventListener("read", () => {
+      root.dataset.held = String(input.readFrame().actions.action1.held);
+    });
+    root.id = "mouse-test";
   });
-  const root=game.locator("#mouse-test");
-  const held=()=>root.evaluate(el=>{
-    el.dispatchEvent(new Event("read"));
-    return el.dataset.held;
-  });
-  await game.getByRole("button",{name:"Jump"}).hover();
+  const root = game.locator("#mouse-test");
+  const held = () =>
+    root.evaluate((el) => {
+      el.dispatchEvent(new Event("read"));
+      return el.dataset.held;
+    });
+  await game.getByRole("button", { name: "Jump" }).hover();
   await page.mouse.down();
   expect(await held()).toBe("true");
-  await page.mouse.move(40,40);
+  await page.mouse.move(40, 40);
   await page.mouse.up();
   expect(await held()).toBe("false");
 });

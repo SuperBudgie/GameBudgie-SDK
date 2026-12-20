@@ -9,31 +9,16 @@
     "camera": {
       "type": "orbit"
     },
-    "actions": [
-      "Lock",
-      "Reset",
-      "Zoom +",
-      "Zoom −"
-    ]
+    "actions": ["Lock", "Reset", "Zoom +", "Zoom −"]
   },
   "translations": {
     "es": {
       "title": "Laboratorio de cámara",
-      "actions": [
-        "Bloquear",
-        "Reiniciar",
-        "Acercar",
-        "Alejar"
-      ]
+      "actions": ["Bloquear", "Reiniciar", "Acercar", "Alejar"]
     },
     "zh-Hans": {
       "title": "镜头实验室",
-      "actions": [
-        "锁定",
-        "重置",
-        "放大",
-        "缩小"
-      ]
+      "actions": ["锁定", "重置", "放大", "缩小"]
     }
   }
 }

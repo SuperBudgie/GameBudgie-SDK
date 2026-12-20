@@ -45,11 +45,20 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepack": "npm run build",
     "test:browser": "npm run build && npm run prepare:three && playwright test",
-    "prepare:three": "node scripts/prepare-three-example.mjs"
+    "prepare:three": "node scripts/prepare-three-example.mjs",
+    "format": "prettier --write \"{cli,examples,scripts,src,templates,tests}/**/*.{ts,js,mjs,css,html,json}\" *.mjs package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml",
+    "format:check": "prettier --check \"{cli,examples,scripts,src,templates,tests}/**/*.{ts,js,mjs,css,html,json}\" *.mjs package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml",
+    "check:docs": "node scripts/check-tsdoc.mjs",
+    "lint": "npm run format:check && eslint cli scripts tests examples templates *.mjs && npm run typecheck && npm run check:docs"
   },
   "devDependencies": {
-    "typescript": "5.8.3",
+    "@eslint/js": "9.39.1",
+    "@microsoft/tsdoc": "0.17.1",
     "@playwright/test": "1.56.1",
-    "three": "0.180.0"
+    "eslint": "9.39.1",
+    "globals": "16.5.0",
+    "prettier": "3.10.3",
+    "three": "0.180.0",
+    "typescript": "5.8.3"
   }
 }

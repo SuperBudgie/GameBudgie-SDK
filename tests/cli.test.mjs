@@ -1,43 +1,72 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,rm,readFile,stat,symlink,cp,mkdir} from "node:fs/promises";
-import {tmpdir} from "node:os";
-import {join,resolve} from "node:path";
-import {execFileSync} from "node:child_process";
-const cli=resolve("cli/gamebudgie.mjs");
-test("create, validate, build and pack produce portable static files",async()=>{
-  const cwd=await mkdtemp(join(tmpdir(),"gb-test-"));
-  const run=(...args)=>execFileSync(process.execPath,[cli,...args],{cwd,stdio:"pipe"});
-  try{
-    run("create","demo");run("validate","demo");run("build","demo","site");run("pack","demo","package");
-    for(const file of ["site/index.html","site/player.js","site/game/game.json","site/game/_sdk/index.js","site/game/_sdk/LICENSE","package/index.html","package/_sdk/player.js"])assert.ok((await stat(join(cwd,file))).isFile());
-    assert.equal(JSON.parse(await readFile(join(cwd,"site/game/game.json"),"utf8")).id,"demo");
-    assert.throws(()=>run("build","demo","site"));
-    assert.throws(()=>run("build","demo","demo/nested"));
-    await symlink(join(cwd,"site"),join(cwd,"demo","escape"));
-    assert.throws(()=>run("validate","demo"));
-  }finally{await rm(cwd,{recursive:true,force:true});}
+import { mkdtemp, rm, readFile, stat, symlink, cp, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+
+const cli = resolve("cli/gamebudgie.mjs");
+
+test("create, validate, build and pack produce portable static files", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-test-"));
+  const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "pipe" });
+  try {
+    run("create", "demo");
+    run("validate", "demo");
+    run("build", "demo", "site");
+    run("pack", "demo", "package");
+    for (const file of [
+      "site/index.html",
+      "site/player.js",
+      "site/game/game.json",
+      "site/game/_sdk/index.js",
+      "site/game/_sdk/LICENSE",
+      "package/index.html",
+      "package/_sdk/player.js",
+    ])
+      assert.ok((await stat(join(cwd, file))).isFile());
+    assert.equal(JSON.parse(await readFile(join(cwd, "site/game/game.json"), "utf8")).id, "demo");
+    // The site shell comes from the installed CLI. Bare packs retain the game's own entry.
+    for (const file of ["index.html", "player.js"]) {
+      assert.deepEqual(await readFile(join(cwd, "site", file)), await readFile(join("cli", "site", file)));
+    }
+    assert.deepEqual(
+      await readFile(join(cwd, "package", "index.html")),
+      await readFile(join(cwd, "demo", "index.html")),
+    );
+    assert.throws(() => run("build", "demo", "site"));
+    assert.throws(() => run("build", "demo", "demo/nested"));
+    await symlink(join(cwd, "site"), join(cwd, "demo", "escape"));
+    assert.throws(() => run("validate", "demo"));
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
 });
 
-test("both 3D examples package the installed Three.js modules and license",async()=>{
-  const cwd=await mkdtemp(join(tmpdir(),"gb-three-"));
-  try{
-    await mkdir(join(cwd,"scripts"));
-    const script="scripts/prepare-three-example.mjs";
-    await cp(script,join(cwd,script));
-    await symlink(resolve("node_modules"),join(cwd,"node_modules"),"junction");
-    const games=["starfall","three-parking"];
-    for(const game of games){
-      const source=join("examples",game);
-      await cp(source,join(cwd,source),{recursive:true,filter:path=>path!==join(source,"vendor")});
+test("both 3D examples package the installed Three.js modules and license", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-three-"));
+  try {
+    await mkdir(join(cwd, "scripts"));
+    const script = "scripts/prepare-three-example.mjs";
+    await cp(script, join(cwd, script));
+    await symlink(resolve("node_modules"), join(cwd, "node_modules"), "junction");
+    const games = ["starfall", "three-parking"];
+    for (const game of games) {
+      const source = join("examples", game);
+      await cp(source, join(cwd, source), {
+        recursive: true,
+        filter: (path) => path !== join(source, "vendor"),
+      });
     }
-    execFileSync(process.execPath,[script],{cwd});
-    for(const game of games){
-      execFileSync(process.execPath,[cli,"pack",join("examples",game),game],{cwd});
-      for(const name of ["three.module.js","three.core.js","LICENSE"]){
-        const original=join("node_modules","three",name==="LICENSE"?"":"build",name);
-        assert.deepEqual(await readFile(join(cwd,game,"vendor",name)),await readFile(original));
+    execFileSync(process.execPath, [script], { cwd });
+    for (const game of games) {
+      execFileSync(process.execPath, [cli, "pack", join("examples", game), game], { cwd });
+      for (const name of ["three.module.js", "three.core.js", "LICENSE"]) {
+        const original = join("node_modules", "three", name === "LICENSE" ? "" : "build", name);
+        assert.deepEqual(await readFile(join(cwd, game, "vendor", name)), await readFile(original));
       }
     }
-  }finally{await rm(cwd,{recursive:true,force:true});}
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
 });

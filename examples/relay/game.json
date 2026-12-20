@@ -8,22 +8,16 @@
     "camera": {
       "type": "pan-zoom"
     },
-    "actions": [
-      "Center"
-    ]
+    "actions": ["Center"]
   },
   "translations": {
     "es": {
       "title": "Mando de enlace",
-      "actions": [
-        "Centrar"
-      ]
+      "actions": ["Centrar"]
     },
     "zh-Hans": {
       "title": "中继行动",
-      "actions": [
-        "居中"
-      ]
+      "actions": ["居中"]
     }
   }
 }

@@ -1,0 +1,5 @@
+dist/
+coverage/
+examples/*/vendor/
+test-results/
+playwright-report/
