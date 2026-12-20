@@ -92,3 +92,5 @@ Both first-party exporters select the same browser adapter. They verify declared
 5. Physical gamepad mapping, accessibility and remapping, production cross-origin hosting, optional analytics and sharing extensions.
 
 No competitive leaderboard, cloud storage, game engine or main site is included. Ad providers remain optional.
+
+The host removes timed-out frames immediately (LOAD_TIMEOUT, default 20000 ms). On restart or disposal it transfers a dedicated MessagePort with the dispose request. The adapter acknowledges after synchronous teardown. The host forces removal after 500 ms without acknowledgement. Abrupt navigation can bypass cleanup. Promise-returning onPlay callbacks fail with PLAY_FAILED and never start platform reporting.

@@ -63,7 +63,11 @@ export class GameBudgieAdapter implements PlatformAdapter {
             onEvent({ type: "state", state: event.data.payload });
             resolve();
           }
-          if (event.data.type === "dispose" && event.data.payload === undefined) onEvent({ type: "dispose" });
+          if (event.data.type === "dispose" && event.data.payload === undefined) {
+            onEvent({ type: "dispose" });
+            event.ports[0]?.postMessage("disposed");
+            event.ports[0]?.close();
+          }
         },
         { signal: this.abort.signal },
       );

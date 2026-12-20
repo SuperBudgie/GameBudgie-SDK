@@ -15,6 +15,8 @@ import { localizedGame, messagesFor, normalizeLocale, textDirection } from "./i1
 export interface PlayerOptions {
   /** Allow playback immediately after loading. */
   autoplay?: boolean;
+  /** Positive loading deadline in milliseconds. Defaults to 20000. */
+  loadTimeoutMs?: number;
   /** Container for the player interface and game frame. */
   root: HTMLElement;
   /** Game metadata used to resolve the entry and localized controls. */
@@ -138,6 +140,10 @@ export class GamePlayer extends EventTarget {
   private readonly volume = document.createElement("input");
   private readonly entry: URL;
   private session = "";
+  private readonly loadTimeoutMs: number;
+  private closing: Promise<void> | undefined;
+  private connected = false;
+  private disposal?: Promise<void>;
   private state: HostState;
   private userPaused = false;
   private hidden = document.hidden;
@@ -158,6 +164,10 @@ export class GamePlayer extends EventTarget {
   constructor(private readonly options: PlayerOptions) {
     super();
     validateManifest(options.manifest);
+    const timeout = options.loadTimeoutMs ?? 20000;
+    if (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647)
+      throw new RangeError("Invalid loadTimeoutMs");
+    this.loadTimeoutMs = timeout;
     const base = new URL(options.gameBase, location.href);
     if (
       !base.pathname.endsWith("/") ||
@@ -248,7 +258,10 @@ export class GamePlayer extends EventTarget {
         if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
         if (this.ready && (e.data.type === "gameplay-start" || e.data.type === "gameplay-stop"))
           this.setPlaying(e.data.type === "gameplay-start");
-        if (e.data.type === "hello") this.sendState();
+        if (e.data.type === "hello") {
+          this.connected = true;
+          this.sendState();
+        }
         if (e.data.type === "ready" && !this.ready) {
           this.ready = true;
           this.failed = false;
@@ -409,8 +422,10 @@ export class GamePlayer extends EventTarget {
 
   /** Load a new session and clear user pause. Messages from earlier sessions are ignored. */
   restart(): void {
+    if (this.abort.signal.aborted) return;
+    const closing = this.closeFrame();
+    this.connected = false;
     this.setPlaying(false);
-    if (this.session) this.send("dispose");
     clearTimeout(this.timer);
     this.session = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
       byte.toString(16).padStart(2, "0"),
@@ -422,15 +437,31 @@ export class GamePlayer extends EventTarget {
     const url = new URL(this.entry);
     url.searchParams.set("gbParent", location.origin);
     url.searchParams.set("gbSession", this.session);
-    this.iframe.src = url.href;
     this.render();
-    this.timer = setTimeout(() => {
-      if (!this.ready) {
-        this.failed = true;
-        this.render();
-        this.dispatchEvent(new Event("error"));
-      }
-    }, 20000);
+    const session = this.session;
+    const launch = () => {
+      if (this.abort.signal.aborted || session !== this.session) return;
+      this.iframe.src = url.href;
+      if (!this.iframe.isConnected) this.status.before(this.iframe);
+      this.timer = setTimeout(() => {
+        if (!this.ready) {
+          this.failed = true;
+          this.render();
+          this.iframe.remove();
+          this.dispatchEvent(
+            new CustomEvent("error", {
+              detail: {
+                phase: "load",
+                code: "LOAD_TIMEOUT",
+                message: "Game loading timed out",
+              },
+            }),
+          );
+        }
+      }, this.loadTimeoutMs);
+    };
+    if (closing) void closing.then(launch);
+    else launch();
   }
 
   private render(): void {
@@ -457,13 +488,43 @@ export class GamePlayer extends EventTarget {
     this.pauseButton.disabled = !this.ready;
   }
 
-  /** Ask the game to dispose, stop the load timer and remove the player. */
-  dispose(): void {
-    this.setPlaying(false);
-    this.send("dispose");
+  private closeFrame(): Promise<void> | undefined {
+    if (this.closing) return this.closing;
+    const target = this.iframe.contentWindow;
+    if (!this.session || !target) return;
+    if (!this.connected) {
+      this.iframe.remove();
+      return;
+    }
+    const session = this.session;
+    this.closing = new Promise<void>((resolve) => {
+      const { port1, port2 } = new MessageChannel();
+      const finish = () => {
+        clearTimeout(timer);
+        port1.close();
+        this.iframe.remove();
+        resolve();
+      };
+      const timer = setTimeout(finish, 500);
+      port1.onmessage = (event) => {
+        if (event.data === "disposed") finish();
+      };
+      target.postMessage({ version: PROTOCOL_VERSION, session, type: "dispose" }, this.entry.origin, [port2]);
+    }).finally(() => {
+      this.closing = undefined;
+    });
+    return this.closing;
+  }
+
+  /** Stop reporting immediately and wait up to 500 ms for the ready frame to clean up. */
+  dispose(): Promise<void> {
+    if (this.disposal) return this.disposal;
     clearTimeout(this.timer);
     this.abort.abort();
-    this.host.remove();
+    this.host.hidden = true;
+    this.disposal = Promise.resolve(this.closeFrame()).then(() => this.host.remove());
+    this.setPlaying(false);
+    return this.disposal;
   }
 }
 

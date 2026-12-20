@@ -351,7 +351,7 @@ for (const preload of [false, true])
     assert.deepEqual(log, ["ready", "play", "start", "stop", "pause", "play", "start"]);
     game.dispose();
   });
-for (const phase of ["initialization", "load", "play", "resume"])
+for (const phase of ["initialization", "load", "play", "resume", "asyncPlay", "asyncResume"])
   test("reports terminal failure during " + phase, async () => {
     globalThis.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => ({}) });
     globalThis.window = new EventTarget();
@@ -364,6 +364,7 @@ for (const phase of ["initialization", "load", "play", "resume"])
           if (phase === "load") throw Error("load");
         },
         onPlay() {
+          if (phase.startsWith("async")) return Promise.reject(Error("async play"));
           throw Error("play");
         },
         onPause() {},
@@ -373,7 +374,7 @@ for (const phase of ["initialization", "load", "play", "resume"])
         async initialize(listener) {
           if (phase === "initialization") throw Error("init");
           send = listener;
-          send(snapshot(phase === "resume"));
+          send(snapshot(phase === "resume" || phase === "asyncResume"));
         },
         ready() {},
         start() {
@@ -388,9 +389,12 @@ for (const phase of ["initialization", "load", "play", "resume"])
         },
       },
     );
-    if (phase === "resume") {
+    if (phase === "resume" || phase === "asyncResume") {
       await pending;
       send(snapshot(false));
     } else await assert.rejects(pending);
-    assert.deepEqual(log, [phase === "resume" ? "play" : phase, "dispose"]);
+    assert.deepEqual(log, [
+      phase === "resume" || phase === "asyncResume" ? "play" : phase === "asyncPlay" ? "play" : phase,
+      "dispose",
+    ]);
   });

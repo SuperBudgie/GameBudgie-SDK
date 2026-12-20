@@ -34,8 +34,8 @@ export interface GameOptions {
   signal?: AbortSignal;
   /** Resolve once assets and the scene are ready. */
   onLoad(game: Game): void | Promise<void>;
-  /** Start or resume the engine. */
-  onPlay(game: Game): void;
+  /** Start or resume synchronously. Complete asynchronous setup in onLoad. */
+  onPlay(game: Game): undefined;
   /** Suspend the engine. */
   onPause(game: Game): void;
   /** Apply effective audio settings. */
@@ -166,7 +166,11 @@ export async function connectGame(options: GameOptions, adapter: PlatformAdapter
         runtime.stop();
         options.onPause(game);
       } else {
-        options.onPlay(game);
+        const result: unknown = options.onPlay(game);
+        if (result != null && typeof (result as PromiseLike<unknown>).then === "function") {
+          void Promise.resolve(result).catch(() => {});
+          throw new TypeError("onPlay must be synchronous");
+        }
         if (!game.paused) runtime.start();
       }
     }

@@ -105,6 +105,10 @@ Positive `rotateRate` and `panRate` components steer the view right and down. Mu
 
 The SDK waits for onLoad, binds controls from the manifest, synchronizes volume and signals readiness. For both initial playback and resume, the SDK reports gameplay start only after onPlay returns successfully. Initialization, load or playback failures invalidate readiness and emit a player error with phase, code and message. Restart creates a new session. Both onVolumeChange and onLocaleChange are optional. A paused preload waits for permission. Stop timers and simulation in onPause and release resources in onDispose. The game owns its engine loop and audio unlock. The SDK combines temporary mute with the saved preference.
 
+Use synchronous onPlay and onDispose callbacks. Returning a promise from onPlay fails the session with PLAY_FAILED. Complete asynchronous setup in onLoad.
+
+Set loadTimeoutMs on createPlayer to a positive integer in milliseconds (default 20000). Timeout removes the frame immediately and emits an error with detail.code LOAD_TIMEOUT. Call player.restart() for a fresh session. Restart and await player.dispose() allow connected games up to 500 ms to acknowledge synchronous cleanup. Frames without a connection are removed immediately. Forced teardown, abrupt navigation and browser termination cannot guarantee onDispose.
+
 Import `createPlayer` from `@gamebudgie/sdk/player`. Set `autoplay: false` to preload. Use play(), pause(), setVolume(), setMuted(), setLocale(), setCameraJoystickVisible(), restart() and dispose(). Restart loads a fresh session.
 
 ## Internationalization

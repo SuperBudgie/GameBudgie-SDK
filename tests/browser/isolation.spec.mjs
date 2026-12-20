@@ -87,6 +87,22 @@ test("player preloads a game and reports effective play", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
   await page.evaluate(() => window.player.pause());
   await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(false);
+  // Simulate a connected frame that ignores disposal.
+  await page
+    .frameLocator("iframe")
+    .locator("body")
+    .evaluate(() => {
+      window.addEventListener(
+        "message",
+        (event) => {
+          if (event.data?.type === "dispose") event.stopImmediatePropagation();
+        },
+        true,
+      );
+    });
+  await page.evaluate(() => window.player.dispose());
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(false);
 });
 
 test("failure permits restart, volume preserves mute and stop events are balanced", async ({ page }) => {
@@ -143,4 +159,50 @@ test("failure permits restart, volume preserves mute and stop events are balance
     "gameplaystart",
     "gameplaystop",
   ]);
+});
+
+test("load timeout destroys the frame and restart waits for game cleanup", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/game/index.html");
+  let slow = true;
+  await page.route("**/game/game.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+    import {createGame} from "./_sdk/index.js";
+    const manifest=await (await fetch("./game.json")).json();
+    await createGame({manifest,
+      async onLoad(){if(${slow}) await new Promise(resolve=>setTimeout(resolve,1600))},
+      onPlay(){parent.historyLog.push("play")},
+      onPause(){},
+      onDispose(){parent.historyLog.push("dispose")}
+    });
+  `,
+    }),
+  );
+  await page.evaluate(async () => {
+    const { createPlayer } = await import("./_sdk/player.js");
+    const manifest = await (await fetch("./game.json")).json();
+    const root = document.createElement("section");
+    document.body.replaceChildren(root);
+    window.historyLog = [];
+    window.player = createPlayer({
+      root,
+      manifest,
+      gameBase: new URL("./", location.href),
+      trustedLocal: true,
+      loadTimeoutMs: 1000,
+    });
+    window.player.addEventListener("error", (e) => window.historyLog.push(e.detail.code));
+  });
+  const log = () => page.evaluate(() => window.historyLog);
+  await expect.poll(log).toEqual(["LOAD_TIMEOUT"]);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  slow = false;
+  await page.evaluate(() => window.player.restart());
+  await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
+  await page.evaluate(() => window.player.restart());
+  await expect.poll(log).toEqual(["LOAD_TIMEOUT", "play", "dispose", "play"]);
+  await page.evaluate(() => window.player.dispose());
+  expect(await log()).toEqual(["LOAD_TIMEOUT", "play", "dispose", "play", "dispose"]);
+  await expect(page.locator("iframe")).toHaveCount(0);
 });
