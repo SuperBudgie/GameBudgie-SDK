@@ -37,13 +37,20 @@ export interface GameOptions {
   /** Start or resume synchronously. Complete asynchronous setup in onLoad. */
   onPlay(game: Game): undefined;
   /** Suspend the engine. */
-  onPause(game: Game): void;
+  onPause(game: Game): undefined;
   /** Apply effective audio settings. */
-  onVolumeChange?(game: Game, volume: number, muted: boolean): void;
+  onVolumeChange?(game: Game, volume: number, muted: boolean): undefined;
   /** Refresh localized content. */
-  onLocaleChange?(game: Game, locale: string): void;
+  onLocaleChange?(game: Game, locale: string): undefined;
   /** Release engine resources, including partially loaded assets. */
-  onDispose(game: Game): void;
+  onDispose(game: Game): undefined;
+}
+
+function requireSync(name: Exclude<keyof GameOptions, "onLoad" | "manifest" | "signal">, result: unknown) {
+  if (result != null && typeof (result as PromiseLike<unknown>).then === "function") {
+    void Promise.resolve(result).catch(() => {});
+    throw new TypeError(name + " must be synchronous");
+  }
 }
 
 class SceneInput extends EventTarget {
@@ -120,7 +127,7 @@ export async function connectGame(options: GameOptions, adapter: PlatformAdapter
           disposed = true;
           reject(aborted());
           try {
-            options.onDispose(game);
+            requireSync("onDispose", options.onDispose(game));
           } catch (error) {
             console.error(error);
           }
@@ -152,41 +159,39 @@ export async function connectGame(options: GameOptions, adapter: PlatformAdapter
       const key = volume + ":" + effective;
       if (key === previous) return;
       previous = key;
-      options.onVolumeChange?.(game, volume, effective);
+      requireSync("onVolumeChange", options.onVolumeChange?.(game, volume, effective));
     }
     function syncPlayback() {
       if (disposed) return;
-      try {
-        syncAudio();
-      } catch (error) {
-        console.error(error);
-      }
+      syncAudio();
       if (disposed) return;
       if (game.paused) {
         runtime.stop();
-        options.onPause(game);
+        requireSync("onPause", options.onPause(game));
       } else {
-        const result: unknown = options.onPlay(game);
-        if (result != null && typeof (result as PromiseLike<unknown>).then === "function") {
-          void Promise.resolve(result).catch(() => {});
-          throw new TypeError("onPlay must be synchronous");
-        }
+        requireSync("onPlay", options.onPlay(game));
         if (!game.paused) runtime.start();
       }
     }
-    runtime.addEventListener("audiochange", syncAudio);
-    runtime.addEventListener("localechange", () => options.onLocaleChange?.(game, game.locale));
-    function transition() {
-      try {
-        syncPlayback();
-      } catch (error) {
-        runtime.fail("play", error);
-      }
+    function syncLocale() {
+      requireSync("onLocaleChange", options.onLocaleChange?.(game, game.locale));
     }
-    runtime.addEventListener("pause", transition);
-    runtime.addEventListener("resume", transition);
+    function observe(type: string, callback: () => void) {
+      runtime.addEventListener(type, () => {
+        if (disposed) return;
+        try {
+          callback();
+        } catch (error) {
+          runtime.fail("play", error);
+        }
+      });
+    }
+    observe("audiochange", syncAudio);
+    observe("localechange", syncLocale);
+    observe("pause", syncPlayback);
+    observe("resume", syncPlayback);
     loaded = true;
-    if (locale !== game.locale) options.onLocaleChange?.(game, game.locale);
+    if (locale !== game.locale) syncLocale();
     if (disposed) throw aborted();
     syncAudio();
     if (disposed) throw aborted();

@@ -398,3 +398,51 @@ for (const phase of ["initialization", "load", "play", "resume", "asyncPlay", "a
       "dispose",
     ]);
   });
+
+for (const name of ["onPause", "onDispose", "onVolumeChange", "onLocaleChange"])
+  test("rejects async " + name + " without leaking a rejection", async (t) => {
+    globalThis.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => ({}) });
+    globalThis.window = new EventTarget();
+    const errors = t.mock.method(console, "error", () => {});
+    const log = [];
+    let send,
+      armed = false;
+    const game = await connectGame(
+      {
+        manifest,
+        async onLoad() {},
+        onPlay() {},
+        onPause() {},
+        onDispose() {},
+        [name]() {
+          if (armed) return Promise.reject(Error(name));
+        },
+      },
+      {
+        async initialize(listener) {
+          send = listener;
+          send(snapshot(false));
+        },
+        ready() {},
+        start() {},
+        stop() {},
+        failure(event) {
+          log.push(event.code);
+        },
+        dispose() {
+          log.push("disposed");
+        },
+      },
+    );
+    armed = true;
+    const event = snapshot(name === "onPause");
+    if (name === "onVolumeChange") event.state.audio.volume = 0.2;
+    if (name === "onLocaleChange") event.state.locale = "es";
+    if (name === "onDispose") game.dispose();
+    else send(event);
+    await new Promise((resolve) => setImmediate(resolve));
+    if (name === "onDispose") {
+      assert.equal(errors.mock.calls[0].arguments[0].message, "onDispose must be synchronous");
+      assert.deepEqual(log, ["disposed"]);
+    } else assert.deepEqual(log, ["PLAY_FAILED", "disposed"]);
+  });
