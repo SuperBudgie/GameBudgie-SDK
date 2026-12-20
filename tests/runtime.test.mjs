@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { GameRuntime } from "../dist/runtime.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -307,7 +308,7 @@ test("abort during load releases partial game without play", async () => {
   assert.deepEqual(log, ["dispose"]);
 });
 
-for (const preload of [false, true])
+for (const preload of [false, true, "resume-in-ready"])
   test("play succeeds before reporting, preload=" + preload, async () => {
     globalThis.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => ({}) });
     globalThis.window = new EventTarget();
@@ -331,10 +332,11 @@ for (const preload of [false, true])
       {
         async initialize(listener) {
           send = listener;
-          send(snapshot(preload));
+          send(snapshot(Boolean(preload)));
         },
         ready() {
           log.push("ready");
+          if (preload === "resume-in-ready") send(snapshot(false));
         },
         start() {
           log.push("start");
@@ -446,3 +448,15 @@ for (const name of ["onPause", "onDispose", "onVolumeChange", "onLocaleChange"])
       assert.deepEqual(log, ["disposed"]);
     } else assert.deepEqual(log, ["PLAY_FAILED", "disposed"]);
   });
+
+test("published callback types accept void functions and reject promises in strict mode", () => {
+  execFileSync(process.execPath, [
+    "node_modules/typescript/bin/tsc",
+    "--strict",
+    "--noEmit",
+    "--skipLibCheck",
+    "--module",
+    "nodenext",
+    "tests/callbacks.mts",
+  ]);
+});

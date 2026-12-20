@@ -35,15 +35,15 @@ export interface GameOptions {
   /** Resolve once assets and the scene are ready. */
   onLoad(game: Game): void | Promise<void>;
   /** Start or resume synchronously. Complete asynchronous setup in onLoad. */
-  onPlay(game: Game): undefined;
+  onPlay(game: Game): void | undefined;
   /** Suspend the engine. */
-  onPause(game: Game): undefined;
+  onPause(game: Game): void | undefined;
   /** Apply effective audio settings. */
-  onVolumeChange?(game: Game, volume: number, muted: boolean): undefined;
+  onVolumeChange?(game: Game, volume: number, muted: boolean): void | undefined;
   /** Refresh localized content. */
-  onLocaleChange?(game: Game, locale: string): undefined;
+  onLocaleChange?(game: Game, locale: string): void | undefined;
   /** Release engine resources, including partially loaded assets. */
-  onDispose(game: Game): undefined;
+  onDispose(game: Game): void | undefined;
 }
 
 function requireSync(name: Exclude<keyof GameOptions, "onLoad" | "manifest" | "signal">, result: unknown) {
@@ -161,11 +161,15 @@ export async function connectGame(options: GameOptions, adapter: PlatformAdapter
       previous = key;
       requireSync("onVolumeChange", options.onVolumeChange?.(game, volume, effective));
     }
+    // A platform may synchronously resume inside ready(). Record delivery before calling the engine.
+    let deliveredPaused = true;
     function syncPlayback() {
       if (disposed) return;
       syncAudio();
       if (disposed) return;
-      if (game.paused) {
+      if (deliveredPaused === game.paused) return;
+      deliveredPaused = game.paused;
+      if (deliveredPaused) {
         runtime.stop();
         requireSync("onPause", options.onPause(game));
       } else {
