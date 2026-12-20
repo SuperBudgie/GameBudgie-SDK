@@ -30,19 +30,46 @@ Four boundaries:
 
 Use `targets/<platform>/adapter.ts` and `targets/<platform>/exporter.ts`. Web and GameBudgie share the first-party adapter. Third-party exports omit the first-party player unless required. Select the adapter at build time; never bundle unrelated platform SDKs.
 
+### Production trust boundary
+
+Sharing an adapter does not imply sharing a deployment policy. Same-origin execution and trustedLocal are restricted to trusted developer builds. Production GameBudgie must embed untrusted games in sandboxed iframes on an isolated game origin (separate from the authenticated host); never enable trustedLocal for uploads. Permit scripts and only the sandbox permissions needed by the game. If same-origin permission is necessary for game-origin storage and exact-origin messaging, it must never grant access to the host origin. Prevent navigation or redirects into the host origin. The host owns sandbox, origin allowlists, CSP/network restrictions and credential isolation; platform credentials and privileged storage stay outside the frame. The bridge validates source, exact origin, protocol version, per-load session and the schema of every accepted message. Scores and results are untrusted.
+
+Production acceptance: use two distinct HTTP origins, verify a valid handshake, reject malformed payloads and wrong source/origin/version, restart and reject the old session, and demonstrate that game scripts cannot read host DOM or host storage. Also verify the production configuration rejects same-origin untrusted launches.
+
 ### Runtime contract
 
-The proposed adapter is flat: initialize, dispose, ready, start, stop, getLocale, getAudioState and subscribe. Optional storage operations are implemented as a complete group; optional ads expose support and show operations. Events carry pause/resume, audio, locale and platform-specific camera preference changes. Preserve validated iframe snapshots, source/origin/session checks, Escape pause requests, disposal and result reporting when extracting the existing bridge. Initial state must be available without losing events during initialization.
+The proposed adapter is flat. Replace separate initial-state getters and subscribe with one ordered connection:
+
+```ts
+interface PlatformAdapter {
+  initialize(
+    onEvent: (event: PlatformEvent) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
+  dispose(): void;
+  ready(): void;
+  start(): void;
+  stop(): void;
+}
+```
+
+Optional storage and ad methods extend this same interface. The first event is a complete snapshot (host pause, audio, locale and camera joystick override); subsequent events are ordered snapshots or updates. The adapter registers upstream listeners before obtaining initial state, buffers/reconciles concurrent updates and never emits an older snapshot after a newer update. Initialization resolves only after the initial snapshot is delivered. The SDK registers its receiver before initialization, starts suspended, and accepts no input or effective gameplay until initialization succeeds. Failure rejects initialization, aborts listeners and disposes the adapter; no silent standalone fallback for a requested platform. Disposal during initialization aborts the signal, rejects pending initialization, ignores subsequent callbacks and releases resources exactly once, including resources acquired after cancellation. Preserve validated iframe snapshots, Escape pause requests, disposal and result reporting when extracting the existing bridge.
 
 Keep lifecycle and environment on the SDK instance rather than adding public managers: ready(), start(), stop(), paused, locale and pause/resume/locale listeners. Preserve existing EventTarget listeners and createInput during migration. The manifest remains the single source of input configuration. Replay continues to reload the iframe on the first-party player; do not require a second reset mechanism.
 
-Track ready and playing separately from pause. Combine independent host, visibility and ad pause reasons; only resume when all are cleared. Clear input on suspension. Platform-specific gameplay reporting maps effective playing state without changing game semantics. Audio retains volume and muted independently; pause never overwrites preferences.
+ready() means load completion and is idempotent. start() and stop() express gameplay intent, not engine control. Effective play is initialized && ready && started && pauseReasons.size === 0 && !disposed. Notify the adapter through start()/stop() only when effective play changes; report ready before the first effective start. A stop during suspension clears intent, so later resume cannot restart gameplay. Combine independent host, visibility and ad pause reasons; only resume when all are cleared. Clear input on suspension. The game owns simulation, rendering, frame loop and audio playback. Audio retains volume and muted independently; pause never overwrites preferences. Host restart reloads the iframe with a new session; an in-place round uses stop/start without repeating ready.
 
-Storage retains game-ID namespacing, JSON validation and the existing size limit. A future asynchronous API requires an explicit migration of existing synchronous callers. Browser storage is permitted only where platform policy allows it. Ads are optional: interstitial or rewarded, with completed, skipped, unavailable or failed results. Never grant a reward without confirmed completion; serialize requests and release ad pause on failure. No ad aggregation or cloud backend.
+Acceptance: pause during pending initialization cannot be overwritten by stale initial state; initialization failure and disposal release listeners and suppress late callbacks. Start, hide the page, acquire ad pause, stop, release ad pause and restore visibility: no effective start until the next explicit start.
+
+Use asynchronous storage in the target API: get<T>(key): Promise<T | undefined>, set(key, value): Promise<void>, remove(key): Promise<void>. Undefined means a missing key only; unavailable storage rejects with STORAGE_UNAVAILABLE, and failed operations reject with STORAGE_READ_FAILED or STORAGE_WRITE_FAILED (including removal). Invalid JSON/oversize writes reject with STORAGE_INVALID_VALUE. Preserve game-ID namespacing and the 256 KiB UTF-8 encoded value limit. Adapter storage methods operate on strings and must be implemented as a complete group. Browser storage is permitted only where platform policy allows it; do not silently fall back after a platform write fails. Migrate existing synchronous callers and tests together.
+
+Ads are optional: interstitial or rewarded, with completed, skipped, unavailable or failed results. Never grant a reward without confirmed completion. Allow one active request; a concurrent request returns unavailable. Each request owns a unique pause token and settles exactly once. Timeout or disposal settles failed, clears only that token, detaches callbacks where possible and ignores all late or duplicate completions. Use a bounded adapter-specific timeout documented against official platform requirements. A timeout does not assert that the platform has closed its ad; independent platform pause remains authoritative. Do not admit another ad until the adapter confirms the previous presentation is inactive or the runtime is recreated. Acceptance: timeout followed by late success while host remains paused must not grant a reward, resume gameplay or settle twice. No ad aggregation or cloud backend.
 
 ### Export contract
 
-PlatformExporter exposes id, adapterEntry, export(context) and validate(context). Use ordinary shared functions rather than separate builder, packager or validator frameworks. Keep existing CLI build and pack behavior during migration; add export <platform> to compile, validate and package in one operation. Build remains the standalone playable website command. Export validation does not imply platform certification.
+PlatformExporter exposes id, adapterEntry, export(context) and validate(context). Use ordinary shared functions rather than separate builder, packager or validator frameworks. Keep existing CLI build and pack behavior during migration; add export <platform> to compile, validate and package in one operation. Build remains the standalone playable website command. Run validate(context) at two explicit stages (source and artifact). Source validation checks manifest/schema, safe entry and asset paths, required capabilities, target configuration and applicable platform constraints. Artifact validation checks entry layout, referenced assets, package size/type, target adapter inclusion, absence of unrelated adapters and forbidden dependencies, and target-specific packaging rules. Validate the actual final package before publishing it to the requested output; errors leave no successful output. Preserve existing path safety and no-overwrite behavior.
+
+Return structured diagnostics with stable code, severity (error or warning), message and optional file or manifest field. A missing required capability is an error; an optional unavailable capability is a warning only when a documented fallback exists. Declare requirements explicitly in game metadata as needed; do not infer them from source text. Record target rules and official source/version when known. Export validation does not imply platform certification.
 
 Prioritize GameBudgie and standalone web, then evaluate CrazyGames and GamePix as initial commercial candidates. Verify official requirements, eligibility, licensing and monetization before committing to integrations. Use small adapter stubs and official platform testing, not full simulators. Playgama is a conceptual reference only: no dependency, fork or copied code.
 
