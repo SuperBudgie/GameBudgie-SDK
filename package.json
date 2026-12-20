@@ -35,6 +35,7 @@
   "files": [
     "dist",
     "cli",
+    "platforms",
     "templates",
     "LICENSE",
     "README.md"
@@ -46,10 +47,10 @@
     "prepack": "npm run build",
     "test:browser": "npm run build && npm run prepare:three && playwright test",
     "prepare:three": "node scripts/prepare-three-example.mjs",
-    "format": "prettier --write \"{cli,examples,scripts,src,templates,tests}/**/*.{ts,js,mjs,css,html,json}\" *.mjs package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml",
-    "format:check": "prettier --check \"{cli,examples,scripts,src,templates,tests}/**/*.{ts,js,mjs,css,html,json}\" *.mjs package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml",
+    "format": "prettier --write \"{cli,examples,platforms,scripts,src,templates,tests}/**/*.{ts,js,mjs,css,html,json}\" *.mjs package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml",
+    "format:check": "prettier --check \"{cli,examples,platforms,scripts,src,templates,tests}/**/*.{ts,js,mjs,css,html,json}\" *.mjs package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml",
     "check:docs": "node scripts/check-tsdoc.mjs",
-    "lint": "npm run format:check && eslint cli scripts tests examples templates *.mjs && npm run typecheck && npm run check:docs"
+    "lint": "npm run format:check && eslint cli platforms scripts tests examples templates *.mjs && npm run typecheck && npm run check:docs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",

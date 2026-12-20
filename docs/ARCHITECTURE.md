@@ -28,7 +28,7 @@ Four boundaries:
 - PlatformAdapter: the sole runtime platform boundary; translates platform events and service calls.
 - PlatformExporter: Node-side compilation, validation and packaging for a destination.
 
-Use `targets/<platform>/adapter.ts` and `targets/<platform>/exporter.ts`. Web and GameBudgie share the first-party adapter. Third-party exports omit the first-party player unless required. Select the adapter at build time; never bundle unrelated platform SDKs.
+Use `src/platforms/<platform>/adapter.ts` for browser runtime code and `platforms/<platform>/exporter.mjs` for Node packaging. This preserves the existing TypeScript output root and native ESM CLI. Web and GameBudgie share the first-party adapter. Third-party exports omit the first-party player unless required. Select the adapter at build time; never bundle unrelated platform SDKs.
 
 ### Production trust boundary
 
@@ -81,7 +81,7 @@ Prioritize GameBudgie and standalone web, then evaluate CrazyGames and GamePix a
 4. Add independently validated commercial platform exporters and adapters, with real platform testing before compatibility claims.
 5. Update AI skill, examples and API documentation alongside each implemented change.
 
-The design above is a roadmap, not a claim that third-party export or ads are implemented.
+The first-party bridge and packaging extraction are the initial implementation. Async storage, ads, full exporter diagnostics and third-party integrations remain follow-up work.
 
 ## Development priorities
 

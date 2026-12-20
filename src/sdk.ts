@@ -1,12 +1,11 @@
 import {
   validateManifest,
-  isEnvelope,
-  isHostState,
-  PROTOCOL_VERSION,
   type AudioState,
   type GameManifest,
   type HostState,
 } from "./protocol.js";
+import type { GameResult, PlatformAdapter } from "./platform.js";
+import { GameBudgieAdapter } from "./platforms/gamebudgie/adapter.js";
 import { normalizeLocale, localizedGame } from "./i18n.js";
 import { createGameInput, type GameInput, type InputOptions } from "./input/index.js";
 
@@ -16,6 +15,8 @@ export interface SDKOptions {
   manifest: GameManifest;
   /** Initial language. A connected player can override it. */
   locale?: string;
+  /** Optional publishing platform runtime. */
+  adapter?: PlatformAdapter;
 }
 
 /** Call to detach a registered listener. */
@@ -26,7 +27,12 @@ const defaultAudio = (): AudioState => ({ volume: 1, muted: false });
 export class GameSDK extends EventTarget {
   private readonly abort = new AbortController();
   private readonly inputs = new Set<GameInput>();
-  private host?: { origin: string; session: string };
+  private readonly adapter: PlatformAdapter;
+  private initialized = false;
+  private started = false;
+  private active = false;
+  /** Resolves after platform initialization; rejects on failure or cancellation. */
+  readonly initialization: Promise<void>;
   private state: HostState;
   private readySent = false;
   private disposed = false;
@@ -90,52 +96,14 @@ export class GameSDK extends EventTarget {
     validateManifest(options.manifest);
     // Game data uses a distinct namespace from all player preferences.
     this.prefix = "gamebudgie:storage:" + options.manifest.id + ":";
-    const query = new URLSearchParams(location.search);
-    const origin = query.get("gbParent"),
-      session = query.get("gbSession");
-    if (window.parent !== window && origin && session) {
-      try {
-        const url = new URL(origin);
-        if (url.origin === origin && ["http:", "https:"].includes(url.protocol))
-          this.host = { origin, session };
-      } catch {
-        /* Standalone fallback. */
-      }
-    }
+    this.adapter = options.adapter ?? new GameBudgieAdapter(options.locale ?? navigator.language);
     this.state = {
-      paused: this.localHidden || !!this.host,
+      paused: true,
       audio: defaultAudio(),
       locale: normalizeLocale(options.locale ?? navigator.language),
     };
-    // Wait for the first host snapshot before accepting input in an embedded game.
-    this.hostPaused = !!this.host;
+    this.hostPaused = true;
     const signal = this.abort.signal;
-    window.addEventListener(
-      "message",
-      (event) => {
-        if (
-          !this.host ||
-          event.source !== window.parent ||
-          event.origin !== this.host.origin ||
-          !isEnvelope(event.data, this.host.session)
-        )
-          return;
-        if (event.data.type === "state" && isHostState(event.data.payload))
-          this.applyHost(event.data.payload);
-        if (event.data.type === "dispose") this.dispose();
-      },
-      { signal },
-    );
-    window.addEventListener(
-      "keydown",
-      (event) => {
-        if (event.code === "Escape" && !event.repeat && this.host) {
-          event.preventDefault();
-          this.send("pause-request");
-        }
-      },
-      { signal },
-    );
     document.addEventListener(
       "visibilitychange",
       () => {
@@ -160,7 +128,24 @@ export class GameSDK extends EventTarget {
       },
       { signal },
     );
-    this.send("hello");
+    this.initialization = this.adapter
+      .initialize((event) => {
+        if (this.disposed) return;
+        if (event.type === "state") this.applyHost(event.state);
+        else this.dispose();
+      }, signal)
+      .then(() => {
+        if (this.disposed) throw new DOMException("SDK disposed", "AbortError");
+        this.initialized = true;
+        if (this.readySent) this.adapter.ready();
+        this.updatePause();
+      })
+      .catch((error: unknown) => {
+        this.dispose();
+        throw error;
+      });
+    // Legacy synchronous callers may not await initialization.
+    void this.initialization.catch(() => {});
   }
 
   /** Current normalized language tag. */
@@ -175,7 +160,7 @@ export class GameSDK extends EventTarget {
 
   /** Whether the runtime is operating without a player connection. */
   get standalone(): boolean {
-    return !this.host;
+    return this.adapter.standalone;
   }
 
   /**
@@ -202,7 +187,8 @@ export class GameSDK extends EventTarget {
   ready(): void {
     if (!this.readySent && !this.disposed) {
       this.readySent = true;
-      this.send("ready");
+      if (this.initialized) this.adapter.ready();
+      this.updateActive();
     }
   }
 
@@ -211,21 +197,29 @@ export class GameSDK extends EventTarget {
    *
    * @param result - Outcome and optional metrics. Duration is in milliseconds.
    */
-  reportResult(result: {
-    outcome: "win" | "loss" | "complete";
-    score?: number;
-    level?: number;
-    durationMs?: number;
-  }): void {
-    this.send("result", result);
+  reportResult(result: GameResult): void {
+    if (!this.disposed) this.adapter.reportResult(result);
   }
 
-  private send(type: string, payload?: unknown): void {
-    if (this.host)
-      window.parent.postMessage(
-        { version: PROTOCOL_VERSION, session: this.host.session, type, payload },
-        this.host.origin,
-      );
+  /** Express gameplay intent without controlling the engine. */
+  start(): void {
+    if (this.disposed) return;
+    this.started = true;
+    this.updateActive();
+  }
+
+  /** Clear gameplay intent, including while suspended. */
+  stop(): void {
+    this.started = false;
+    this.updateActive();
+  }
+
+  private updateActive(): void {
+    const active = this.initialized && this.readySent && this.started && !this.paused && !this.disposed;
+    if (active === this.active) return;
+    this.active = active;
+    if (active) this.adapter.start();
+    else this.adapter.stop();
   }
 
   private applyHost(next: HostState): void {
@@ -249,10 +243,14 @@ export class GameSDK extends EventTarget {
 
   private updatePause(): void {
     // A visible iframe must still honor a pause requested by the player.
-    const paused = this.hostPaused || this.localHidden;
-    if (paused === this.state.paused) return;
+    const paused = !this.initialized || this.hostPaused || this.localHidden;
+    if (paused === this.state.paused) {
+      this.updateActive();
+      return;
+    }
     this.state = { ...this.state, paused };
     for (const input of this.inputs) input.setSuspended(paused);
+    this.updateActive();
     this.dispatchEvent(new Event(paused ? "pause" : "resume"));
   }
 
@@ -260,7 +258,9 @@ export class GameSDK extends EventTarget {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.updateActive();
     this.abort.abort();
+    this.adapter.dispose();
     for (const input of this.inputs) input.dispose();
     this.inputs.clear();
     this.dispatchEvent(new Event("dispose"));
