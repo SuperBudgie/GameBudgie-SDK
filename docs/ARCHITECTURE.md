@@ -17,7 +17,7 @@ The first release uses one npm package with independent ESM subpath exports to s
 
 The host sends a versioned state snapshot containing pause, audio, locale and optional camera joystick override. The game sends hello, ready and untrusted results. The host checks origin/source/session. Local visibility and host pause are combined. Restart reloads the frame. Storage is local, not cloud-backed. Standalone direct entry has no host toolbar; CLI build wraps it in the same player.
 
-## Simplified publishing architecture (approved direction, implementation pending)
+## Simplified publishing architecture
 
 GameBudgie enables AI-assisted H5 game creation: build once, play consistently, publish everywhere. Prioritize the first-party experience over third-party integrations. Keep one engine-independent package.
 
@@ -28,7 +28,7 @@ Four boundaries:
 - PlatformAdapter: the sole runtime platform boundary; translates platform events and service calls.
 - PlatformExporter: Node-side compilation, validation and packaging for a destination.
 
-Use `src/platforms/<platform>/adapter.ts` for browser runtime code and `platforms/<platform>/exporter.mjs` for Node packaging. This preserves the existing TypeScript output root and native ESM CLI. Web and GameBudgie share the first-party adapter. Third-party exports omit the first-party player unless required. Select the adapter at build time; never bundle unrelated platform SDKs.
+Keep browser and Node implementations together under `platforms/<platform>/adapter.ts` and `platforms/<platform>/exporter.ts`. The CLI loads compiled exporters. A generated binding selects the browser factory at export time. The npm entry uses the default binding in `src/binding.ts`. The runtime receives only the flat interface defined in `src/platform.ts`. Web and GameBudgie share the first-party adapter. Third-party exports omit the first-party player unless required. Select the adapter at build time; never bundle unrelated platform SDKs.
 
 ### Production trust boundary
 
@@ -38,7 +38,7 @@ Production acceptance: use two distinct HTTP origins, verify a valid handshake, 
 
 ### Runtime contract
 
-The proposed adapter is flat. Replace separate initial-state getters and subscribe with one ordered connection:
+The adapter delivers snapshots through one ordered connection. The SDK rejects initialization after 15 seconds.
 
 ```ts
 interface PlatformAdapter {
@@ -61,9 +61,9 @@ ready() means load completion and is idempotent. start() and stop() express game
 
 Acceptance: pause during pending initialization cannot be overwritten by stale initial state; initialization failure and disposal release listeners and suppress late callbacks. Start, hide the page, acquire ad pause, stop, release ad pause and restore visibility: no effective start until the next explicit start.
 
-Use asynchronous storage in the target API: get<T>(key): Promise<T | undefined>, set(key, value): Promise<void>, remove(key): Promise<void>. Undefined means a missing key only; unavailable storage rejects with STORAGE_UNAVAILABLE, and failed operations reject with STORAGE_READ_FAILED or STORAGE_WRITE_FAILED (including removal). Invalid JSON/oversize writes reject with STORAGE_INVALID_VALUE. Preserve game-ID namespacing and the 256 KiB UTF-8 encoded value limit. Adapter storage methods operate on strings and must be implemented as a complete group. Browser storage is permitted only where platform policy allows it; do not silently fall back after a platform write fails. Migrate existing synchronous callers and tests together.
+The asynchronous storage API provides get<T>(key): Promise<T | undefined>, set(key, value): Promise<void>, remove(key): Promise<void>. Undefined means a missing key only; unavailable storage rejects with STORAGE_UNAVAILABLE, and failed operations reject with STORAGE_READ_FAILED or STORAGE_WRITE_FAILED (including removal). Invalid JSON/oversize writes reject with STORAGE_INVALID_VALUE. Preserve game-ID namespacing and the 256 KiB UTF-8 encoded value limit. Adapter storage methods operate on strings and must be implemented as a complete group. Browser storage is permitted only where platform policy allows it; do not silently fall back after a platform write fails. Await initialization before reading saves.
 
-Ads are optional: interstitial or rewarded, with completed, skipped, unavailable or failed results. Never grant a reward without confirmed completion. Allow one active request; a concurrent request returns unavailable. Each request owns a unique pause token and settles exactly once. Timeout or disposal settles failed, clears only that token, detaches callbacks where possible and ignores all late or duplicate completions. Use a bounded adapter-specific timeout documented against official platform requirements. A timeout does not assert that the platform has closed its ad; independent platform pause remains authoritative. Do not admit another ad until the adapter confirms the previous presentation is inactive or the runtime is recreated. Acceptance: timeout followed by late success while host remains paused must not grant a reward, resume gameplay or settle twice. No ad aggregation or cloud backend.
+Ads are optional: interstitial or rewarded, with completed, skipped, unavailable or failed results. Never grant a reward without confirmed completion. Allow one active request; a concurrent request returns unavailable. Each request owns a unique pause token and settles exactly once. Timeout or disposal settles failed, clears only that token, detaches callbacks where possible and ignores all late or duplicate completions. The default presentation deadline is 60 seconds. An adapter can set adTimeoutMs. A timed-out runtime declines subsequent requests until recreated. A timeout does not assert that the platform has closed its ad; independent platform pause remains authoritative. Do not admit another ad until the adapter confirms the previous presentation is inactive or the runtime is recreated. Acceptance: timeout followed by late success while host remains paused must not grant a reward, resume gameplay or settle twice. No ad aggregation or cloud backend.
 
 ### Export contract
 
@@ -81,7 +81,7 @@ Prioritize GameBudgie and standalone web, then evaluate CrazyGames and GamePix a
 4. Add independently validated commercial platform exporters and adapters, with real platform testing before compatibility claims.
 5. Update AI skill, examples and API documentation alongside each implemented change.
 
-The first-party bridge and packaging extraction are the initial implementation. Async storage, ads, full exporter diagnostics and third-party integrations remain follow-up work.
+Both first-party exporters select the same browser adapter. They verify declared assets, file types and sizes against the source and SDK distribution, the manifest and the selected binding. No first-party maximum package size is imposed. Dynamic URLs and arbitrary third-party code inside game files are outside this validation. The SDK provides the optional ad contract. No ad provider or third-party distribution integration ships here.
 
 ## Development priorities
 
@@ -91,4 +91,4 @@ The first-party bridge and packaging extraction are the initial implementation. 
 4. Developer inspector, packaging validation, documentation and AI game development skill.
 5. Physical gamepad mapping, accessibility and remapping, production cross-origin hosting, optional analytics and sharing extensions.
 
-No competitive leaderboard, cloud storage, game engine or main site is included. Ads remain a planned optional platform capability.
+No competitive leaderboard, cloud storage, game engine or main site is included. Ad providers remain optional.

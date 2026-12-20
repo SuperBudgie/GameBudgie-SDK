@@ -143,4 +143,5 @@ function frame(now) {
 }
 
 sdk.ready();
+sdk.start();
 if (!sdk.paused) raf = requestAnimationFrame(frame);

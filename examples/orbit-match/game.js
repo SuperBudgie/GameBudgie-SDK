@@ -79,7 +79,10 @@ function finish(matched = false) {
     if (matched) {
       position(token, parseFloat(slot.style.left), 24);
       token.classList.add("placed");
-      if (++count === pieces.length) sdk.reportResult({ outcome: "win", score: count });
+      if (++count === pieces.length) {
+        sdk.stop();
+        sdk.reportResult({ outcome: "win", score: count });
+      }
     }
   }
   selected = undefined;
@@ -168,6 +171,7 @@ reset.addEventListener(
   () => {
     if (sdk.paused) return;
     input.cancel();
+    sdk.start();
     count = 0;
     pieces.forEach(({ token }, i) => {
       token.classList.remove("placed");
@@ -223,4 +227,5 @@ sdk.addEventListener(
 render();
 view();
 sdk.ready();
+sdk.start();
 if (!sdk.paused) raf = requestAnimationFrame(frame);

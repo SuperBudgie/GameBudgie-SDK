@@ -35,13 +35,12 @@
   "files": [
     "dist",
     "cli",
-    "platforms",
     "templates",
     "LICENSE",
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepack": "npm run build",
@@ -50,12 +49,13 @@
     "format": "prettier --write \"{cli,examples,platforms,scripts,src,templates,tests}/**/*.{ts,js,mjs,css,html,json}\" *.mjs package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml",
     "format:check": "prettier --check \"{cli,examples,platforms,scripts,src,templates,tests}/**/*.{ts,js,mjs,css,html,json}\" *.mjs package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml",
     "check:docs": "node scripts/check-tsdoc.mjs",
-    "lint": "npm run format:check && eslint cli platforms scripts tests examples templates *.mjs && npm run typecheck && npm run check:docs"
+    "lint": "npm run format:check && eslint cli scripts tests examples templates *.mjs && npm run typecheck && npm run check:docs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
     "@microsoft/tsdoc": "0.17.1",
     "@playwright/test": "1.56.1",
+    "@types/node": "22.20.8",
     "eslint": "9.39.1",
     "globals": "16.5.0",
     "prettier": "3.10.3",

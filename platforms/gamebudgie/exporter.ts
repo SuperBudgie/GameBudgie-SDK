@@ -1,0 +1,14 @@
+import type { PlatformExporter } from "../exporter.js";
+import { copyGame, validateLayout } from "../shared.js";
+
+/** Export a portable first-party game directory. */
+export const exporter: PlatformExporter = {
+  adapterEntry: "platforms/gamebudgie/adapter.js",
+  validate(context) {
+    return validateLayout(context, this);
+  },
+  id: "gamebudgie",
+  async export({ root, destination }) {
+    await copyGame(root, destination, this.adapterEntry);
+  },
+};

@@ -18,7 +18,7 @@ export type PlatformEvent = { type: "state"; state: HostState } | { type: "dispo
 /** Runtime boundary between the SDK and its publishing platform. */
 export interface PlatformAdapter {
   /** Whether the game runs without a host. */
-  readonly standalone: boolean;
+  readonly standalone?: boolean;
   /** Connect and deliver the initial state before resolving. */
   initialize(onEvent: (event: PlatformEvent) => void, signal: AbortSignal): Promise<void>;
   /** Release platform resources. */
@@ -30,5 +30,21 @@ export interface PlatformAdapter {
   /** Notify the platform that effective gameplay stopped. */
   stop(): void;
   /** Report an untrusted outcome. */
-  reportResult(result: GameResult): void;
+  reportResult?(result: GameResult): void;
+  /** Read a namespaced string or null for a missing key. */
+  getItem?(key: string): Promise<string | null>;
+  /** Persist a namespaced string. */
+  setItem?(key: string, value: string): Promise<void>;
+  /** Delete a namespaced string. */
+  removeItem?(key: string): Promise<void>;
+  /** Check whether a placement is supported. */
+  isAdSupported?(type: AdType): boolean;
+  /** Resolve on confirmed close. Abort cancels observation. */
+  showAd?(type: AdType, signal: AbortSignal): Promise<AdResult>;
+  /** Presentation deadline in milliseconds. Defaults to 60 seconds. */
+  readonly adTimeoutMs?: number;
 }
+/** Supported placement kinds. */
+export type AdType = "rewarded" | "interstitial";
+/** Only completed confirms a reward. */
+export type AdResult = "completed" | "failed" | "skipped" | "unavailable";

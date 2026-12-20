@@ -1,9 +1,10 @@
-import { isEnvelope, isHostState, PROTOCOL_VERSION } from "../../protocol.js";
-import type { GameResult, PlatformAdapter, PlatformEvent } from "../../platform.js";
+import { isEnvelope, isHostState, PROTOCOL_VERSION } from "../../src/protocol.js";
+import type { GameResult, PlatformAdapter, PlatformEvent } from "../../src/platform.js";
 
 /** First-party iframe bridge, also used by trusted standalone builds. */
 export class GameBudgieAdapter implements PlatformAdapter {
   private readonly abort = new AbortController();
+  private invalid = false;
   private host?: { origin: string; session: string };
 
   /** Discover the first-party launch parameters. */
@@ -11,13 +12,16 @@ export class GameBudgieAdapter implements PlatformAdapter {
     const query = new URLSearchParams(location.search);
     const origin = query.get("gbParent"),
       session = query.get("gbSession");
+    this.invalid = query.has("gbParent") || query.has("gbSession");
     if (window.parent !== window && origin && session) {
       try {
         const url = new URL(origin);
-        if (url.origin === origin && ["http:", "https:"].includes(url.protocol))
+        if (url.origin === origin && ["http:", "https:"].includes(url.protocol)) {
           this.host = { origin, session };
+          this.invalid = false;
+        }
       } catch {
-        /* Standalone fallback. */
+        /* Reject the malformed launch during initialization. */
       }
     }
   }
@@ -31,16 +35,22 @@ export class GameBudgieAdapter implements PlatformAdapter {
   initialize(onEvent: (event: PlatformEvent) => void, signal: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
       const cancel = () => {
-        this.dispose();
         reject(new DOMException("Platform initialization aborted", "AbortError"));
       };
+      if (this.invalid) {
+        reject(new Error("Invalid GameBudgie launch"));
+        return;
+      }
       if (signal.aborted) {
         cancel();
         return;
       }
       signal.addEventListener("abort", cancel, { once: true, signal: this.abort.signal });
       if (!this.host) {
-        onEvent({ type: "state", state: { paused: false, audio: { volume: 1, muted: false }, locale: this.locale } });
+        onEvent({
+          type: "state",
+          state: { paused: false, audio: { volume: 1, muted: false }, locale: this.locale },
+        });
         resolve();
         return;
       }
@@ -58,7 +68,7 @@ export class GameBudgieAdapter implements PlatformAdapter {
             onEvent({ type: "state", state: event.data.payload });
             resolve();
           }
-          if (event.data.type === "dispose") onEvent({ type: "dispose" });
+          if (event.data.type === "dispose" && event.data.payload === undefined) onEvent({ type: "dispose" });
         },
         { signal: this.abort.signal },
       );
@@ -97,6 +107,18 @@ export class GameBudgieAdapter implements PlatformAdapter {
     this.send("result", result);
   }
 
+  /** Read a local save. */
+  async getItem(key: string) {
+    return localStorage.getItem(key);
+  }
+  /** Write a local save. */
+  async setItem(key: string, value: string) {
+    localStorage.setItem(key, value);
+  }
+  /** Delete a local save. */
+  async removeItem(key: string) {
+    localStorage.removeItem(key);
+  }
   private send(type: string, payload?: unknown): void {
     if (this.host && !this.abort.signal.aborted)
       window.parent.postMessage(
@@ -104,4 +126,9 @@ export class GameBudgieAdapter implements PlatformAdapter {
         this.host.origin,
       );
   }
+}
+
+/** Create the browser bridge selected by both first-party exporters. */
+export function createAdapter(locale: string): PlatformAdapter {
+  return new GameBudgieAdapter(locale);
 }

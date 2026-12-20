@@ -38,6 +38,7 @@ function hud() {
 }
 
 function reset() {
+  sdk.start();
   car = { x: 0.28, y: 0.5, angle: 0, speed: 0 };
   next = 0;
   won = false;
@@ -99,6 +100,7 @@ function frame(now) {
       won = next === gates.length;
       if (won) {
         car.speed = 0;
+        sdk.stop();
         sdk.reportResult({ outcome: "win", score: next });
       }
       hud();

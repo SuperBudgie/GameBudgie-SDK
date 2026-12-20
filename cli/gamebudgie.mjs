@@ -5,9 +5,9 @@ import { createServer } from "node:http";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { exists, output, validate, within } from "../platforms/shared.mjs";
-import { exporter as web } from "../platforms/web/exporter.mjs";
-import { exporter as gamebudgie } from "../platforms/gamebudgie/exporter.mjs";
+import { exists, output, validate, within } from "../dist/platforms/shared.js";
+import { exporter as web } from "../dist/platforms/web/exporter.js";
+import { exporter as gamebudgie } from "../dist/platforms/gamebudgie/exporter.js";
 
 const sdkRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 

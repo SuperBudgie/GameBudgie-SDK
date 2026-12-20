@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, readFile, stat, symlink, cp, mkdir } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, readFile, stat, symlink, cp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -66,6 +66,44 @@ test("both 3D examples package the installed Three.js modules and license", asyn
         assert.deepEqual(await readFile(join(cwd, game, "vendor", name)), await readFile(original));
       }
     }
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+test("export validates capabilities and rejects a damaged artifact without leaving output", async () => {
+  const { output } = await import("../dist/platforms/shared.js");
+  const { exporter } = await import("../dist/platforms/gamebudgie/exporter.js");
+  const cwd = await mkdtemp(join(tmpdir(), "gb-export-"));
+  const source = join(cwd, "game"),
+    dest = join(cwd, "out");
+  try {
+    await cp("templates/canvas", source, { recursive: true });
+    const path = join(source, "game.json");
+    const manifest = JSON.parse(await readFile(path, "utf8"));
+    manifest.capabilities = { rewarded: { required: true } };
+    await writeFile(path, JSON.stringify(manifest));
+    await assert.rejects(output(source, dest, exporter), /UNSUPPORTED_CAPABILITY/);
+    manifest.capabilities.rewarded = { required: false, fallback: "Skip bonus" };
+    manifest.assets = ["game.js"];
+    await writeFile(path, JSON.stringify(manifest));
+    const run = execFileSync(process.execPath, [cli, "export", "gamebudgie", source, dest], {
+      stdio: "pipe",
+    });
+    assert.match(run.toString(), /out/);
+    await assert.rejects(stat(join(dest, "_sdk/platforms/shared.js")), { code: "ENOENT" });
+    await rm(dest, { recursive: true });
+    await assert.rejects(
+      output(source, dest, {
+        ...exporter,
+        async export(context) {
+          await exporter.export(context);
+          await rm(join(dest, "game.js"));
+        },
+      }),
+      /MISSING_FILE/,
+    );
+    await assert.rejects(stat(dest), { code: "ENOENT" });
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }

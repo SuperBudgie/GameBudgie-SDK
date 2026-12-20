@@ -88,6 +88,7 @@ function start(renderer) {
     distance = 15;
   }
   function reset() {
+    sdk.start();
     car.position.set(0, 0, 4);
     heading = 0;
     speed = 0;
@@ -165,6 +166,7 @@ function start(renderer) {
         won = true;
         speed = 0;
         hud();
+        sdk.stop();
         sdk.reportResult({ outcome: "win", score: 1 });
       }
     }

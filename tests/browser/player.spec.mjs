@@ -162,10 +162,10 @@ test("game storage is isolated from player audio preferences", async ({ page }) 
         manifest: { schemaVersion: 1, id: "player", title: "Player", version: "1", entry: "index.html" },
       });
       try {
-        sdk.storage.set("audio", { level: 12 });
+        await sdk.storage.set("audio", { level: 12 });
         return {
           player: JSON.parse(localStorage.getItem("gamebudgie:player:audio")),
-          game: sdk.storage.get("audio"),
+          game: await sdk.storage.get("audio"),
           key: localStorage.getItem(key),
         };
       } finally {

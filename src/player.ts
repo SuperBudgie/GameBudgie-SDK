@@ -1,4 +1,5 @@
 import {
+  isResult,
   isEnvelope,
   isAudioState,
   validateManifest,
@@ -220,8 +221,9 @@ export class GamePlayer extends EventTarget {
           !isEnvelope(e.data, this.session)
         )
           return;
+        if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
         if (e.data.type === "hello") this.sendState();
-        if (e.data.type === "ready") {
+        if (e.data.type === "ready" && !this.ready) {
           this.ready = true;
           this.failed = false;
           clearTimeout(this.timer);

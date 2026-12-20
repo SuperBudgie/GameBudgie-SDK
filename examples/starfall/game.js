@@ -65,6 +65,7 @@ if (view) {
     if (!arrow.hidden)
       arrow.style.transform = "translate(-50%,-50%) rotate(" + direction + "rad) translateY(-22vmin)";
     if (!wasWon && state.won) {
+      sdk.stop();
       sdk.reportResult({ outcome: "win", score: stars.length, durationMs: Math.round(state.time * 1000) });
       dialog.showModal();
     }
@@ -81,6 +82,7 @@ if (view) {
   replay.addEventListener("click", () => {
     if (sdk.paused) return;
     dialog.close();
+    sdk.start();
     state = start();
     input.cancel();
     root.focus({ preventScroll: true });
@@ -99,3 +101,4 @@ if (view) {
   if (!sdk.paused) resume();
 }
 sdk.ready();
+if (view) sdk.start();

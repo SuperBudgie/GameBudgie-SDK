@@ -2,6 +2,7 @@ import { createGameSDK } from "./_sdk/index.js";
 
 const manifest = await (await fetch("./game.json")).json();
 const sdk = createGameSDK({ manifest });
+await sdk.initialization;
 const root = document.querySelector("#root"),
   canvas = document.querySelector("#scene");
 const ctx = canvas.getContext("2d");
@@ -14,7 +15,7 @@ let star = { x: 0.7, y: 0.3 },
   audio,
   master;
 try {
-  score = sdk.storage.get("best") ?? 0;
+  score = (await sdk.storage.get("best")) ?? 0;
 } catch {
   /* Storage is optional. Start with a zero score if unavailable. */
 }
@@ -97,11 +98,9 @@ function frame(now) {
       star = { x: 0.12 + Math.random() * 0.76, y: 0.12 + Math.random() * 0.62 };
       if (collected > score) {
         score = collected;
-        try {
-          sdk.storage.set("best", score);
-        } catch {
-          /* Keep the session score even if the browser refuses the write. */
-        }
+        sdk.storage.set("best", score).catch(() => {
+          /* Retain the session score. */
+        });
       }
       sdk.reportResult({ outcome: "complete", score: collected });
     }
@@ -143,4 +142,5 @@ function frame(now) {
 }
 
 sdk.ready();
+sdk.start();
 if (!sdk.paused) raf = requestAnimationFrame(frame);

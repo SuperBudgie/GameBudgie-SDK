@@ -63,6 +63,7 @@ function center() {
 }
 
 function reset() {
+  sdk.start();
   selected = null;
   won = false;
   for (const u of units) {
@@ -133,6 +134,7 @@ function advance(u, dt) {
     won = units.every((unit) => unit.linked);
     if (won) {
       selected = null;
+      sdk.stop();
       sdk.reportResult({ outcome: "win", score: 2 });
     }
     hud();
