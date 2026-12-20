@@ -143,7 +143,7 @@ export async function validateLayout(
   for (const file of [manifest.entry, ...(manifest.assets ?? [])]) await requireFile(game, file);
   if (stage === "source") {
     for (const [key, spec] of Object.entries(manifest.capabilities ?? {})) {
-      if (key === "storage") continue;
+      if (exporter.capabilities.includes(key)) continue;
       issues.push({
         code: "UNSUPPORTED_CAPABILITY",
         severity: spec.required ? "error" : "warning",

@@ -15,6 +15,8 @@ export interface ExportContext {
 
 /** Build-time platform packaging boundary. */
 export interface PlatformExporter {
+  /** Manifest capabilities supported by this destination. */
+  readonly capabilities: readonly string[];
   /** Browser entry relative to dist. */
   readonly adapterEntry: string;
   /** Check this stage and return machine-readable issues. */

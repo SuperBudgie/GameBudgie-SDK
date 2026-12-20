@@ -81,7 +81,10 @@ test("export validates capabilities and rejects a damaged artifact without leavi
     await cp("templates/canvas", source, { recursive: true });
     const path = join(source, "game.json");
     const manifest = JSON.parse(await readFile(path, "utf8"));
-    manifest.capabilities = { rewarded: { required: true } };
+    manifest.capabilities = { storage: { required: true } };
+    await writeFile(path, JSON.stringify(manifest));
+    await assert.rejects(output(source, dest, { ...exporter, capabilities: [] }), /UNSUPPORTED_CAPABILITY/);
+    manifest.capabilities.rewarded = { required: true };
     await writeFile(path, JSON.stringify(manifest));
     await assert.rejects(output(source, dest, exporter), /UNSUPPORTED_CAPABILITY/);
     manifest.capabilities.rewarded = { required: false, fallback: "Skip bonus" };

@@ -141,8 +141,8 @@ export async function connectGame(options: GameOptions, adapter: PlatformAdapter
     if (!root) throw new Error("Missing #game root");
     const config = manifest.input;
     if (config && (config.camera || config.movement || config.actions?.length)) {
-      const scene = root.querySelector<HTMLElement>("#canvas");
-      if (!(scene instanceof HTMLElement)) throw new Error("Input requires a #canvas scene inside #game");
+      const scene = root.querySelector<HTMLElement>("#scene");
+      if (!(scene instanceof HTMLElement)) throw new Error("Input requires a #scene element inside #game");
       input.attach(runtime.createInput({ root, scene }));
     }
     let previous = "";

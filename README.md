@@ -73,7 +73,7 @@ const game = await createGame({
 });
 ```
 
-The example assumes your engine implements the methods shown. Mount a positioned `#game` element. For controls provide a child `#canvas` (a canvas or DOM scene) by the end of onLoad. A game without input configuration needs no scene. The same game and input handles are available during loading and after startup. Read `game.input.readFrame()` once per frame. For independent input use `@gamebudgie/sdk/input`.
+The example assumes your engine implements the methods shown. Mount a positioned `#game` element. For controls provide a child `#scene` (a canvas or DOM scene) by the end of onLoad. A game without input configuration needs no scene. The same game and input handles are available during loading and after startup. Read `game.input.readFrame()` once per frame. For independent input use `@gamebudgie/sdk/input`.
 
 ```json
 {

@@ -8,19 +8,19 @@ body {
   background: #090f24;
 }
 main,
-#canvas {
+#scene {
   position: absolute;
   inset: 0;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
 }
-#canvas {
+#scene {
   display: grid;
   place-items: center;
   background: radial-gradient(ellipse at 50% 45%, #263962, #101933 60%, #080f22);
 }
-#canvas:before {
+#scene:before {
   content: "";
   position: absolute;
   inset: 0;

@@ -21,7 +21,7 @@ test("panning preserves selection and orders use transformed coordinates", async
   const { game, units, pads, tap } = await setup(page, info);
   await tap(units.first());
   await expect(units.first()).toHaveClass(/selected/);
-  const scene = await game.locator("#canvas").boundingBox();
+  const scene = await game.locator("#scene").boundingBox();
   const x = scene.x + scene.width / 2,
     y = scene.y + scene.height / 2;
   const before = (await pads.first().boundingBox()).x;
@@ -72,7 +72,7 @@ test("victory clears a drone selected during the final order", async ({ page }, 
 
 test("overlapping drones can be selected independently", async ({ page }, info) => {
   const { game, units, tap } = await setup(page, info);
-  const scene = await game.locator("#canvas").boundingBox();
+  const scene = await game.locator("#scene").boundingBox();
   const x = scene.x + scene.width * 0.5,
     y = scene.y + scene.height * 0.5;
   const destination = async () => {
@@ -95,7 +95,7 @@ test("camera zoom and Center preserve selection", async ({ page }, info) => {
   const map = game.locator("#map"),
     width = (await map.boundingBox()).width;
   await tap(units.first());
-  await game.locator("#canvas").dispatchEvent("wheel", { deltaY: -120, deltaMode: 0 });
+  await game.locator("#scene").dispatchEvent("wheel", { deltaY: -120, deltaMode: 0 });
   await expect.poll(async () => (await map.boundingBox()).width).toBeGreaterThan(width + 1);
   await expect(units.first()).toHaveClass(/selected/);
   await tap(pads.first());

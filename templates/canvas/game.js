@@ -7,7 +7,7 @@ await createGame({
   manifest,
   async onLoad(instance) {
     const root = document.querySelector("#game"),
-      canvas = document.querySelector("#canvas");
+      canvas = document.querySelector("#scene");
     const ctx = canvas.getContext("2d");
     const input = instance.input;
     const player = { x: 0.5, y: 0.5 };

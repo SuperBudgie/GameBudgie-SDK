@@ -5,6 +5,7 @@ import { copyGame, validateLayout } from "../shared.js";
 
 /** Export a trusted standalone site with the first-party player. */
 export const exporter: PlatformExporter = {
+  capabilities: ["storage"],
   adapterEntry: "platforms/gamebudgie/adapter.js",
   validate(context) {
     return validateLayout(context, this, "game", ["index.html", "player.js"]);

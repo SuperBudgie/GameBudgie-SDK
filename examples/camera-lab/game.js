@@ -7,7 +7,7 @@ let play, pause, dispose, localeChange;
 await createGame({
   manifest,
   async onLoad(instance) {
-    const scene = document.querySelector("#canvas"),
+    const scene = document.querySelector("#scene"),
       ctx = scene.getContext("2d");
     const input = instance.input;
     let yaw = 0.5,

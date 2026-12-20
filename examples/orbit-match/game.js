@@ -7,7 +7,7 @@ let play, pause, dispose, localeChange;
 await createGame({
   manifest,
   async onLoad(instance) {
-    const scene = document.querySelector("#canvas");
+    const scene = document.querySelector("#scene");
     const board = document.querySelector("#board"),
       reset = document.querySelector("button");
     const input = instance.input;

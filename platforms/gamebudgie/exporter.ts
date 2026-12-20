@@ -3,6 +3,7 @@ import { copyGame, validateLayout } from "../shared.js";
 
 /** Export a portable first-party game directory. */
 export const exporter: PlatformExporter = {
+  capabilities: ["storage"],
   adapterEntry: "platforms/gamebudgie/adapter.js",
   validate(context) {
     return validateLayout(context, this);

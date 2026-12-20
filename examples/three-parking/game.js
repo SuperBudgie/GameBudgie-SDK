@@ -9,7 +9,7 @@ await createGame({
   manifest,
   async onLoad(instance) {
     const root = document.querySelector("main"),
-      surface = document.querySelector("#canvas"),
+      surface = document.querySelector("#scene"),
       status = document.querySelector("[role=status]"),
       replay = document.querySelector("button");
 
