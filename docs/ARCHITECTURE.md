@@ -57,7 +57,7 @@ Optional storage and ad methods extend this same interface. The first event is a
 
 The public entry point is createGame(GameOptions). After platform initialization, onLoad receives the same Game object returned to the caller. Its stable input handle binds after loading. Only the internal runtime calls ready, start and stop. The player uses createPlayer and consumes gameplay-start and gameplay-stop messages. Gameplay represents permission to run, including menus, so it cannot measure exact per-level engagement.
 
-Keep input neutral until loading finishes. Combine host, visibility and ad pauses. Call onPlay for initial playback and every resume, onPause on suspension and onDispose once for teardown. Volume changes include effective mute. Optional onLocaleChange handles later locale changes. A player restart creates a new frame session.
+Keep input neutral until loading finishes. Combine host, visibility and ad pauses. Call onPlay for initial playback and every resume, onPause on suspension and onDispose once for teardown. Readiness indicates loading completed. Report gameplay start only after synchronous onPlay succeeds. A terminal failure clears readiness and playing state before the player emits error. Optional onVolumeChange receives effective mute. Optional onLocaleChange handles later locale changes. A player restart creates a new frame session.
 
 Acceptance: pause during pending initialization cannot be overwritten by stale initial state; initialization failure and disposal release listeners and suppress late callbacks. Start, hide the page, acquire ad pause, stop, release ad pause and restore visibility: no effective start until the next explicit start.
 

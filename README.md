@@ -103,7 +103,7 @@ Positive `rotateRate` and `panRate` components steer the view right and down. Mu
 
 ## Audio and lifecycle
 
-The SDK waits for onLoad, binds controls from the manifest, synchronizes volume and signals readiness. Initial playback and subsequent resumes both call onPlay. A paused preload waits for permission. Stop timers and simulation in onPause and release resources in onDispose. The game owns its engine loop and audio unlock. The SDK combines temporary mute with the saved preference.
+The SDK waits for onLoad, binds controls from the manifest, synchronizes volume and signals readiness. For both initial playback and resume, the SDK reports gameplay start only after onPlay returns successfully. Initialization, load or playback failures invalidate readiness and emit a player error with phase, code and message. Restart creates a new session. Both onVolumeChange and onLocaleChange are optional. A paused preload waits for permission. Stop timers and simulation in onPause and release resources in onDispose. The game owns its engine loop and audio unlock. The SDK combines temporary mute with the saved preference.
 
 Import `createPlayer` from `@gamebudgie/sdk/player`. Set `autoplay: false` to preload. Use play(), pause(), setVolume(), setMuted(), setLocale(), setCameraJoystickVisible(), restart() and dispose(). Restart loads a fresh session.
 

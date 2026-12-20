@@ -306,3 +306,91 @@ test("abort during load releases partial game without play", async () => {
   await assert.rejects(result, { name: "AbortError" });
   assert.deepEqual(log, ["dispose"]);
 });
+
+for (const preload of [false, true])
+  test("play succeeds before reporting, preload=" + preload, async () => {
+    globalThis.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => ({}) });
+    globalThis.window = new EventTarget();
+    const log = [];
+    let send;
+    const game = await connectGame(
+      {
+        manifest,
+        onLoad(game) {
+          assert.equal(game.input.readFrame().camera.enabled, false);
+          assert.equal(game.input.camera.getEnabled(), false);
+        },
+        onPlay() {
+          log.push("play");
+        },
+        onPause() {
+          log.push("pause");
+        },
+        onDispose() {},
+      },
+      {
+        async initialize(listener) {
+          send = listener;
+          send(snapshot(preload));
+        },
+        ready() {
+          log.push("ready");
+        },
+        start() {
+          log.push("start");
+        },
+        stop() {
+          log.push("stop");
+        },
+        dispose() {},
+      },
+    );
+    send(snapshot(false));
+    send(snapshot(true));
+    send(snapshot(false));
+    assert.deepEqual(log, ["ready", "play", "start", "stop", "pause", "play", "start"]);
+    game.dispose();
+  });
+for (const phase of ["initialization", "load", "play", "resume"])
+  test("reports terminal failure during " + phase, async () => {
+    globalThis.document = Object.assign(new EventTarget(), { hidden: false, getElementById: () => ({}) });
+    globalThis.window = new EventTarget();
+    const log = [];
+    let send;
+    const pending = connectGame(
+      {
+        manifest,
+        onLoad() {
+          if (phase === "load") throw Error("load");
+        },
+        onPlay() {
+          throw Error("play");
+        },
+        onPause() {},
+        onDispose() {},
+      },
+      {
+        async initialize(listener) {
+          if (phase === "initialization") throw Error("init");
+          send = listener;
+          send(snapshot(phase === "resume"));
+        },
+        ready() {},
+        start() {
+          log.push("start");
+        },
+        stop() {},
+        failure(event) {
+          log.push(event.phase);
+        },
+        dispose() {
+          log.push("dispose");
+        },
+      },
+    );
+    if (phase === "resume") {
+      await pending;
+      send(snapshot(false));
+    } else await assert.rejects(pending);
+    assert.deepEqual(log, [phase === "resume" ? "play" : phase, "dispose"]);
+  });

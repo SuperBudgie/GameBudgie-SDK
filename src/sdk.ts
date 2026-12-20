@@ -39,7 +39,7 @@ export interface GameOptions {
   /** Suspend the engine. */
   onPause(game: Game): void;
   /** Apply effective audio settings. */
-  onVolumeChange(game: Game, volume: number, muted: boolean): void;
+  onVolumeChange?(game: Game, volume: number, muted: boolean): void;
   /** Refresh localized content. */
   onLocaleChange?(game: Game, locale: string): void;
   /** Release engine resources, including partially loaded assets. */
@@ -49,13 +49,17 @@ export interface GameOptions {
 class SceneInput extends EventTarget {
   private controller?: GameInput;
   private neutral = new InputState();
+  constructor() {
+    super();
+    this.neutral.setCameraEnabled(false);
+  }
   private enabled?: boolean;
   readonly camera = {
     setEnabled: (value: boolean) => {
       this.enabled = value;
       this.controller?.camera.setEnabled(value);
     },
-    getEnabled: () => this.controller?.camera.getEnabled() ?? this.enabled ?? false,
+    getEnabled: () => this.controller?.camera.getEnabled() ?? this.neutral.cameraEnabled,
   };
   readFrame() {
     return this.controller?.readFrame() ?? this.neutral.readFrame();
@@ -82,9 +86,10 @@ export async function createGame(options: GameOptions): Promise<Game> {
 export async function connectGame(options: GameOptions, adapter: PlatformAdapter): Promise<Game> {
   const { signal, manifest } = options;
   signal?.throwIfAborted();
-  for (const key of ["onLoad", "onPlay", "onPause", "onVolumeChange", "onDispose"] as const)
+  for (const key of ["onLoad", "onPlay", "onPause", "onDispose"] as const)
     if (typeof options[key] !== "function") throw new TypeError("Missing callback: " + key);
   const runtime = new GameRuntime({ manifest }, adapter);
+  let phase: "load" | "play" = "load";
   const cancel = () => runtime.dispose();
   signal?.addEventListener("abort", cancel, { once: true });
   try {
@@ -147,7 +152,7 @@ export async function connectGame(options: GameOptions, adapter: PlatformAdapter
       const key = volume + ":" + effective;
       if (key === previous) return;
       previous = key;
-      options.onVolumeChange(game, volume, effective);
+      options.onVolumeChange?.(game, volume, effective);
     }
     function syncPlayback() {
       if (disposed) return;
@@ -157,25 +162,37 @@ export async function connectGame(options: GameOptions, adapter: PlatformAdapter
         console.error(error);
       }
       if (disposed) return;
-      if (game.paused) options.onPause(game);
-      else options.onPlay(game);
+      if (game.paused) {
+        runtime.stop();
+        options.onPause(game);
+      } else {
+        options.onPlay(game);
+        if (!game.paused) runtime.start();
+      }
     }
     runtime.addEventListener("audiochange", syncAudio);
     runtime.addEventListener("localechange", () => options.onLocaleChange?.(game, game.locale));
-    runtime.addEventListener("pause", syncPlayback);
-    runtime.addEventListener("resume", syncPlayback);
+    function transition() {
+      try {
+        syncPlayback();
+      } catch (error) {
+        runtime.fail("play", error);
+      }
+    }
+    runtime.addEventListener("pause", transition);
+    runtime.addEventListener("resume", transition);
     loaded = true;
     if (locale !== game.locale) options.onLocaleChange?.(game, game.locale);
     if (disposed) throw aborted();
     syncAudio();
     if (disposed) throw aborted();
+    phase = "play";
     runtime.ready();
-    if (!game.paused) options.onPlay(game);
+    if (!game.paused) syncPlayback();
     if (disposed) throw aborted();
-    runtime.start();
     return game;
   } catch (error) {
-    cancel();
+    runtime.fail(phase, error);
     throw error;
   } finally {
     signal?.removeEventListener("abort", cancel);

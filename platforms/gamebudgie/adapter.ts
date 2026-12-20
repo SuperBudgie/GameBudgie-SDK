@@ -1,4 +1,4 @@
-import { isEnvelope, isHostState, PROTOCOL_VERSION } from "../../src/protocol.js";
+import { type GameFailure, isEnvelope, isHostState, PROTOCOL_VERSION } from "../../src/protocol.js";
 import type { GameResult, PlatformAdapter, PlatformEvent } from "../../src/platform.js";
 
 /** First-party iframe bridge, also used by trusted standalone builds. */
@@ -86,7 +86,11 @@ export class GameBudgieAdapter implements PlatformAdapter {
     this.abort.abort();
   }
 
-  /** Notify the first-party player that loading is complete. */
+  /** Forward a terminal session failure. */
+  failure(failure: GameFailure) {
+    this.send("failure", failure);
+  }
+  /** Signal load completion. */
   ready(): void {
     this.send("ready");
   }

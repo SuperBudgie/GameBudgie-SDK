@@ -88,3 +88,59 @@ test("player preloads a game and reports effective play", async ({ page }) => {
   await page.evaluate(() => window.player.pause());
   await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(false);
 });
+
+test("failure permits restart, volume preserves mute and stop events are balanced", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/game/index.html");
+  await page.route("**/game/game.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+ import {createGame} from "./_sdk/index.js";
+ const manifest=await (await fetch("./game.json")).json();
+ await createGame({manifest,onLoad(){},onPlay(){if(!sessionStorage.getItem("retry")){sessionStorage.setItem("retry","1");throw Error("play")}},onPause(){},onDispose(){}}).catch(()=>{});
+ `,
+    }),
+  );
+  await page.evaluate(async () => {
+    const { createPlayer } = await import("./_sdk/player.js");
+    const root = document.createElement("section");
+    document.body.replaceChildren(root);
+    const manifest = await (await fetch("./game.json")).json();
+    window.events = [];
+    const player = (window.player = createPlayer({
+      root,
+      manifest,
+      gameBase: new URL("./", location.href),
+      trustedLocal: true,
+    }));
+    for (const type of ["ready", "gameplaystart", "gameplaystop", "error"])
+      player.addEventListener(type, (e) => window.events.push(type === "error" ? e.detail.code : type));
+  });
+  await expect(page.locator(".status")).toHaveText("Game could not load");
+  const events = () => page.evaluate(() => window.events);
+  expect(await events()).toEqual(["ready", "PLAY_FAILED"]);
+  await page.evaluate(() => window.player.restart());
+  await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
+  await page.evaluate(() => window.player.setMuted(true));
+  await page.getByRole("slider").evaluate((el) => {
+    el.value = "30";
+    el.dispatchEvent(new Event("input"));
+  });
+  await expect(page.getByRole("button", { name: "Unmute", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.evaluate(() => window.player.restart());
+  await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
+  await page.evaluate(() => window.player.dispose());
+  expect(await events()).toEqual([
+    "ready",
+    "PLAY_FAILED",
+    "ready",
+    "gameplaystart",
+    "gameplaystop",
+    "ready",
+    "gameplaystart",
+    "gameplaystop",
+  ]);
+});

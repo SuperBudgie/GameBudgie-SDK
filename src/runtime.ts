@@ -121,7 +121,7 @@ export class GameRuntime extends EventTarget {
         this.updatePause();
       })
       .catch((error: unknown) => {
-        this.dispose();
+        this.fail("initialization", error);
         throw error;
       });
     // Direct runtime tests may cancel before awaiting the connection.
@@ -242,6 +242,20 @@ export class GameRuntime extends EventTarget {
     this.dispatchEvent(new Event(paused ? "pause" : "resume"));
   }
 
+  /** End a failed session without exposing engine error details across origins. */
+  fail(phase: "initialization" | "load" | "play", error: unknown) {
+    if (this.disposed) return;
+    this.stop();
+    this.notify(() =>
+      this.adapter.failure?.({
+        phase,
+        code: phase.toUpperCase() + "_FAILED",
+        message: "Game " + phase + " failed",
+      }),
+    );
+    this.dispatchEvent(new CustomEvent("failure", { detail: error }));
+    this.dispose();
+  }
   /** Release managed inputs and runtime listeners, then emit the dispose event once. */
   dispose(): void {
     if (this.disposed) return;

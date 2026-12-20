@@ -1,4 +1,4 @@
-import type { HostState } from "./protocol.js";
+import type { GameFailure, HostState } from "./protocol.js";
 
 /** Untrusted game outcome reported to the host. */
 export interface GameResult {
@@ -17,6 +17,8 @@ export type PlatformEvent = { type: "state"; state: HostState } | { type: "dispo
 
 /** Runtime boundary between the SDK and its publishing platform. */
 export interface PlatformAdapter {
+  /** Report a terminal failure before teardown. */
+  failure?(failure: GameFailure): void;
   /** Connect and deliver the initial state before resolving. */
   initialize(onEvent: (event: PlatformEvent) => void, signal: AbortSignal): Promise<void>;
   /** Release platform resources. */

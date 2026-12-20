@@ -252,3 +252,19 @@ export function isResult(value: unknown): boolean {
     )
   );
 }
+
+/** Terminal failure for one game session. */
+export type GameFailure = { phase: "initialization" | "load" | "play"; code: string; message: string };
+
+/** Validate an untrusted frame failure before notifying the host. */
+export function isGameFailure(value: unknown): value is GameFailure {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 3 &&
+    (value.phase === "initialization" || value.phase === "load" || value.phase === "play") &&
+    typeof value.code === "string" &&
+    /^[A-Z_]{1,64}$/.test(value.code) &&
+    typeof value.message === "string" &&
+    value.message.length <= 512
+  );
+}

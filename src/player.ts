@@ -1,4 +1,5 @@
 import {
+  isGameFailure,
   isResult,
   isEnvelope,
   isAudioState,
@@ -217,6 +218,11 @@ export class GamePlayer extends EventTarget {
     root.append(this.host);
   }
 
+  private setPlaying(active: boolean) {
+    if (this.active === active) return;
+    this.active = active;
+    this.dispatchEvent(new Event(active ? "gameplaystart" : "gameplaystop"));
+  }
   private bindSession(signal: AbortSignal): void {
     window.addEventListener(
       "message",
@@ -228,14 +234,20 @@ export class GamePlayer extends EventTarget {
           !isEnvelope(e.data, this.session)
         )
           return;
-        if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
-        if (this.ready && (e.data.type === "gameplay-start" || e.data.type === "gameplay-stop")) {
-          const active = e.data.type === "gameplay-start";
-          if (this.active !== active) {
-            this.active = active;
-            this.dispatchEvent(new Event(active ? "gameplaystart" : "gameplaystop"));
-          }
+        if (this.failed) return;
+        if (e.data.type === "failure") {
+          if (!isGameFailure(e.data.payload)) return;
+          clearTimeout(this.timer);
+          this.failed = true;
+          this.ready = false;
+          this.setPlaying(false);
+          this.render();
+          this.dispatchEvent(new CustomEvent("error", { detail: e.data.payload }));
+          return;
         }
+        if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
+        if (this.ready && (e.data.type === "gameplay-start" || e.data.type === "gameplay-stop"))
+          this.setPlaying(e.data.type === "gameplay-start");
         if (e.data.type === "hello") this.sendState();
         if (e.data.type === "ready" && !this.ready) {
           this.ready = true;
@@ -261,11 +273,7 @@ export class GamePlayer extends EventTarget {
       () => this.setAudio({ ...this.state.audio, muted: !this.state.audio.muted }),
       { signal },
     );
-    this.volume.addEventListener(
-      "input",
-      () => this.setAudio({ volume: Number(this.volume.value) / 100, muted: false }),
-      { signal },
-    );
+    this.volume.addEventListener("input", () => this.setVolume(Number(this.volume.value) / 100), { signal });
     this.cameraButton.addEventListener(
       "click",
       () =>
@@ -401,7 +409,7 @@ export class GamePlayer extends EventTarget {
 
   /** Load a new session and clear user pause. Messages from earlier sessions are ignored. */
   restart(): void {
-    this.active = false;
+    this.setPlaying(false);
     if (this.session) this.send("dispose");
     clearTimeout(this.timer);
     this.session = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
@@ -451,7 +459,7 @@ export class GamePlayer extends EventTarget {
 
   /** Ask the game to dispose, stop the load timer and remove the player. */
   dispose(): void {
-    this.active = false;
+    this.setPlaying(false);
     this.send("dispose");
     clearTimeout(this.timer);
     this.abort.abort();

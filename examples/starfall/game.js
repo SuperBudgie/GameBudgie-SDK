@@ -119,7 +119,4 @@ await createGame({
   onLocaleChange() {
     localeChange?.();
   },
-  onVolumeChange() {
-    /* This example has no audio. */
-  },
 });
