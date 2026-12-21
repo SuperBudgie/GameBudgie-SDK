@@ -1,20 +1,14 @@
 #!/usr/bin/env node
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { exists, output, validate } from "../dist/platforms/shared.js";
+import { exists, validate } from "../dist/platforms/shared.js";
 import { exporter as web } from "../dist/platforms/web/exporter.js";
-import { exporter as gamebudgie } from "../dist/platforms/gamebudgie/exporter.js";
+import { buildGame } from "./build.mjs";
 
-import { dev, preview } from "./server.mjs";
+import { dev } from "./server.mjs";
 
 const sdkRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-
-// Keep output outside the game source, including when run from inside it.
-function defaultOutput(source, suffix) {
-  const root = resolve(source);
-  return join(dirname(root), basename(root) + "-" + suffix);
-}
 
 function serverOptions(args, defaultSource) {
   const positional = [];
@@ -74,27 +68,13 @@ async function main() {
   } else if (command === "validate") {
     const { manifest } = await validate(args[0] ?? ".");
     console.log("Valid game: " + manifest.id);
-  } else if (command === "build" || command === "pack") {
-    console.log(
-      await output(
-        args[0] ?? ".",
-        args[1] ?? defaultOutput(args[0] ?? ".", command === "build" ? "site" : "package"),
-        command === "build" ? web : gamebudgie,
-      ),
-    );
-  } else if (command === "export") {
-    const exporter = args[0] === "web" ? web : args[0] === "gamebudgie" ? gamebudgie : undefined;
-    if (!exporter) throw new Error("Unknown export platform");
-    console.log(
-      await output(args[1] ?? ".", args[2] ?? defaultOutput(args[1] ?? ".", exporter.id), exporter),
-    );
+  } else if (command === "build") {
+    console.log(await buildGame(args));
   } else if (command === "dev") {
     await dev(...serverOptions(args, "."), web);
-  } else if (command === "preview") {
-    await preview(...serverOptions(args, defaultOutput(".", "site")));
   } else {
     console.log(
-      "gamebudgie create <id> [directory] | validate <source> | dev [source] [--port port] | preview [output] [--port port] | build <source> <output> | pack <source> <output> | export <platform> <source> <output>",
+      "gamebudgie create <id> [directory] | validate [source] | dev [source] [--port port] | build [html|web|gamebudgie] [source] [output]",
     );
     if (command && command !== "--help") process.exitCode = 1;
   }

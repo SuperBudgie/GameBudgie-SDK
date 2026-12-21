@@ -15,27 +15,29 @@ npm install
 npm test
 node cli/gamebudgie.mjs create my-game
 node cli/gamebudgie.mjs dev my-game
-node cli/gamebudgie.mjs build my-game my-game-site
-node cli/gamebudgie.mjs preview my-game-site
-node cli/gamebudgie.mjs pack my-game my-game-package
+node cli/gamebudgie.mjs build html my-game
+node cli/gamebudgie.mjs build web my-game my-game-site
+node cli/gamebudgie.mjs build gamebudgie my-game my-game.zip
 ```
 
-Open the URL printed by dev. It watches game files, rebuilds a validated static snapshot, and reloads the player after successful edits. Failed rebuilds report diagnostics and keep the last good snapshot. Preview serves an existing build without watching or injecting reload code. Both servers bind to loopback, optionally accepting `--port 4174`. This is full-page live reload, not state-preserving hot module replacement. Deploy the complete site directory to any HTTP(S) static host. Pack produces a portable game directory, not a ZIP archive. The output must be a new directory outside the source. The CLI copies compiled SDK files locally; it does not fetch CDN scripts. To test the 3D wireframe camera example, run `node cli/gamebudgie.mjs dev examples/camera-lab`.
+Development watches source files and reloads the player after each successful rebuild. Invalid edits preserve the last working snapshot. Use `--port 4174` to change the loopback port.
 
 ### CLI workflow
 
-After installing the SDK CLI (or invoking the checkout's `node cli/gamebudgie.mjs`), run these commands from a game directory:
+Run `gamebudgie build [html|web|gamebudgie] [source] [output]` with the installed CLI or use the checkout commands above. From inside a game directory, source defaults to the current directory and output defaults to a sibling path.
 
-| Command | Purpose |
+| Command | Output |
 | --- | --- |
-| `gamebudgie create my-game [directory]` | Scaffold from outside the game |
-| `gamebudgie dev` | Watch source and run the first-party player |
-| `gamebudgie validate` | Validate manifest and source layout |
-| `gamebudgie build` | Produce a static website in the sibling `<directory>-site` |
-| `gamebudgie preview` | Serve that website without rebuilding |
-| `gamebudgie export gamebudgie` | Produce an upload package in the sibling `<directory>-gamebudgie` |
+| `gamebudgie create my-game` | Runnable starter directory |
+| `gamebudgie dev` | Live development server |
+| `gamebudgie validate` | Manifest and source layout checks |
+| `gamebudgie build` or `build html` | Single file `../my-game.html` for direct playback |
+| `gamebudgie build web` | Static site with the full player in `../my-game-site/` |
+| `gamebudgie build gamebudgie` | Upload ZIP with game.json at its root in `../my-game-gamebudgie.zip` |
 
-Explicit source and output paths remain supported. Output directories must not already exist. No per-game build script or framework dependency is required. The CLI is not yet published to npm.
+The single HTML runs the game directly with SDK input and standalone runtime defaults. The host toolbar is available in dev and web builds. Use one external module entry, relative imports, linked CSS, and local media referenced in HTML, CSS or literal `new URL("./asset.png", import.meta.url)` expressions. The standard manifest fetch is embedded. Dynamic requests, inline style asset paths, external services and generated URLs may still require a server. Test offline before sharing. Browser persistence on file URLs varies. Use web for projects needing HTTP or separate resources. The CLI never overwrites an existing output. ZIP and HTML assembly use memory proportional to the game size.
+
+The previous export, pack and preview commands have been removed. Open the HTML directly or serve the web directory over HTTP.
 
 ### Game source layout
 
@@ -51,11 +53,11 @@ my-game/
 └── assets/          # Local images, audio, fonts and other media
 ```
 
-Adapt the starter to DOM, Canvas or WebGL. Add game-specific modules in `src/` and local media in `assets/`. Keep manifest asset paths relative to the game root. Keep tests and project build tools outside the static source directory; they are not intended for deployment. The SDK CLI owns validation, preview and all platform exports. No game-specific packaging JavaScript or copied SDK runtime belongs in game source. Existing static games with valid manifests and dependency paths remain supported.
+Adapt the starter to DOM, Canvas or WebGL. Add game-specific modules in `src/` and local media in `assets/`. Keep manifest asset paths relative to the game root. Keep tests and project build tools outside the static source directory; they are not intended for deployment. The SDK CLI owns validation, development and all builds. No game-specific packaging JavaScript or copied SDK runtime belongs in game source. Existing static games with valid manifests and dependency paths remain supported.
 
 ### Starfall Cay
 
-After installing dependencies, run `npm run prepare:three`. Preview with `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
+After installing dependencies, run `npm run prepare:three`. Preview with `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build web examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
 
 Guide the puffin to three stars, jump to reach the floating star, then approach the lighthouse and light the beacon. A gold arrow points toward the next objective when it is off screen.
 
@@ -71,21 +73,21 @@ Starfall Cay and 3D Parking Challenge share the pinned Three.js development depe
 
 ### Orbit Match
 
-Run `node cli/gamebudgie.mjs dev examples/orbit-match` or build with `node cli/gamebudgie.mjs build examples/orbit-match orbit-site`. Tap a piece, then drag it to the matching outline. Drag the background to pan, and pinch or use the wheel to zoom. Tap away to deselect.
+Run `node cli/gamebudgie.mjs dev examples/orbit-match` or build with `node cli/gamebudgie.mjs build web examples/orbit-match orbit-site`. Tap a piece, then drag it to the matching outline. Drag the background to pan, and pinch or use the wheel to zoom. Tap away to deselect.
 
 The example uses SDK taps for selection and locks the camera while the game owns the drag. A wrong drop, cancellation, pause or focus loss returns the piece home and restores camera gestures. The third match reports a win. Reset starts another round.
 
 ### Relay Command
 
-Run `node cli/gamebudgie.mjs dev examples/relay` or `node cli/gamebudgie.mjs build examples/relay relay-site`. Select a drone, then tap the map to send it to a destination. Match both letters to bring the relays online. Tap a single selected drone again to deselect; repeated taps on overlapping drones cycle through them. Drag to pan even during selection, pinch or scroll to zoom, and use Center (Space) to restore the view. Orders continue while you command the other drone.
+Run `node cli/gamebudgie.mjs dev examples/relay` or `node cli/gamebudgie.mjs build web examples/relay relay-site`. Select a drone, then tap the map to send it to a destination. Match both letters to bring the relays online. Tap a single selected drone again to deselect; repeated taps on overlapping drones cycle through them. Drag to pan even during selection, pinch or scroll to zoom, and use Center (Space) to restore the view. Orders continue while you command the other drone.
 
 ### Physics Car Challenge
 
-Run `node cli/gamebudgie.mjs dev examples/physics-car` or build with `node cli/gamebudgie.mjs build examples/physics-car car-site`. Drive through numbered gates using continuous throttle and steering, with Brake and Boost actions.
+Run `node cli/gamebudgie.mjs dev examples/physics-car` or build with `node cli/gamebudgie.mjs build web examples/physics-car car-site`. Drive through numbered gates using continuous throttle and steering, with Brake and Boost actions.
 
 ### 3D Parking Challenge
 
-Run `npm run prepare:three` after installing dependencies, then `node cli/gamebudgie.mjs dev examples/three-parking` or build with `node cli/gamebudgie.mjs build examples/three-parking parking-site`. Three.js is a pinned example-only dependency; its modules and MIT license are copied into the static game. WebGL 2 is required.
+Run `npm run prepare:three` after installing dependencies, then `node cli/gamebudgie.mjs dev examples/three-parking` or build with `node cli/gamebudgie.mjs build web examples/three-parking parking-site`. Three.js is a pinned example-only dependency; its modules and MIT license are copied into the static game. WebGL 2 is required.
 
 ## Input
 
@@ -183,7 +185,7 @@ Document exported declarations and public members with a TSDoc summary. Describe
 
 Check `game.ads.isSupported("rewarded")` before offering an ad. Grant a reward only if `await game.ads.show("rewarded")` returns `"completed"`. Both built-in exports return unavailable. No ad network is included.
 
-Use `gamebudgie export web my-game site` for a trusted static site or `gamebudgie export gamebudgie my-game package-dir` for an isolated game upload. The build and pack aliases remain available. The CLI packages static game files with precompiled SDK modules. Build game TypeScript separately.
+Use `gamebudgie build web my-game site` for a trusted static site or `gamebudgie build gamebudgie my-game upload.zip` for an isolated game upload. Build game TypeScript separately.
 
 Optional game.json fields can declare local assets and required or optional capabilities.
 

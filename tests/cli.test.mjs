@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 
+import { unzipSync } from "fflate";
 const cli = resolve("cli/gamebudgie.mjs");
 
 async function until(check, label) {
@@ -39,19 +40,22 @@ async function startServer(cwd, ...args) {
   }
 }
 
-test("dev rebuilds valid edits and preview serves the unchanged production artifact", async () => {
+test("dev rebuilds edits independently of built files", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "gb-dev-"));
   const run = (directory, ...args) => execFileSync(process.execPath, [cli, ...args], { cwd: directory });
-  let dev, preview;
+  let dev;
   try {
     run(cwd, "create", "demo");
     const source = join(cwd, "demo");
     run(source, "build");
+    const standalone = await readFile(join(cwd, "demo.html"), "utf8");
+    assert.doesNotMatch(standalone, /__gamebudgie_dev|<script[^>]+ src=/);
+    assert.match(standalone, /data:application\/json/);
+    for (const cmd of ["export", "pack", "preview"]) assert.throws(() => run(source, cmd));
+    assert.throws(() => run(source, "build"), /EEXIST/);
+    assert.throws(() => run(source, "build", "unknown"), /Usage/);
+    run(source, "build", "web");
     const site = join(cwd, "demo-site");
-    assert.ok((await stat(join(site, "index.html"))).isFile());
-    preview = await startServer(source, "preview");
-    assert.equal(await (await fetch(preview.url)).text(), await readFile(join(site, "index.html"), "utf8"));
-    assert.equal((await fetch(preview.url + "/__gamebudgie_dev/version")).status, 404);
     dev = await startServer(source, "dev");
     const revision = () => fetch(dev.url + "/__gamebudgie_dev/version").then((r) => r.text());
     assert.match(await (await fetch(dev.url)).text(), /__gamebudgie_dev/);
@@ -63,7 +67,7 @@ test("dev rebuilds valid edits and preview serves the unchanged production artif
       return value !== initial && value;
     }, "CSS rebuild");
     assert.match(await (await fetch(dev.url + "/game/style.css")).text(), /red/);
-    assert.doesNotMatch(await (await fetch(preview.url + "/game/style.css")).text(), /color: red/);
+    assert.doesNotMatch(await readFile(join(site, "game/style.css"), "utf8"), /color: red/);
     const html = join(source, "index.html");
     const valid = await readFile(html, "utf8");
     await writeFile(html, '<script type="module" src="./assets/absent.js"></script>');
@@ -77,7 +81,7 @@ test("dev rebuilds valid edits and preview serves the unchanged production artif
     assert.equal(await (await fetch(dev.url + "/game/assets/new.txt")).text(), "new asset");
   } finally {
     await dev?.close();
-    await preview?.close();
+
     await rm(cwd, { recursive: true, force: true });
   }
 });
@@ -101,19 +105,20 @@ test("create, validate, build and pack produce portable static files", async () 
     assert.throws(() => run("create", "another", "demo"), /Target already exists/);
     run("create", "nested-demo", "games/nested-demo");
     await writeFile(join(cwd, "games/nested-demo/assets/example.txt"), "local game asset");
-    run("export", "gamebudgie", "games/nested-demo", "nested-package");
-    assert.equal(await readFile(join(cwd, "nested-package/assets/example.txt"), "utf8"), "local game asset");
+    run("build", "gamebudgie", "games/nested-demo", "nested-package");
+    assert.equal(
+      Buffer.from(unzipSync(await readFile(join(cwd, "nested-package")))["assets/example.txt"]).toString(),
+      "local game asset",
+    );
     run("validate", "demo");
-    run("build", "demo", "site");
-    run("pack", "demo", "package");
+    run("build", "web", "demo", "site");
+    run("build", "gamebudgie", "demo", "package.zip");
     for (const file of [
       "site/index.html",
       "site/player.js",
       "site/game/game.json",
       "site/game/_sdk/index.js",
       "site/game/_sdk/LICENSE",
-      "package/index.html",
-      "package/_sdk/player.js",
     ])
       assert.ok((await stat(join(cwd, file))).isFile());
     assert.equal(JSON.parse(await readFile(join(cwd, "site/game/game.json"), "utf8")).id, "demo");
@@ -122,11 +127,11 @@ test("create, validate, build and pack produce portable static files", async () 
       assert.deepEqual(await readFile(join(cwd, "site", file)), await readFile(join("cli", "site", file)));
     }
     assert.deepEqual(
-      await readFile(join(cwd, "package", "index.html")),
+      Buffer.from(unzipSync(await readFile(join(cwd, "package.zip")))["index.html"]),
       await readFile(join(cwd, "demo", "index.html")),
     );
-    assert.throws(() => run("build", "demo", "site"));
-    assert.throws(() => run("build", "demo", "demo/nested"));
+    assert.throws(() => run("build", "web", "demo", "site"));
+    assert.throws(() => run("build", "web", "demo", "demo/nested"));
     await symlink(join(cwd, "site"), join(cwd, "demo", "escape"));
     assert.throws(() => run("validate", "demo"));
   } finally {
@@ -151,10 +156,15 @@ test("both 3D examples package the installed Three.js modules and license", asyn
     }
     execFileSync(process.execPath, [script], { cwd });
     for (const game of games) {
-      execFileSync(process.execPath, [cli, "pack", join("examples", game), game], { cwd });
+      execFileSync(process.execPath, [cli, "build", "gamebudgie", join("examples", game), game + ".zip"], {
+        cwd,
+      });
       for (const name of ["three.module.js", "three.core.js", "LICENSE"]) {
         const original = join("node_modules", "three", name === "LICENSE" ? "" : "build", name);
-        assert.deepEqual(await readFile(join(cwd, game, "vendor", name)), await readFile(original));
+        assert.deepEqual(
+          Buffer.from(unzipSync(await readFile(join(cwd, game + ".zip")))["vendor/" + name]),
+          await readFile(original),
+        );
       }
     }
   } finally {
@@ -181,11 +191,13 @@ test("export validates capabilities and rejects a damaged artifact without leavi
     manifest.capabilities.rewarded = { required: false, fallback: "Skip bonus" };
     manifest.assets = ["src/game.js"];
     await writeFile(path, JSON.stringify(manifest));
-    const run = execFileSync(process.execPath, [cli, "export", "gamebudgie", source, dest], {
+    const run = execFileSync(process.execPath, [cli, "build", "gamebudgie", source, dest], {
       stdio: "pipe",
     });
     assert.match(run.toString(), /out/);
-    await assert.rejects(stat(join(dest, "_sdk/platforms/shared.js")), { code: "ENOENT" });
+    const archive = unzipSync(await readFile(dest));
+    assert.ok(archive["_sdk/index.js"]);
+    assert.ok(!archive["_sdk/platforms/shared.js"]);
     await rm(dest, { recursive: true });
     await assert.rejects(
       output(source, dest, {
@@ -202,7 +214,7 @@ test("export validates capabilities and rejects a damaged artifact without leavi
     await rm(cwd, { recursive: true, force: true });
   }
 });
-test("both exports reject missing HTML and transitive module references", async () => {
+test("all builds reject missing HTML and transitive module references", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "gb-links-"));
   try {
     const game = join(cwd, "game");
@@ -211,9 +223,9 @@ test("both exports reject missing HTML and transitive module references", async 
       join(game, "index.html"),
       '<script type="module" src="./missing.js"></script><link rel="stylesheet" href="./absent.css">',
     );
-    for (const platform of ["web", "gamebudgie"]) {
+    for (const platform of ["html", "web", "gamebudgie"]) {
       const run = () =>
-        execFileSync(process.execPath, [cli, "export", platform, game, join(cwd, "out")], { stdio: "pipe" });
+        execFileSync(process.execPath, [cli, "build", platform, game, join(cwd, "out")], { stdio: "pipe" });
       assert.throws(run, /INVALID_DEPENDENCY/);
       await writeFile(join(game, "missing.js"), 'export * from "./absent.js?x=1"');
       assert.throws(run, /absent.js/);

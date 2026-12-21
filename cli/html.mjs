@@ -1,0 +1,120 @@
+import { readFile } from "node:fs/promises";
+import { dirname, extname, join, resolve } from "node:path";
+import { build } from "esbuild";
+import { parse, serialize } from "parse5";
+import { within } from "../dist/platforms/shared.js";
+
+const media = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".wav": "audio/wav",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".mp4": "video/mp4",
+};
+// Restrict the bundler to the already validated staging tree.
+function local(root, base, ref) {
+  if (/^(?:[a-z]+:|[/\\\\])/i.test(ref)) throw Error("Unsupported standalone reference: " + ref);
+  const path = resolve(base, decodeURIComponent(ref.split(/[?#]/)[0]));
+  if (!within(root, path)) throw Error("Resource outside game: " + ref);
+  return path;
+}
+async function bundle(root, entry) {
+  const result = await build({
+    entryPoints: [entry],
+    bundle: true,
+    write: false,
+    format: "esm",
+    target: "es2022",
+    minify: true,
+    logLevel: "silent",
+    legalComments: "inline",
+    loader: Object.fromEntries(Object.keys(media).map((ext) => [ext, "dataurl"])),
+    plugins: [
+      {
+        name: "local-game",
+        setup(api) {
+          api.onResolve({ filter: /.*/ }, (args) => {
+            if (args.kind === "entry-point") return { path: entry };
+            if (args.path.startsWith("data:") && args.kind === "url-token")
+              return { path: args.path, external: true };
+            if (
+              (args.kind === "import-statement" || args.kind === "dynamic-import") &&
+              !args.path.startsWith(".")
+            )
+              throw Error("Use relative game imports: " + args.path);
+            return { path: local(root, args.resolveDir, args.path) };
+          });
+          api.onLoad({ filter: /\.m?js$/ }, async ({ path }) => {
+            let contents = await readFile(path, "utf8");
+            // Resolve literal module-relative asset URLs before esbuild moves the module.
+            const pattern = /new\s+URL\(\s*(["'])([^"']+)\1\s*,\s*import\.meta\.url\s*\)/g;
+            for (const [expression, , ref] of contents.matchAll(pattern)) {
+              const asset = local(root, dirname(path), ref);
+              const mime =
+                asset === join(root, "game.json") ? "application/json" : media[extname(asset).toLowerCase()];
+              if (!mime) throw Error("Unsupported standalone asset: " + ref);
+              const url = "data:" + mime + ";base64," + (await readFile(asset)).toString("base64");
+              contents = contents.replace(expression, "new URL(" + JSON.stringify(url) + ")");
+            }
+            return { contents, loader: "js" };
+          });
+        },
+      },
+    ],
+  });
+  if (result.outputFiles.length !== 1) throw Error("Link CSS from the HTML entry for standalone builds");
+  return result.outputFiles[0].text;
+}
+
+/** Inline the staged game and its local modules for direct offline playback. */
+export async function singleHtml(root) {
+  const manifest = await readFile(join(root, "game.json"), "utf8");
+  const entry = join(root, JSON.parse(manifest).entry);
+  const doc = parse(await readFile(entry, "utf8"));
+  const base = dirname(entry);
+  const license = await readFile(join(root, "_sdk/LICENSE"), "utf8");
+  let modules = 0;
+  function inline(node, tag, code) {
+    node.nodeName = node.tagName = tag;
+    node.attrs = tag === "script" ? [{ name: "type", value: "module" }] : [];
+    node.childNodes = [{ nodeName: "#text", value: code, parentNode: node }];
+  }
+  async function visit(node) {
+    const attrs = Object.fromEntries((node.attrs ?? []).map((a) => [a.name, a.value]));
+    if (node.tagName === "script") {
+      if (attrs.type !== "module" || !attrs.src || ++modules > 1)
+        throw Error("Standalone builds require one external module entry");
+      const code = await bundle(root, local(root, base, attrs.src));
+      const data = Buffer.from(manifest).toString("base64");
+      const prefix =
+        'const fetch=(input,...args)=>globalThis.fetch(input==="./game.json"||input==="game.json"?"data:application/json;base64,' +
+        data +
+        '":input,...args);\n';
+      inline(node, "script", (prefix + code).replace(/<\/script/gi, "<\\/script"));
+    } else if (node.tagName === "link" && attrs.rel === "stylesheet") {
+      const css = await bundle(root, local(root, base, attrs.href));
+      inline(node, "style", css.replace(/<\/style/gi, "<\\/style"));
+    } else {
+      if (attrs.srcset || node.tagName === "base") throw Error("Use build web for base or srcset");
+      for (const a of node.attrs ?? []) {
+        if (!["src", "poster"].includes(a.name) && !(node.tagName === "link" && a.name === "href")) continue;
+        if (a.value.startsWith("data:")) continue;
+        const path = local(root, base, a.value),
+          mime = media[extname(path).toLowerCase()];
+        if (!mime) throw Error("Unsupported standalone media: " + a.value);
+        a.value = "data:" + mime + ";base64," + (await readFile(path)).toString("base64");
+      }
+    }
+    for (const child of node.childNodes ?? []) await visit(child);
+  }
+  await visit(doc);
+  if (!modules) throw Error("Missing game module entry");
+  return serialize(doc) + "\n<!-- GameBudgie SDK license\n" + license.replaceAll("--", "- -") + "\n-->\n";
+}

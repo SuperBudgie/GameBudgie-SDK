@@ -33,3 +33,35 @@ test("development player reloads after a successful source edit", async ({ page 
     await rm(source, { recursive: true, force: true });
   }
 });
+
+test("default build plays from a single local file while offline", async ({ page }) => {
+  const dir = await mkdtemp(join(tmpdir(), "gb-file-"));
+  try {
+    const { execFileSync } = await import("node:child_process");
+    const { pathToFileURL } = await import("node:url");
+    const cli = resolve("cli/gamebudgie.mjs");
+    execFileSync(process.execPath, [cli, "create", "demo"], { cwd: dir });
+    const root = join(dir, "demo");
+    await writeFile(
+      join(root, "assets", "dot.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"></svg>',
+    );
+    const css = join(root, "style.css");
+    await writeFile(css, (await readFile(css, "utf8")) + 'body{background-image:url("./assets/dot.svg")}');
+    execFileSync(process.execPath, [cli, "build"], { cwd: root });
+    await rm(root, { recursive: true });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.context().setOffline(true);
+    await page.goto(pathToFileURL(join(dir, "demo.html")).href);
+    await expect
+      .poll(() => page.locator("#scene").evaluate((c) => c.getContext("2d").getImageData(1, 1, 1, 1).data[3]))
+      .toBe(255);
+    expect(await page.locator("body").evaluate((b) => getComputedStyle(b).backgroundImage)).toContain(
+      "data:image/svg",
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -31,7 +31,7 @@ function reloadScript(revision) {
 
 // The server only reads completed static artifacts, never source files.
 // The development-only reload script is injected into the outer shell response.
-async function serve(port, getSnapshot, close, live = false) {
+async function serve(port, getSnapshot, close) {
   const server = createServer(async (req, res) => {
     try {
       if (!["GET", "HEAD"].includes(req.method)) {
@@ -40,7 +40,7 @@ async function serve(port, getSnapshot, close, live = false) {
       }
       const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
       const { root, revision } = getSnapshot();
-      if (live && pathname === revisionPath) {
+      if (pathname === revisionPath) {
         res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
         res.end(req.method === "HEAD" ? undefined : String(revision));
         return;
@@ -67,7 +67,7 @@ async function serve(port, getSnapshot, close, live = false) {
         "X-Content-Type-Options": "nosniff",
       });
       if (req.method === "HEAD") return res.end();
-      if (live && path === join(root, "index.html")) {
+      if (path === join(root, "index.html")) {
         res.end((await readFile(path, "utf8")).replace("</body>", reloadScript(revision) + "</body>"));
         return;
       }
@@ -96,17 +96,6 @@ async function serve(port, getSnapshot, close, live = false) {
   });
   server.listen(port, "127.0.0.1", () =>
     console.log("Game preview: http://127.0.0.1:" + server.address().port),
-  );
-}
-
-/** Serve an existing static artifact without rebuilding or watching source files. */
-export async function preview(directory, port) {
-  const root = await realpath(directory);
-  if (!(await stat(join(root, "index.html"))).isFile()) throw new Error("Missing preview entry");
-  await serve(
-    port,
-    () => ({ root }),
-    async () => {},
   );
 }
 
@@ -158,7 +147,7 @@ export async function dev(directory, port, exporter) {
     await pending;
     pending = undefined;
     if (dirty) schedule();
-    await serve(port, () => snapshot, close, true);
+    await serve(port, () => snapshot, close);
   } catch (error) {
     pending = undefined;
     await close();
