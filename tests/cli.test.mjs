@@ -275,6 +275,12 @@ test("collection commands resolve game slugs and keep builds outside sources", a
   try {
     run("create", "demo", "games/demo");
     run("validate", "--game", "demo");
+    for (const extra of [["--game", "missing"], ["typo"]]) {
+      assert.throws(() => run("validate", "--game", "demo", ...extra), /Usage: gamebudgie validate/);
+    }
+    assert.throws(() => run("validate", "games/demo", "typo"), /Usage: gamebudgie validate/);
+    const help = run("--help").toString();
+    for (const cmd of ["validate", "dev", "build"]) assert.ok(help.includes(cmd + " --game <id>"));
     run("build", "--game", "demo");
     run("build", "--game", "demo", "web");
     run("build", "--game", "demo", "gamebudgie");

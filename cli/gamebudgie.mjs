@@ -80,6 +80,8 @@ async function main() {
     }
     console.log("Created " + target);
   } else if (command === "validate") {
+    if (args.length > 1)
+      throw new Error("Usage: gamebudgie validate [source] or gamebudgie validate --game <id>");
     const { manifest } = await validate(args[0] ?? ".");
     console.log("Valid game: " + manifest.id);
   } else if (command === "build") {
@@ -88,7 +90,15 @@ async function main() {
     await dev(...serverOptions(args, "."), web);
   } else {
     console.log(
-      "gamebudgie create <id> [directory] | validate [source] | dev [source] [--port port] | build [html|web|gamebudgie] [source] [output]",
+      `gamebudgie create <id> [directory]
+gamebudgie validate [source]
+gamebudgie dev [source] [--port port]
+gamebudgie build [html|web|gamebudgie] [source] [output]
+
+Game collections (games/<id>):
+gamebudgie validate --game <id>
+gamebudgie dev --game <id> [--port port]
+gamebudgie build --game <id> [html|web|gamebudgie]`,
     );
     if (command && command !== "--help") process.exitCode = 1;
   }
