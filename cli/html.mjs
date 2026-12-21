@@ -129,11 +129,11 @@ export async function singleHtml(root) {
     } else if (node.tagName === "link" && attrs.rel?.toLowerCase().split(/\s+/).includes("stylesheet")) {
       const css = await bundle(root, local(root, base, attrs.href));
       // Keep link semantics, including media, alternate styles and disabled state.
-      if (attrs.integrity) throw Error("Use build web for stylesheets with integrity checks");
+      if (attrs.integrity) throw Error("Use build --platform web for stylesheets with integrity checks");
       node.attrs.find((a) => a.name === "href").value =
         "data:text/css;charset=utf-8;base64," + Buffer.from(css).toString("base64");
     } else {
-      if (attrs.srcset || node.tagName === "base") throw Error("Use build web for base or srcset");
+      if (attrs.srcset || node.tagName === "base") throw Error("Use build --platform web for base or srcset");
       for (const a of node.attrs ?? []) {
         if (!["src", "poster"].includes(a.name) && !(node.tagName === "link" && a.name === "href")) continue;
         if (a.value.startsWith("data:")) continue;

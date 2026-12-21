@@ -32,9 +32,9 @@ From the SDK checkout with Node.js 22 or newer, install dependencies and run npm
 ```sh
 node cli/gamebudgie.mjs validate my-game
 node cli/gamebudgie.mjs dev my-game
-node cli/gamebudgie.mjs build html my-game
-node cli/gamebudgie.mjs build web my-game my-game-site
-node cli/gamebudgie.mjs build gamebudgie my-game my-game.zip
+node cli/gamebudgie.mjs build my-game
+node cli/gamebudgie.mjs build --platform web my-game my-game-site
+node cli/gamebudgie.mjs build --platform gamebudgie my-game my-game.zip
 ```
 
 Dev rebuilds on edits. Open the standalone HTML offline, and extract the upload ZIP for isolated testing. Test the packaged web output over HTTP, not just source files. The web export is a trusted preview; production uploads require an isolated game origin.
