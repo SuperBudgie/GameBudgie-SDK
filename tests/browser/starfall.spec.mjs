@@ -114,6 +114,8 @@ test("Starfall collects stars, lights the beacon once and replays", async ({ pag
 });
 
 test("Starfall pauses movement, resumes and restarts with an empty score", async ({ page }) => {
+  // This case loads two WebGL scenes under software rendering on CI.
+  test.slow();
   await page.goto(url);
   const game = page.frameLocator("iframe"),
     root = game.locator("main"),

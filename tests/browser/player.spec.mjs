@@ -151,21 +151,32 @@ test("game storage is isolated from player audio preferences", async ({ page }) 
   await page.goto("http://127.0.0.1:4173");
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
   const observed = await page.evaluate(async () => {
-    const { createGameSDK } = await import("./game/_sdk/sdk.js");
+    const { createGame } = await import("./game/_sdk/sdk.js");
     const preference = { volume: 0.4, muted: true };
     const original = localStorage.getItem("gamebudgie:player:audio");
     const key = "gamebudgie:storage:player:audio";
     const prior = localStorage.getItem(key);
     try {
       localStorage.setItem("gamebudgie:player:audio", JSON.stringify(preference));
-      const sdk = createGameSDK({
+      const sdk = await createGame({
+        onLoad() {
+          const node = document.createElement("div");
+          node.id = "game";
+          document.body.append(node);
+        },
+        onPlay() {},
+        onPause() {},
+        onVolumeChange() {},
+        onDispose() {
+          document.getElementById("game")?.remove();
+        },
         manifest: { schemaVersion: 1, id: "player", title: "Player", version: "1", entry: "index.html" },
       });
       try {
-        sdk.storage.set("audio", { level: 12 });
+        await sdk.storage.set("audio", { level: 12 });
         return {
           player: JSON.parse(localStorage.getItem("gamebudgie:player:audio")),
-          game: sdk.storage.get("audio"),
+          game: await sdk.storage.get("audio"),
           key: localStorage.getItem(key),
         };
       } finally {

@@ -99,7 +99,9 @@ test("camera zoom and Center preserve selection", async ({ page }, info) => {
   await expect.poll(async () => (await map.boundingBox()).width).toBeGreaterThan(width + 1);
   await expect(units.first()).toHaveClass(/selected/);
   await tap(pads.first());
-  await expect(pads.first()).toHaveClass(/online/);
+  // Check the order immediately, then allow for throttled animation frames on CI.
+  await expect(units.first()).not.toHaveClass(/selected/);
+  await expect(pads.first()).toHaveClass(/online/, { timeout: 15000 });
   await tap(units.last());
   await expect(units.last()).toHaveClass(/selected/);
   await game.locator("main").focus();

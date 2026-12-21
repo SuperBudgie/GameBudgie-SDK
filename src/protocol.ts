@@ -43,6 +43,10 @@ export interface AudioState {
 
 /** Game metadata and controls loaded by the player and SDK. */
 export interface GameManifest {
+  /** Static resources to verify during packaging. */
+  assets?: string[];
+  /** Optional capabilities require a documented game fallback. */
+  capabilities?: Record<string, { required: true } | { required: false; fallback: string }>;
   /** Manifest format revision. */
   schemaVersion: 1;
   /** Lowercase letters and digits separated by optional hyphens. Also scopes saved data. */
@@ -129,6 +133,26 @@ export function validateManifest(value: unknown): asserts value is GameManifest 
     !/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(value.entry)
   )
     throw new Error("Invalid game manifest");
+  if (
+    value.assets !== undefined &&
+    (!Array.isArray(value.assets) ||
+      !value.assets.every(
+        (path) =>
+          nonempty(path) &&
+          /^[a-zA-Z0-9_.\/-]+$/.test(path) &&
+          !path.split("/").some((part) => !part || part === "." || part === ".."),
+      ))
+  )
+    throw new Error("Invalid asset path");
+  if (value.capabilities !== undefined) {
+    if (!isRecord(value.capabilities)) throw new Error("Invalid capabilities");
+    for (const spec of Object.values(value.capabilities))
+      if (
+        !isRecord(spec) ||
+        (spec.required !== true && (spec.required !== false || !nonempty(spec.fallback)))
+      )
+        throw new Error("Invalid capability or missing fallback");
+  }
   if (value.input !== undefined) validateInput(value.input);
   // Translations may rename an action but cannot add or remove a logical slot.
   const count = (value.input as InputConfig | undefined)?.actions?.length ?? 0;
@@ -213,5 +237,34 @@ export function isEnvelope(value: unknown, session: string): value is Envelope {
     value.version === PROTOCOL_VERSION &&
     value.session === session &&
     typeof value.type === "string"
+  );
+}
+
+/** Reject malformed outcomes and unexpected fields before forwarding untrusted data. */
+export function isResult(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.outcome === "string" &&
+    ["win", "loss", "complete"].includes(value.outcome) &&
+    Object.entries(value).every(
+      ([key, v]) =>
+        key === "outcome" || (["score", "level", "durationMs"].includes(key) && Number.isFinite(v)),
+    )
+  );
+}
+
+/** Terminal failure for one game session. */
+export type GameFailure = { phase: "initialization" | "load" | "play"; code: string; message: string };
+
+/** Validate an untrusted frame failure before notifying the host. */
+export function isGameFailure(value: unknown): value is GameFailure {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 3 &&
+    (value.phase === "initialization" || value.phase === "load" || value.phase === "play") &&
+    typeof value.code === "string" &&
+    /^[A-Z_]{1,64}$/.test(value.code) &&
+    typeof value.message === "string" &&
+    value.message.length <= 512
   );
 }

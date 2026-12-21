@@ -50,6 +50,7 @@ function checkFile(path) {
 for (const path of globSync(
   [
     "src/**/*.ts",
+    "platforms/**/*.ts",
     "cli/**/*.mjs",
     "cli/**/*.js",
     "examples/**/*.js",
