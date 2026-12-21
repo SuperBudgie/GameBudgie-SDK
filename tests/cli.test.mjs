@@ -235,3 +235,27 @@ test("all builds reject missing HTML and transitive module references", async ()
     await rm(cwd, { recursive: true, force: true });
   }
 });
+
+test("standalone asset detection only rewrites executable URL expressions", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-url-"));
+  const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "pipe" });
+  try {
+    run("create", "demo");
+    const file = join(cwd, "demo/src/game.js");
+    const original = await readFile(file, "utf8");
+    const example = 'new URL("../assets/missing.png", import.meta.url)';
+    await writeFile(
+      file,
+      original + "\n// " + example + "\n/* " + example + " */\nconsole.log(" + JSON.stringify(example) + ");",
+    );
+    run("build", "html", "demo", "ok.html");
+    await writeFile(
+      file,
+      original + '\nconsole.log(new URL(/* asset */ "../assets/missing.png", import.meta.url));',
+    );
+    assert.throws(() => run("build", "html", "demo", "broken.html"), /missing.png/);
+    await assert.rejects(stat(join(cwd, "broken.html")), { code: "ENOENT" });
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});

@@ -47,6 +47,15 @@ test("default build plays from a single local file while offline", async ({ page
       join(root, "assets", "dot.svg"),
       '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"></svg>',
     );
+    const index = join(root, "index.html");
+    await writeFile(
+      index,
+      (await readFile(index, "utf8")).replace(
+        "</head>",
+        '<link id="print-only" rel="stylesheet" media="print" href="./print.css"></head>',
+      ),
+    );
+    await writeFile(join(root, "print.css"), "#game{display:none!important}");
     const css = join(root, "style.css");
     await writeFile(css, (await readFile(css, "utf8")) + 'body{background-image:url("./assets/dot.svg")}');
     execFileSync(process.execPath, [cli, "build"], { cwd: root });
@@ -69,6 +78,12 @@ test("default build plays from a single local file while offline", async ({ page
     expect(await game.locator("body").evaluate((b) => getComputedStyle(b).backgroundImage)).toContain(
       "data:image/svg",
     );
+    await expect(game.locator("#print-only")).toHaveAttribute("media", "print");
+    await expect(game.locator("#game")).toBeVisible();
+    await page.emulateMedia({ media: "print" });
+    await expect(game.locator("#game")).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    await expect(game.locator("#game")).toBeVisible();
     await pause.click();
     await page.getByRole("button", { name: "Resume", exact: true }).click();
     await page.getByRole("button", { name: "Mute", exact: true }).click();

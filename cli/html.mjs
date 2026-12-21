@@ -1,3 +1,5 @@
+import { parse as parseModule } from "acorn";
+import { simple } from "acorn-walk";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { build } from "esbuild";
@@ -54,14 +56,34 @@ async function bundle(root, entry) {
           api.onLoad({ filter: /\.m?js$/ }, async ({ path }) => {
             let contents = await readFile(path, "utf8");
             // Resolve literal module-relative asset URLs before esbuild moves the module.
-            const pattern = /new\s+URL\(\s*(["'])([^"']+)\1\s*,\s*import\.meta\.url\s*\)/g;
-            for (const [expression, , ref] of contents.matchAll(pattern)) {
+            const refs = [];
+            simple(parseModule(contents, { sourceType: "module", ecmaVersion: "latest" }), {
+              NewExpression(node) {
+                const [pathArg, base] = node.arguments;
+                if (
+                  node.callee.type === "Identifier" &&
+                  node.callee.name === "URL" &&
+                  node.arguments.length === 2 &&
+                  pathArg.type === "Literal" &&
+                  typeof pathArg.value === "string" &&
+                  base.type === "MemberExpression" &&
+                  !base.computed &&
+                  base.property.name === "url" &&
+                  base.object.type === "MetaProperty" &&
+                  base.object.meta.name === "import" &&
+                  base.object.property.name === "meta"
+                )
+                  refs.push(pathArg);
+              },
+            });
+            // Replace only literal ranges, from right to left to preserve source offsets.
+            for (const { start, end, value: ref } of refs.reverse()) {
               const asset = local(root, dirname(path), ref);
               const mime =
                 asset === join(root, "game.json") ? "application/json" : media[extname(asset).toLowerCase()];
               if (!mime) throw Error("Unsupported standalone asset: " + ref);
               const url = "data:" + mime + ";base64," + (await readFile(asset)).toString("base64");
-              contents = contents.replace(expression, "new URL(" + JSON.stringify(url) + ")");
+              contents = contents.slice(0, start) + JSON.stringify(url) + contents.slice(end);
             }
             return { contents, loader: "js" };
           });
@@ -98,9 +120,12 @@ export async function singleHtml(root) {
         data +
         '":input,...args);\n';
       inline(node, "script", (prefix + code).replace(/<\/script/gi, "<\\/script"));
-    } else if (node.tagName === "link" && attrs.rel === "stylesheet") {
+    } else if (node.tagName === "link" && attrs.rel?.toLowerCase().split(/\s+/).includes("stylesheet")) {
       const css = await bundle(root, local(root, base, attrs.href));
-      inline(node, "style", css.replace(/<\/style/gi, "<\\/style"));
+      // Keep link semantics, including media, alternate styles and disabled state.
+      if (attrs.integrity) throw Error("Use build web for stylesheets with integrity checks");
+      node.attrs.find((a) => a.name === "href").value =
+        "data:text/css;charset=utf-8;base64," + Buffer.from(css).toString("base64");
     } else {
       if (attrs.srcset || node.tagName === "base") throw Error("Use build web for base or srcset");
       for (const a of node.attrs ?? []) {
