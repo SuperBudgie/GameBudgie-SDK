@@ -1,91 +1,36 @@
 #!/usr/bin/env node
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile, stat } from "node:fs/promises";
-import { createReadStream } from "node:fs";
-import { createServer } from "node:http";
-import { dirname, extname, join, resolve } from "node:path";
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { tmpdir } from "node:os";
-import { exists, output, validate, within } from "../dist/platforms/shared.js";
+import { exists, output, validate } from "../dist/platforms/shared.js";
 import { exporter as web } from "../dist/platforms/web/exporter.js";
 import { exporter as gamebudgie } from "../dist/platforms/gamebudgie/exporter.js";
 
+import { dev, preview } from "./server.mjs";
+
 const sdkRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
-const mime = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
-  ".mp3": "audio/mpeg",
-  ".ogg": "audio/ogg",
-  ".wav": "audio/wav",
-  ".wasm": "application/wasm",
-  ".glb": "model/gltf-binary",
-};
+// Keep output outside the game source, including when run from inside it.
+function defaultOutput(source, suffix) {
+  const root = resolve(source);
+  return join(dirname(root), basename(root) + "-" + suffix);
+}
 
-/** Serve an isolated build snapshot so preview requests cannot read the project tree. */
-async function dev(source, port) {
-  const temp = await mkdtemp(join(tmpdir(), "gamebudgie-"));
-  let root;
-  try {
-    root = await output(source, join(temp, "site"), web);
-  } catch (error) {
-    await rm(temp, { recursive: true, force: true });
-    throw error;
+function serverOptions(args, defaultSource) {
+  const positional = [];
+  let port;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--port") {
+      if (port !== undefined || i + 1 === args.length) throw new Error("Invalid port");
+      port = args[++i];
+    } else if (args[i].startsWith("-")) throw new Error("Unknown option: " + args[i]);
+    else positional.push(args[i]);
   }
-  const server = createServer(async (req, res) => {
-    try {
-      if (!["GET", "HEAD"].includes(req.method)) {
-        res.writeHead(405).end();
-        return;
-      }
-      const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
-      let path = resolve(root, "." + pathname);
-      if (!within(root, path)) {
-        res.writeHead(403).end();
-        return;
-      }
-      if ((await stat(path)).isDirectory()) path = join(path, "index.html");
-      // Resolve the final file again after directory index selection.
-      if (!within(root, await realpath(path)) || !(await stat(path)).isFile()) {
-        res.writeHead(404).end();
-        return;
-      }
-      res.writeHead(200, {
-        "Content-Type": mime[extname(path)] ?? "application/octet-stream",
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      });
-      if (req.method === "HEAD") {
-        res.end();
-        return;
-      }
-      createReadStream(path)
-        .on("error", () => res.destroy())
-        .pipe(res);
-    } catch {
-      res.writeHead(404).end();
-    }
-  });
-  const close = async () => {
-    server.close();
-    await rm(temp, { recursive: true, force: true });
-  };
-  server.once("error", async (error) => {
-    console.error(error.message);
-    process.exitCode = 1;
-    await close();
-  });
-  process.once("SIGINT", close);
-  process.once("SIGTERM", close);
-  server.listen(port, "127.0.0.1", () =>
-    console.log("Game preview: http://127.0.0.1:" + server.address().port),
-  );
+  if (positional.length > 2 || (port !== undefined && positional.length > 1))
+    throw new Error("Expected a directory and optional port");
+  port = Number(port ?? positional[1] ?? 4173);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid port");
+  return [positional[0] ?? defaultSource, port];
 }
 
 async function main() {
@@ -133,21 +78,23 @@ async function main() {
     console.log(
       await output(
         args[0] ?? ".",
-        args[1] ?? (command === "build" ? "game-site" : "game-package"),
+        args[1] ?? defaultOutput(args[0] ?? ".", command === "build" ? "site" : "package"),
         command === "build" ? web : gamebudgie,
       ),
     );
   } else if (command === "export") {
     const exporter = args[0] === "web" ? web : args[0] === "gamebudgie" ? gamebudgie : undefined;
     if (!exporter) throw new Error("Unknown export platform");
-    console.log(await output(args[1] ?? ".", args[2] ?? "game-" + exporter.id, exporter));
+    console.log(
+      await output(args[1] ?? ".", args[2] ?? defaultOutput(args[1] ?? ".", exporter.id), exporter),
+    );
   } else if (command === "dev") {
-    const port = Number(args[1] ?? 4173);
-    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid port");
-    await dev(args[0] ?? ".", port);
+    await dev(...serverOptions(args, "."), web);
+  } else if (command === "preview") {
+    await preview(...serverOptions(args, defaultOutput(".", "site")));
   } else {
     console.log(
-      "gamebudgie create <id> [directory] | validate <source> | dev <source> [port] | build <source> <output> | pack <source> <output> | export <platform> <source> <output>",
+      "gamebudgie create <id> [directory] | validate <source> | dev [source] [--port port] | preview [output] [--port port] | build <source> <output> | pack <source> <output> | export <platform> <source> <output>",
     );
     if (command && command !== "--help") process.exitCode = 1;
   }

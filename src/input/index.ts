@@ -355,17 +355,20 @@ export class GameInput extends EventTarget {
   }
 
   private updateKeyboardMovement(): void {
-    const v = [...this.keys.keys()].reduce(
-      (sum, code) => ({
-        x: sum.x + (movementKeys[code]?.x ?? 0),
-        y: sum.y + (movementKeys[code]?.y ?? 0),
-      }),
-      { x: 0, y: 0 },
-    );
-    this.state.setMovement(
-      "keyboard",
-      this.config.movement === "dpad" ? { x: Math.sign(v.x), y: Math.sign(v.y) } : v,
-    );
+    // Aliases represent the same direction; pressing W and Up must not increase speed.
+    const directions = [...this.keys.keys()]
+      .map((code) => movementKeys[code])
+      .filter((direction): direction is Vector2 => direction !== undefined);
+    const v = {
+      x: Number(directions.some((d) => d.x > 0)) - Number(directions.some((d) => d.x < 0)),
+      y: Number(directions.some((d) => d.y > 0)) - Number(directions.some((d) => d.y < 0)),
+    };
+    if (this.config.movement === "dpad") {
+      // Match the touch D-pad's dominant-axis rule (horizontal wins a tie).
+      if (Math.abs(v.x) >= Math.abs(v.y)) v.y = 0;
+      else v.x = 0;
+    }
+    this.state.setMovement("keyboard", v);
   }
 
   private makeStick(camera: boolean): void {

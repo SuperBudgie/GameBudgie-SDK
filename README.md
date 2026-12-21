@@ -16,10 +16,26 @@ npm test
 node cli/gamebudgie.mjs create my-game
 node cli/gamebudgie.mjs dev my-game
 node cli/gamebudgie.mjs build my-game my-game-site
+node cli/gamebudgie.mjs preview my-game-site
 node cli/gamebudgie.mjs pack my-game my-game-package
 ```
 
-Open the URL printed by dev. The preview is a snapshot; restart the command after edits. Deploy the complete site directory to any HTTP(S) static host. Pack produces a portable game directory, not a ZIP archive. The output must be a new directory outside the source. The CLI copies compiled SDK files locally; it does not fetch CDN scripts. To test the 3D wireframe camera example, run `node cli/gamebudgie.mjs dev examples/camera-lab`.
+Open the URL printed by dev. It watches game files, rebuilds a validated static snapshot, and reloads the player after successful edits. Failed rebuilds report diagnostics and keep the last good snapshot. Preview serves an existing build without watching or injecting reload code. Both servers bind to loopback, optionally accepting `--port 4174`. This is full-page live reload, not state-preserving hot module replacement. Deploy the complete site directory to any HTTP(S) static host. Pack produces a portable game directory, not a ZIP archive. The output must be a new directory outside the source. The CLI copies compiled SDK files locally; it does not fetch CDN scripts. To test the 3D wireframe camera example, run `node cli/gamebudgie.mjs dev examples/camera-lab`.
+
+### CLI workflow
+
+After installing the SDK CLI (or invoking the checkout's `node cli/gamebudgie.mjs`), run these commands from a game directory:
+
+| Command | Purpose |
+| --- | --- |
+| `gamebudgie create my-game [directory]` | Scaffold from outside the game |
+| `gamebudgie dev` | Watch source and run the first-party player |
+| `gamebudgie validate` | Validate manifest and source layout |
+| `gamebudgie build` | Produce a static website in the sibling `<directory>-site` |
+| `gamebudgie preview` | Serve that website without rebuilding |
+| `gamebudgie export gamebudgie` | Produce an upload package in the sibling `<directory>-gamebudgie` |
+
+Explicit source and output paths remain supported. Output directories must not already exist. No per-game build script or framework dependency is required. The CLI is not yet published to npm.
 
 ### Game source layout
 
@@ -110,6 +126,23 @@ The example assumes your engine implements the methods shown. Mount a positioned
 ```
 
 Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. Mobile action layout prioritizes the primary action rather than a physical controller diamond.
+
+### Standard desktop and mobile input
+
+Game code reads `game.input.readFrame()` once per simulation update. Keyboard and virtual controls feed the same logical state; labels do not change key bindings.
+
+| Logical control | Desktop keyboard | Mobile |
+| --- | --- | --- |
+| Move | WASD or arrow keys | Left joystick or D-pad |
+| action1 | Space | Primary action |
+| action2 | Left or right Shift | Second action |
+| action3 | J | Third action |
+| action4 | E | Fourth action |
+| Camera | Mouse drag / wheel | Scene gestures or optional camera stick |
+
+Only declared movement and action slots are bound. Joystick movement is normalized; D-pad movement is cardinal, with horizontal priority for equal input. Direction aliases do not increase movement strength. Multiple physical sources holding one action do not generate duplicate press edges. Keyboard input is game-focused and is cancelled on pause or focus loss. Focused on-screen buttons also support Space/Enter for accessibility. Escape is a player pause shortcut, not a game action.
+
+Use native pointer events for direct object selection, drag or puzzle taps. Do not register independent gameplay WASD, arrow, or action-key handling for the same logical controls.
 
 ### Camera joystick direction
 

@@ -98,3 +98,10 @@ The host removes timed-out frames immediately (LOAD_TIMEOUT, default 20000 ms). 
 ## Game project scaffold
 
 The SDK CLI creates the standard game source layout with root game.json, index.html and style.css, src/game.js and assets/. The optional destination argument allows creation inside a game collection. Existing custom layouts remain valid if all references resolve. Platform export orchestration belongs to the SDK CLI. Keep game-specific tests and tooling outside the source directory so packages contain only the static game and SDK runtime.
+
+
+### Developer workflow
+
+The CLI is the sole owner of creating, validating, building, serving and exporting static game projects. Development watches source changes and builds fresh validated snapshots with the web exporter. The outer player reloads only after a successful rebuild; invalid edits keep the last working snapshot. Preview serves an existing artifact without injecting development code. Both commands bind to loopback. The default output is a sibling directory rather than a recursive copy of the source. This intentionally avoids a framework-specific bundler, per-game exporter or backend.
+
+Keyboard aliases and virtual controls feed the same logical input channels. Direction aliases are deduplicated; D-pad snapping uses the same horizontal tie rule on keyboard and touch. Game code reads the logical frame, not raw gameplay key codes. Native pointer interactions remain engine-owned.

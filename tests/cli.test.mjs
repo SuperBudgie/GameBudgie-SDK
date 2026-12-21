@@ -3,9 +3,84 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm, readFile, stat, symlink, cp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 
 const cli = resolve("cli/gamebudgie.mjs");
+
+async function until(check, label) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const result = await check();
+    if (result) return result;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("Timed out: " + label);
+}
+
+async function startServer(cwd, ...args) {
+  const child = spawn(process.execPath, [cli, ...args, "--port", "0"], { cwd });
+  let logs = "";
+  child.stdout.on("data", (data) => (logs += data));
+  child.stderr.on("data", (data) => (logs += data));
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  const close = async () => {
+    child.kill();
+    await exited;
+  };
+  try {
+    const url = await until(() => {
+      if (child.exitCode !== null) throw new Error(logs);
+      return logs.match(/Game preview: (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
+    }, "server startup");
+    return { url, logs: () => logs, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+test("dev rebuilds valid edits and preview serves the unchanged production artifact", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-dev-"));
+  const run = (directory, ...args) => execFileSync(process.execPath, [cli, ...args], { cwd: directory });
+  let dev, preview;
+  try {
+    run(cwd, "create", "demo");
+    const source = join(cwd, "demo");
+    run(source, "build");
+    const site = join(cwd, "demo-site");
+    assert.ok((await stat(join(site, "index.html"))).isFile());
+    preview = await startServer(source, "preview");
+    assert.equal(await (await fetch(preview.url)).text(), await readFile(join(site, "index.html"), "utf8"));
+    assert.equal((await fetch(preview.url + "/__gamebudgie_dev/version")).status, 404);
+    dev = await startServer(source, "dev");
+    const revision = () => fetch(dev.url + "/__gamebudgie_dev/version").then((r) => r.text());
+    assert.match(await (await fetch(dev.url)).text(), /__gamebudgie_dev/);
+    const initial = await revision();
+    const css = join(source, "style.css");
+    await writeFile(css, "body { color: red; }");
+    const next = await until(async () => {
+      const value = await revision();
+      return value !== initial && value;
+    }, "CSS rebuild");
+    assert.match(await (await fetch(dev.url + "/game/style.css")).text(), /red/);
+    assert.doesNotMatch(await (await fetch(preview.url + "/game/style.css")).text(), /color: red/);
+    const html = join(source, "index.html");
+    const valid = await readFile(html, "utf8");
+    await writeFile(html, '<script type="module" src="./assets/absent.js"></script>');
+    await until(() => dev.logs().includes("Rebuild failed:"), "invalid edit diagnostic");
+    assert.equal(await revision(), next);
+    assert.equal(await (await fetch(dev.url + "/game/index.html")).text(), valid);
+    await writeFile(html, valid);
+    await until(async () => (await revision()) !== next, "recovered rebuild");
+    await writeFile(join(source, "assets", "new.txt"), "new asset");
+    await until(async () => (await fetch(dev.url + "/game/assets/new.txt")).ok, "asset change");
+    assert.equal(await (await fetch(dev.url + "/game/assets/new.txt")).text(), "new asset");
+  } finally {
+    await dev?.close();
+    await preview?.close();
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
 
 test("create, validate, build and pack produce portable static files", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "gb-test-"));
