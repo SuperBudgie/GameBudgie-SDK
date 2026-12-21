@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exists, validate } from "../dist/platforms/shared.js";
 import { exporter as web } from "../dist/platforms/web/exporter.js";
-import { buildGame } from "./build.mjs";
+import { buildGame, buildUsage } from "./build.mjs";
 
 import { dev } from "./server.mjs";
 
@@ -78,8 +78,7 @@ async function main() {
       `gamebudgie create <id> [directory]
 gamebudgie validate [source]
 gamebudgie dev [source] [--port port]
-gamebudgie build [html|web|gamebudgie] [source] [output]
-gamebudgie build [html|web|gamebudgie] --root <directory> [output]`,
+${buildUsage} (default: html)`,
     );
     if (command && command !== "--help") process.exitCode = 1;
   }

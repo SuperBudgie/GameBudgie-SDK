@@ -20,19 +20,25 @@ async function archive(root) {
   return zipSync(files);
 }
 
+/** Shared syntax for CLI help and argument errors. */
+export const buildUsage = "gamebudgie build [source] [output] [--platform html|web|gamebudgie]";
+
 /** Build a standalone document, static site or platform upload archive. */
 export async function buildGame(args) {
-  const usage = "Usage: gamebudgie build [html|web|gamebudgie] [source | --root directory] [output]";
-  const rest = [...args];
-  const platform = rest[0] === "--root" ? "html" : (rest.shift() ?? "html");
-  if (rest[0] === "--root") {
-    rest.shift();
-    if (!rest[0]) throw new Error(usage);
-  }
-  const [source = ".", destination] = rest;
   const targets = { html: gamebudgie, web, gamebudgie };
-  if (!Object.hasOwn(targets, platform) || rest.length > 2 || rest.some((arg) => arg.startsWith("-")))
-    throw new Error(usage);
+  const paths = [];
+  let platform;
+  const usage = "Usage: " + buildUsage;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--platform") {
+      if (platform !== undefined || !Object.hasOwn(targets, args[i + 1])) throw new Error(usage);
+      platform = args[++i];
+    } else if (!arg || arg.startsWith("-") || paths.length === 2) throw new Error(usage);
+    else paths.push(arg);
+  }
+  platform ??= "html";
+  const [source = ".", destination] = paths;
   const root = await realpath(source);
   const suffix = platform === "html" ? ".html" : platform === "web" ? "-site" : "-" + platform + ".zip";
   const dest = resolve(destination ?? join(dirname(root), basename(root) + suffix));

@@ -13,5 +13,5 @@ cli=./node_modules/.bin/gamebudgie
 test -s node_modules/@gamebudgie/sdk/dist/index.js
 "$cli" create demo games/demo
 "$cli" validate games/demo
-"$cli" build --root games/demo
+"$cli" build games/demo
 test -s games/demo.html
