@@ -29,6 +29,20 @@ function serverOptions(args, defaultSource) {
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
+  // Collection scripts pass only the game slug. Keep target and output resolution in the SDK.
+  if (args[0] === "--game" && ["dev", "build", "validate"].includes(command)) {
+    const [, id, ...rest] = args;
+    if (!id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error("Expected a game ID under games/");
+    const source = join("games", id);
+    if (command === "build") {
+      const [target = "html", ...extra] = rest;
+      if (extra.length || !["html", "web", "gamebudgie"].includes(target))
+        throw new Error("Expected html, web or gamebudgie");
+      await mkdir("output", { recursive: true });
+      const suffix = { html: ".html", web: "-web", gamebudgie: ".zip" }[target];
+      args.splice(0, args.length, target, source, join("output", id + suffix));
+    } else args.splice(0, args.length, source, ...rest);
+  }
   if (command === "create") {
     const [name, directory = name] = args;
     if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || args.length > 2)
@@ -66,6 +80,8 @@ async function main() {
     }
     console.log("Created " + target);
   } else if (command === "validate") {
+    if (args.length > 1)
+      throw new Error("Usage: gamebudgie validate [source] or gamebudgie validate --game <id>");
     const { manifest } = await validate(args[0] ?? ".");
     console.log("Valid game: " + manifest.id);
   } else if (command === "build") {
@@ -74,7 +90,15 @@ async function main() {
     await dev(...serverOptions(args, "."), web);
   } else {
     console.log(
-      "gamebudgie create <id> [directory] | validate [source] | dev [source] [--port port] | build [html|web|gamebudgie] [source] [output]",
+      `gamebudgie create <id> [directory]
+gamebudgie validate [source]
+gamebudgie dev [source] [--port port]
+gamebudgie build [html|web|gamebudgie] [source] [output]
+
+Game collections (games/<id>):
+gamebudgie validate --game <id>
+gamebudgie dev --game <id> [--port port]
+gamebudgie build --game <id> [html|web|gamebudgie]`,
     );
     if (command && command !== "--help") process.exitCode = 1;
   }

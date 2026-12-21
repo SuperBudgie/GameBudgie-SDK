@@ -16,5 +16,8 @@ jobs:
       - run: npm install --ignore-scripts
       - run: npm run lint
       - run: npm test
+      - name: Install the committed SDK as a Git dependency
+        run: |
+          bash tests/git-install.sh
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser

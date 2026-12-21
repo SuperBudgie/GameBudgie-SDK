@@ -268,3 +268,27 @@ test("standalone asset detection only rewrites executable URL expressions", asyn
     await rm(cwd, { recursive: true, force: true });
   }
 });
+
+test("collection commands resolve game slugs and keep builds outside sources", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-collection-"));
+  const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "pipe" });
+  try {
+    run("create", "demo", "games/demo");
+    run("validate", "--game", "demo");
+    for (const extra of [["--game", "missing"], ["typo"]]) {
+      assert.throws(() => run("validate", "--game", "demo", ...extra), /Usage: gamebudgie validate/);
+    }
+    assert.throws(() => run("validate", "games/demo", "typo"), /Usage: gamebudgie validate/);
+    const help = run("--help").toString();
+    for (const cmd of ["validate", "dev", "build"]) assert.ok(help.includes(cmd + " --game <id>"));
+    run("build", "--game", "demo");
+    run("build", "--game", "demo", "web");
+    run("build", "--game", "demo", "gamebudgie");
+    for (const path of ["demo.html", "demo-web/index.html", "demo.zip"])
+      assert.ok((await stat(join(cwd, "output", path))).isFile());
+    assert.throws(() => run("build", "--game", "../demo"), /Expected a game ID/);
+    assert.throws(() => run("build", "--game", "demo", "other"), /Expected html/);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
