@@ -1,8 +1,55 @@
 ---
 name: gamebudgie-game-development
-description: Create and validate a standalone browser game using the GameBudgie SDK.
+description: Research, design, implement, playtest and export polished desktop and mobile browser games with GameBudgie SDK.
 ---
 
-Use the CLI template or an existing static game directory. Define game.json with English title, stable ID and only required controls. Use at most four contiguous action labels. Use the SDK camera gestures, not a second competing camera handler. Lock the camera only during precise object manipulation. Use one readFrame call per update. Respect paused state, master volume and mute; unlock audio on a user gesture. Keep assets local, include attribution and avoid unlicensed content. Localize game text and labels without changing action order. Validate, build and preview the complete static output. Test keyboard, touch, viewport changes, focus loss, audio and lifecycle. Report untested devices and browsers.
+# Game creation workflow
 
-Use await createGame with manifest, onLoad(game), onPlay(game), onPause(game), and onDispose(game). Supply optional onVolumeChange(game, volume, muted) and onLocaleChange(game, locale) as needed. Mount #game and the #scene input scene by the end of onLoad. Read game.input and await game.storage calls. Never start the engine loop before onPlay. Grant bonuses only after a completed rewarded ad. Export web for trusted previews and gamebudgie for isolated uploads.
+Build once, play consistently, publish everywhere. Prioritize the first-party experience. Use English for source, documentation and fallback UI; keep translations separate. Read the SDK README and architecture documentation for the installed version before implementing.
+
+## 1. Research and brief
+
+For a new game, identify its audience, search intent, comparable games, core loop, differentiator and replay motivation. When research tools are available, inspect at least three relevant games and record sources, observations and dates. Separate observed facts from hypotheses; never invent traffic or playtest results. If research is unavailable, state that limitation and proceed with explicit assumptions. Do not copy proprietary art, levels, branding or code.
+
+Define the objective, win/loss conditions, difficulty progression, first-session onboarding, desktop and touch controls, visual direction, audio plan and performance targets. Prefer a small complete game over a large unfinished one. For existing games, preserve requested mechanics and scope; research only what is relevant to the change.
+
+## 2. Implement
+
+Use the CLI template or an existing static game directory. Choose DOM, Canvas or WebGL according to gameplay needs. Keep game logic separate from rendering and platform services. Use local assets with documented licenses; declare runtime assets in game.json. Avoid backend dependencies unless explicitly requested.
+
+Define game.json with English title, stable ID and only required controls. Use at most four contiguous action labels. Use SDK camera gestures, not competing handlers. Lock the camera only during precise object manipulation. Use one readFrame call per update. Keep action order stable across locales.
+
+Use await createGame with manifest, onLoad(game), onPlay(game), onPause(game), and onDispose(game). Optional hooks are onVolumeChange(game, volume, muted) and onLocaleChange(game, locale). Only onLoad may be asynchronous. Mount #game and, for configured input, its child #scene by the end of onLoad. Never start simulation before onPlay. Stop simulation on pause, release resources on disposal, and avoid duplicate loops. Await game.storage calls and handle unavailable storage. Grant bonuses only after a completed rewarded ad.
+
+Provide readable objectives, responsive feedback, meaningful progression, restart and replay. Include appropriate sound effects and background music unless the brief excludes them. Unlock audio on a user gesture; respect effective mute and volume, and suspend audio on pause. Do not add competing platform-level controls.
+
+## 3. Validate and playtest
+
+From the SDK checkout with Node.js 22 or newer, install dependencies and run npm test to build and test the SDK. Use the CLI with the actual game directory and fresh output directories:
+
+```sh
+node cli/gamebudgie.mjs validate my-game
+node cli/gamebudgie.mjs dev my-game
+node cli/gamebudgie.mjs export web my-game my-game-site
+node cli/gamebudgie.mjs export gamebudgie my-game my-game-package
+```
+
+The dev server serves a snapshot; restart after edits. Test the packaged web output over HTTP, not just source files. The web export is a trusted preview; production uploads require an isolated game origin.
+
+Use automated tests for deterministic rules, scoring, progression, saves and regressions. Use browser interaction tests for the following acceptance gates:
+
+- Complete a real gameplay loop, including success, failure where applicable, and replay.
+- Verify keyboard and mouse plus touch, including simultaneous controls where relevant.
+- Inspect narrow portrait, landscape and desktop layouts; check clipping, legibility, safe areas and control overlap.
+- Verify pause/resume, focus loss, restart, disposal and absence of duplicate simulation loops.
+- Verify actual sound output after interaction, mute, volume and pause behavior; inspect both music and effects where included.
+- Check loading, missing assets, console errors, network failures and performance on representative hardware.
+- Verify locale fallback and translated labels where translations are included.
+
+Inspect screenshots and play the game where tools permit. Automated checks do not establish fun, visual polish, audible quality or physical-device performance. Record browser, viewport, input method and actual outcomes. Mark unavailable checks as not tested, not passed.
+
+## 4. Improve and deliver
+
+Fix blocking defects and repeat affected tests. Evaluate clarity, responsiveness, difficulty, visual consistency, audio balance and replay motivation against the brief. Do not treat a passing build as a finished game.
+
+Deliver source, playable web output, isolated GameBudgie package, asset attribution and a concise acceptance report. Record each gate as pass, fail, not tested or not applicable with evidence or rationale. Include known defects, assumptions, performance measurements where available and next improvements. Do not claim third-party certification or publish without authorization. Use only exporters implemented in the installed SDK.
