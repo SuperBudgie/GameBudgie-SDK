@@ -27,6 +27,8 @@ export interface PlayerOptions {
   locale?: string;
   /** Same-origin games are permitted only for trusted developer builds. */
   trustedLocal?: boolean;
+  /** Self-contained game document for trusted local builds only. */
+  embeddedHtml?: string;
   /** Initial audio settings. Valid values take precedence over saved preferences. */
   audio?: AudioState;
 }
@@ -57,13 +59,13 @@ const CSS = /* CSS */ `
     display: flex;
     flex-direction: column;
     height: 100%;
-    min-height: 280px;
+    min-height: 0;
     overflow: hidden;
   }
   .stage {
     position: relative;
     flex: 1;
-    min-height: 200px;
+    min-height: 0;
     background: #111827;
   }
   iframe {
@@ -140,6 +142,8 @@ export class GamePlayer extends EventTarget {
   private readonly volume = document.createElement("input");
   private readonly entry: URL;
   private session = "";
+  private embeddedPort?: MessagePort;
+  private readonly shareFile?: File;
   private readonly loadTimeoutMs: number;
   private closing: Promise<void> | undefined;
   private connected = false;
@@ -169,11 +173,13 @@ export class GamePlayer extends EventTarget {
       throw new RangeError("Invalid loadTimeoutMs");
     this.loadTimeoutMs = timeout;
     const base = new URL(options.gameBase, location.href);
+    if (options.embeddedHtml !== undefined && (!options.trustedLocal || !options.embeddedHtml))
+      throw new Error("Embedded games require a trusted local document");
     if (
       !base.pathname.endsWith("/") ||
       base.search ||
       base.hash ||
-      !["http:", "https:"].includes(base.protocol)
+      (!["http:", "https:"].includes(base.protocol) && !(options.embeddedHtml && base.protocol === "file:"))
     )
       throw new Error("Invalid game base URL");
     this.entry = new URL(options.manifest.entry, base);
@@ -184,6 +190,13 @@ export class GamePlayer extends EventTarget {
       audio: options.audio && isAudioState(options.audio) ? { ...options.audio } : loadAudio(),
       locale: normalizeLocale(options.locale ?? navigator.language),
     };
+    if (location.protocol === "file:" && options.embeddedHtml && navigator.canShare) {
+      // Capture only the original document before any session UI is mounted.
+      const file = new File(["<!doctype html>\n", document.documentElement.outerHTML], "game.html", {
+        type: "text/html",
+      });
+      if (navigator.canShare({ files: [file] })) this.shareFile = file;
+    }
     this.mount();
     this.bindSession(this.abort.signal);
     this.bindToolbar(this.abort.signal);
@@ -234,6 +247,7 @@ export class GamePlayer extends EventTarget {
     this.dispatchEvent(new Event(active ? "gameplaystart" : "gameplaystop"));
   }
   private bindSession(signal: AbortSignal): void {
+    if (this.options.embeddedHtml) return;
     window.addEventListener(
       "message",
       (e) => {
@@ -244,38 +258,42 @@ export class GamePlayer extends EventTarget {
           !isEnvelope(e.data, this.session)
         )
           return;
-        if (this.failed) return;
-        if (e.data.type === "failure") {
-          if (!isGameFailure(e.data.payload)) return;
-          clearTimeout(this.timer);
-          this.failed = true;
-          this.ready = false;
-          this.setPlaying(false);
-          this.render();
-          this.dispatchEvent(new CustomEvent("error", { detail: e.data.payload }));
-          return;
-        }
-        if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
-        if (this.ready && (e.data.type === "gameplay-start" || e.data.type === "gameplay-stop"))
-          this.setPlaying(e.data.type === "gameplay-start");
-        if (e.data.type === "hello") {
-          this.connected = true;
-          this.sendState();
-        }
-        if (e.data.type === "ready" && !this.ready) {
-          this.ready = true;
-          this.failed = false;
-          clearTimeout(this.timer);
-          this.render();
-          this.sendState();
-          this.dispatchEvent(new Event("ready"));
-        }
-        if (e.data.type === "result")
-          this.dispatchEvent(new CustomEvent("result", { detail: e.data.payload }));
-        if (e.data.type === "pause-request") this.setPaused(!this.userPaused);
+        this.receive(e);
       },
       { signal },
     );
+  }
+
+  private receive(e: MessageEvent) {
+    if (!isEnvelope(e.data, this.session)) return;
+    if (this.failed) return;
+    if (e.data.type === "failure") {
+      if (!isGameFailure(e.data.payload)) return;
+      clearTimeout(this.timer);
+      this.failed = true;
+      this.ready = false;
+      this.setPlaying(false);
+      this.render();
+      this.dispatchEvent(new CustomEvent("error", { detail: e.data.payload }));
+      return;
+    }
+    if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
+    if (this.ready && (e.data.type === "gameplay-start" || e.data.type === "gameplay-stop"))
+      this.setPlaying(e.data.type === "gameplay-start");
+    if (e.data.type === "hello") {
+      this.connected = true;
+      this.sendState();
+    }
+    if (e.data.type === "ready" && !this.ready) {
+      this.ready = true;
+      this.failed = false;
+      clearTimeout(this.timer);
+      this.render();
+      this.sendState();
+      this.dispatchEvent(new Event("ready"));
+    }
+    if (e.data.type === "result") this.dispatchEvent(new CustomEvent("result", { detail: e.data.payload }));
+    if (e.data.type === "pause-request") this.setPaused(!this.userPaused);
   }
 
   private bindToolbar(signal: AbortSignal): void {
@@ -295,11 +313,12 @@ export class GamePlayer extends EventTarget {
         ),
       { signal },
     );
+    document.addEventListener("fullscreenchange", () => this.render(), { signal });
     this.fullscreenButton.addEventListener(
       "click",
       async () => {
         try {
-          if (document.fullscreenElement) await document.exitFullscreen();
+          if (document.fullscreenElement === this.host) await document.exitFullscreen();
           else await this.host.requestFullscreen();
         } catch (error) {
           this.dispatchEvent(new CustomEvent("error", { detail: error }));
@@ -311,7 +330,9 @@ export class GamePlayer extends EventTarget {
       "click",
       async () => {
         try {
-          if (navigator.share)
+          if (this.shareFile) {
+            await navigator.share({ title: document.title, files: [this.shareFile] });
+          } else if (navigator.share)
             await navigator.share({
               title: localizedGame(this.options.manifest, this.state.locale).title,
               url: location.href,
@@ -350,6 +371,10 @@ export class GamePlayer extends EventTarget {
   }
 
   private send(type: string, payload?: unknown): void {
+    if (this.options.embeddedHtml) {
+      this.embeddedPort?.postMessage({ version: PROTOCOL_VERSION, session: this.session, type, payload });
+      return;
+    }
     this.iframe.contentWindow?.postMessage(
       { version: PROTOCOL_VERSION, session: this.session, type, payload },
       this.entry.origin,
@@ -441,12 +466,22 @@ export class GamePlayer extends EventTarget {
     const session = this.session;
     const launch = () => {
       if (this.abort.signal.aborted || session !== this.session) return;
-      this.iframe.src = url.href;
+      if (this.options.embeddedHtml) {
+        const { port1, port2 } = new MessageChannel();
+        this.embeddedPort = port1;
+        port1.onmessage = (event) => {
+          if (this.embeddedPort === port1) this.receive(event);
+        };
+        // Hand the private endpoint directly to the trusted srcdoc frame.
+        Object.assign(this.iframe, { gameBudgieBridge: { port: port2, session } });
+        this.iframe.srcdoc = this.options.embeddedHtml;
+      } else this.iframe.src = url.href;
       if (!this.iframe.isConnected) this.status.before(this.iframe);
       this.timer = setTimeout(() => {
         if (!this.ready) {
           this.failed = true;
           this.render();
+          this.embeddedPort?.close();
           this.iframe.remove();
           this.dispatchEvent(
             new CustomEvent("error", {
@@ -476,7 +511,11 @@ export class GamePlayer extends EventTarget {
     this.muteButton.setAttribute("aria-pressed", String(this.state.audio.muted));
     this.volume.value = String(Math.round(this.state.audio.volume * 100));
     this.volume.setAttribute("aria-label", m.volume);
-    this.fullscreenButton.textContent = m.fullscreen;
+    const fullscreen = document.fullscreenElement === this.host;
+    this.fullscreenButton.textContent = fullscreen ? m.exitFullscreen : m.fullscreen;
+    this.fullscreenButton.setAttribute("aria-pressed", String(fullscreen));
+    this.fullscreenButton.disabled = !document.fullscreenEnabled;
+    this.shareButton.hidden = location.protocol === "file:" && !this.shareFile;
     this.shareButton.textContent = m.share;
     this.cameraButton.textContent = m.cameraJoystick;
     this.cameraButton.setAttribute(
@@ -492,7 +531,10 @@ export class GamePlayer extends EventTarget {
     if (this.closing) return this.closing;
     const target = this.iframe.contentWindow;
     if (!this.session || !target) return;
+    const port = this.embeddedPort;
+    this.embeddedPort = undefined;
     if (!this.connected) {
+      port?.close();
       this.iframe.remove();
       return;
     }
@@ -502,6 +544,7 @@ export class GamePlayer extends EventTarget {
       const finish = () => {
         clearTimeout(timer);
         port1.close();
+        port?.close();
         this.iframe.remove();
         resolve();
       };
@@ -509,7 +552,9 @@ export class GamePlayer extends EventTarget {
       port1.onmessage = (event) => {
         if (event.data === "disposed") finish();
       };
-      target.postMessage({ version: PROTOCOL_VERSION, session, type: "dispose" }, this.entry.origin, [port2]);
+      const message = { version: PROTOCOL_VERSION, session, type: "dispose" };
+      if (port) port.postMessage(message, [port2]);
+      else target.postMessage(message, this.entry.origin, [port2]);
     }).finally(() => {
       this.closing = undefined;
     });

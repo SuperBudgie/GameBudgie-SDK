@@ -116,5 +116,35 @@ export async function singleHtml(root) {
   }
   await visit(doc);
   if (!modules) throw Error("Missing game module entry");
-  return serialize(doc) + "\n<!-- GameBudgie SDK license\n" + license.replaceAll("--", "- -") + "\n-->\n";
+  // Keep the same shell and player as dev. Escape embedded HTML as script data.
+  const shell = await readFile(new URL("./site/index.html", import.meta.url), "utf8");
+  const result = await build({
+    stdin: {
+      contents: `
+      import {createPlayer} from "./_sdk/player.js";
+      import {localizedGame} from "./_sdk/i18n.js";
+      const manifest=JSON.parse(${JSON.stringify(manifest)});
+      const embeddedHtml=${JSON.stringify(serialize(doc))};
+      document.title=localizedGame(manifest,navigator.language).title;
+      createPlayer({root:document.querySelector("#player"),manifest,
+        gameBase:new URL("./",location.href),trustedLocal:true,embeddedHtml});
+    `,
+      resolveDir: root,
+    },
+    write: false,
+    bundle: true,
+    format: "esm",
+    target: "es2022",
+    minify: true,
+  });
+  const script = result.outputFiles[0].text;
+  return (
+    shell.replace(
+      '<script type="module" src="./player.js"></script>',
+      () => '<script type="module">' + script + "</script>",
+    ) +
+    "\n<!-- GameBudgie SDK license\n" +
+    license.replaceAll("--", "- -") +
+    "\n-->\n"
+  );
 }

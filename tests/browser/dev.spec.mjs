@@ -18,6 +18,7 @@ test("development player reloads after a successful source edit", async ({ page 
     const url = logs.match(/Game preview: (http:\/\/127\.0\.0\.1:\d+)/)[1];
     await page.goto(url);
     await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    await checkFullscreen(page);
     const path = join(source, "game.json");
     const manifest = JSON.parse(await readFile(path, "utf8"));
     manifest.title = "Updated Game";
@@ -54,14 +55,32 @@ test("default build plays from a single local file while offline", async ({ page
     page.on("pageerror", (e) => errors.push(e.message));
     await page.context().setOffline(true);
     await page.goto(pathToFileURL(join(dir, "demo.html")).href);
+    const game = page.frameLocator("iframe");
+    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    await expect(pause).toBeEnabled();
     await expect
-      .poll(() => page.locator("#scene").evaluate((c) => c.getContext("2d").getImageData(1, 1, 1, 1).data[3]))
+      .poll(() => game.locator("#scene").evaluate((c) => c.getContext("2d").getImageData(1, 1, 1, 1).data[3]))
       .toBe(255);
-    expect(await page.locator("body").evaluate((b) => getComputedStyle(b).backgroundImage)).toContain(
+    expect(await game.locator("body").evaluate((b) => getComputedStyle(b).backgroundImage)).toContain(
       "data:image/svg",
     );
+    await pause.click();
+    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await page.getByRole("button", { name: "Mute", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Unmute", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Restart", exact: true }).click();
+    await expect(pause).toBeEnabled();
+    await checkFullscreen(page);
     expect(errors).toEqual([]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+async function checkFullscreen(page) {
+  if (await page.evaluate(() => document.fullscreenEnabled)) {
+    await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
+    await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click({ timeout: 4000 });
+    await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
+  }
+}
