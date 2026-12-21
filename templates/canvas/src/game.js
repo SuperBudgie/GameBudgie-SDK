@@ -1,6 +1,8 @@
-import { createGame } from "./_sdk/index.js";
+import { createGame } from "../_sdk/index.js";
 
-const manifest = await (await fetch("./game.json")).json();
+const response = await fetch(new URL("../game.json", import.meta.url));
+if (!response.ok) throw new Error("Manifest load failed");
+const manifest = await response.json();
 let play, pause, dispose, volumeChange;
 let settings = { volume: 1, muted: true };
 await createGame({

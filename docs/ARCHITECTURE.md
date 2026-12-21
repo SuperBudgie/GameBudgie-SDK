@@ -94,3 +94,7 @@ Both first-party exporters select the same browser adapter. They verify declared
 No competitive leaderboard, cloud storage, game engine or main site is included. Ad providers remain optional.
 
 The host removes timed-out frames immediately (LOAD_TIMEOUT, default 20000 ms). On restart or disposal it transfers a dedicated MessagePort with the dispose request. The adapter acknowledges after synchronous teardown. The host forces removal after 500 ms without acknowledgement. Abrupt navigation can bypass cleanup. Only onLoad may return a promise. The SDK observes rejected promises from all other hooks and treats async implementations as callback errors. Disposal errors are logged without blocking teardown.
+
+## Game project scaffold
+
+The SDK CLI creates the standard game source layout with root game.json, index.html and style.css, src/game.js and assets/. The optional destination argument allows creation inside a game collection. Existing custom layouts remain valid if all references resolve. Platform export orchestration belongs to the SDK CLI. Keep game-specific tests and tooling outside the source directory so packages contain only the static game and SDK runtime.

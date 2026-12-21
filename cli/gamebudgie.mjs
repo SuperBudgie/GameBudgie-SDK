@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { cp, mkdtemp, readFile, realpath, rm, writeFile, stat } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile, stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, resolve } from "node:path";
@@ -91,23 +91,40 @@ async function dev(source, port) {
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (command === "create") {
-    const name = args[0];
-    if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name))
-      throw new Error("Usage: gamebudgie create <game-id>");
-    const target = resolve(name);
+    const [name, directory = name] = args;
+    if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || args.length > 2)
+      throw new Error("Usage: gamebudgie create <game-id> [directory]");
+    const target = resolve(directory);
     if (await exists(target)) throw new Error("Target already exists");
-    await cp(join(sdkRoot, "templates", "canvas"), target, {
-      recursive: true,
-      errorOnExist: true,
-      force: false,
-    });
-    const manifest = JSON.parse(await readFile(join(target, "game.json"), "utf8"));
-    manifest.id = name;
-    manifest.title = name
-      .split("-")
-      .map((word) => word[0].toUpperCase() + word.slice(1))
-      .join(" ");
-    await writeFile(join(target, "game.json"), JSON.stringify(manifest, null, 2) + "\n");
+    await mkdir(dirname(target), { recursive: true });
+    // Claim a new directory before copying, so an existing game is never overwritten.
+    await mkdir(target);
+    try {
+      const template = join(sdkRoot, "templates", "canvas");
+      for (const entry of await readdir(template))
+        await cp(join(template, entry), join(target, entry), {
+          recursive: true,
+          errorOnExist: true,
+          force: false,
+        });
+      const manifestPath = join(target, "game.json");
+      const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+      const templateTitle = manifest.title;
+      manifest.id = name;
+      manifest.title = name
+        .split("-")
+        .map((word) => word[0].toUpperCase() + word.slice(1))
+        .join(" ");
+      // The generated game title is the fallback until the author translates it.
+      for (const translation of Object.values(manifest.translations ?? {})) delete translation.title;
+      await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+      const htmlPath = join(target, manifest.entry);
+      const html = await readFile(htmlPath, "utf8");
+      await writeFile(htmlPath, html.replaceAll(templateTitle, manifest.title));
+    } catch (error) {
+      await rm(target, { recursive: true, force: true });
+      throw error;
+    }
     console.log("Created " + target);
   } else if (command === "validate") {
     const { manifest } = await validate(args[0] ?? ".");
@@ -130,7 +147,7 @@ async function main() {
     await dev(args[0] ?? ".", port);
   } else {
     console.log(
-      "gamebudgie create <id> | validate <source> | dev <source> [port] | build <source> <output> | pack <source> <output> | export <platform> <source> <output>",
+      "gamebudgie create <id> [directory] | validate <source> | dev <source> [port] | build <source> <output> | pack <source> <output> | export <platform> <source> <output>",
     );
     if (command && command !== "--help") process.exitCode = 1;
   }

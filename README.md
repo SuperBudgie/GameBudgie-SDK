@@ -21,6 +21,22 @@ node cli/gamebudgie.mjs pack my-game my-game-package
 
 Open the URL printed by dev. The preview is a snapshot; restart the command after edits. Deploy the complete site directory to any HTTP(S) static host. Pack produces a portable game directory, not a ZIP archive. The output must be a new directory outside the source. The CLI copies compiled SDK files locally; it does not fetch CDN scripts. To test the 3D wireframe camera example, run `node cli/gamebudgie.mjs dev examples/camera-lab`.
 
+### Game source layout
+
+`gamebudgie create <game-id> [directory]` scaffolds a complete, runnable canvas starter in a new directory. Omit the directory to create a folder named after the game ID in the current directory. For a collection of games, use `gamebudgie create my-game games/my-game`.
+
+```text
+my-game/
+├── game.json        # Manifest, controls, translations and asset declarations
+├── index.html       # Game entry and #game / #scene elements
+├── style.css        # Game presentation
+├── src/
+│   └── game.js      # SDK lifecycle and game logic
+└── assets/          # Local images, audio, fonts and other media
+```
+
+Adapt the starter to DOM, Canvas or WebGL. Add game-specific modules in `src/` and local media in `assets/`. Keep manifest asset paths relative to the game root. Keep tests and project build tools outside the static source directory; they are not intended for deployment. The SDK CLI owns validation, preview and all platform exports. No game-specific packaging JavaScript or copied SDK runtime belongs in game source. Existing static games with valid manifests and dependency paths remain supported.
+
 ### Starfall Cay
 
 After installing dependencies, run `npm run prepare:three`. Preview with `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
@@ -140,7 +156,7 @@ Optional game.json fields can declare local assets and required or optional capa
 
 ```json
 {
-  "assets": ["game.js"],
+  "assets": ["src/game.js", "style.css"],
   "capabilities": {
     "storage": { "required": true },
     "rewarded": { "required": false, "fallback": "Hide the bonus offer" }

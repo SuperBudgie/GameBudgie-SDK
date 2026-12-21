@@ -12,6 +12,22 @@ test("create, validate, build and pack produce portable static files", async () 
   const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "pipe" });
   try {
     run("create", "demo");
+    for (const file of ["game.json", "index.html", "style.css", "src/game.js"])
+      assert.ok((await stat(join(cwd, "demo", file))).isFile());
+    assert.ok((await stat(join(cwd, "demo", "assets"))).isDirectory());
+    assert.equal(
+      await readFile(join(cwd, "demo", "index.html"), "utf8").then((s) => s.includes("<title>Demo</title>")),
+      true,
+    );
+    const manifest = JSON.parse(await readFile(join(cwd, "demo", "game.json"), "utf8"));
+    assert.equal(manifest.title, "Demo");
+    assert.deepEqual(manifest.assets, ["style.css", "src/game.js"]);
+    assert.ok(Object.values(manifest.translations).every((value) => !Object.hasOwn(value, "title")));
+    assert.throws(() => run("create", "another", "demo"), /Target already exists/);
+    run("create", "nested-demo", "games/nested-demo");
+    await writeFile(join(cwd, "games/nested-demo/assets/example.txt"), "local game asset");
+    run("export", "gamebudgie", "games/nested-demo", "nested-package");
+    assert.equal(await readFile(join(cwd, "nested-package/assets/example.txt"), "utf8"), "local game asset");
     run("validate", "demo");
     run("build", "demo", "site");
     run("pack", "demo", "package");
@@ -88,7 +104,7 @@ test("export validates capabilities and rejects a damaged artifact without leavi
     await writeFile(path, JSON.stringify(manifest));
     await assert.rejects(output(source, dest, exporter), /UNSUPPORTED_CAPABILITY/);
     manifest.capabilities.rewarded = { required: false, fallback: "Skip bonus" };
-    manifest.assets = ["game.js"];
+    manifest.assets = ["src/game.js"];
     await writeFile(path, JSON.stringify(manifest));
     const run = execFileSync(process.execPath, [cli, "export", "gamebudgie", source, dest], {
       stdio: "pipe",
@@ -101,7 +117,7 @@ test("export validates capabilities and rejects a damaged artifact without leavi
         ...exporter,
         async export(context) {
           await exporter.export(context);
-          await rm(join(dest, "game.js"));
+          await rm(join(dest, "src/game.js"));
         },
       }),
       /MISSING_FILE/,
@@ -118,7 +134,7 @@ test("both exports reject missing HTML and transitive module references", async 
     await cp("templates/canvas", game, { recursive: true });
     await writeFile(
       join(game, "index.html"),
-      '<script type="module" src="./missing.js"></script><link rel="stylesheet" href="./style.css">',
+      '<script type="module" src="./missing.js"></script><link rel="stylesheet" href="./absent.css">',
     );
     for (const platform of ["web", "gamebudgie"]) {
       const run = () =>
