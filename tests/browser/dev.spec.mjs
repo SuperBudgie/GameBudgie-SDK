@@ -53,7 +53,12 @@ test("default build plays from a single local file while offline", async ({ page
     await rm(root, { recursive: true });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.context().setOffline(true);
+    // WebKit's offline emulation can block the initial file navigation itself.
+    const requests = [];
+    await page.route(/^https?:/i, (route) => {
+      requests.push(route.request().url());
+      return route.abort();
+    });
     await page.goto(pathToFileURL(join(dir, "demo.html")).href);
     const game = page.frameLocator("iframe");
     const pause = page.getByRole("button", { name: "Pause", exact: true });
@@ -71,6 +76,7 @@ test("default build plays from a single local file while offline", async ({ page
     await page.getByRole("button", { name: "Restart", exact: true }).click();
     await expect(pause).toBeEnabled();
     await checkFullscreen(page);
+    expect(requests).toEqual([]);
     expect(errors).toEqual([]);
   } finally {
     await rm(dir, { recursive: true, force: true });
