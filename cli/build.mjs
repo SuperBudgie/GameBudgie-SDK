@@ -22,10 +22,17 @@ async function archive(root) {
 
 /** Build a standalone document, static site or platform upload archive. */
 export async function buildGame(args) {
-  const [platform = "html", source = ".", destination] = args;
+  const usage = "Usage: gamebudgie build [html|web|gamebudgie] [source | --root directory] [output]";
+  const rest = [...args];
+  const platform = rest[0] === "--root" ? "html" : (rest.shift() ?? "html");
+  if (rest[0] === "--root") {
+    rest.shift();
+    if (!rest[0]) throw new Error(usage);
+  }
+  const [source = ".", destination] = rest;
   const targets = { html: gamebudgie, web, gamebudgie };
-  if (!Object.hasOwn(targets, platform) || args.length > 3)
-    throw new Error("Usage: gamebudgie build [html|web|gamebudgie] [source] [output]");
+  if (!Object.hasOwn(targets, platform) || rest.length > 2 || rest.some((arg) => arg.startsWith("-")))
+    throw new Error(usage);
   const root = await realpath(source);
   const suffix = platform === "html" ? ".html" : platform === "web" ? "-site" : "-" + platform + ".zip";
   const dest = resolve(destination ?? join(dirname(root), basename(root) + suffix));

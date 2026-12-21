@@ -12,6 +12,6 @@ npm install --no-audit --no-fund "git+file://$source_dir#$revision"
 cli=./node_modules/.bin/gamebudgie
 test -s node_modules/@gamebudgie/sdk/dist/index.js
 "$cli" create demo games/demo
-"$cli" validate --game demo
-"$cli" build --game demo
-test -s output/demo.html
+"$cli" validate games/demo
+"$cli" build --root games/demo
+test -s games/demo.html

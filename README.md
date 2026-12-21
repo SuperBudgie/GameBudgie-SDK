@@ -211,6 +211,16 @@ Pass an optional AbortSignal to cancel startup. A failed connection or load reje
 
 The CLI follows script sources, stylesheet links, inline modules and relative module imports, re-exports and literal dynamic imports from the HTML entry. Paths must stay inside the game directory. Generated SDK imports are verified after packaging. List runtime resources in `assets`. Computed URLs, CSS dependencies, import maps, custom base URLs, bare module names and remote resources require separate testing. The HTML and module parsers run only in the CLI.
 
-### Game collections
+### Project directories
 
-For repositories organized as `games/<id>`, use `gamebudgie dev --game <id>`, `gamebudgie validate --game <id>` and `gamebudgie build --game <id> [html|web|gamebudgie]`. The SDK writes fresh outputs to `output/<id>.html`, `output/<id>-web/` or `output/<id>.zip`. Move any previous output before rebuilding. Git dependency installs require npm lifecycle scripts enabled so prepare can compile the SDK.
+Run commands inside the game or point them at any project directory. The CLI does not require a particular parent folder. Git installs need npm lifecycle scripts enabled to compile the SDK.
+
+```sh
+gamebudgie dev ./projects/demo
+gamebudgie validate ./projects/demo
+gamebudgie build --root ./projects/demo
+gamebudgie build web --root ./projects/demo
+gamebudgie build gamebudgie --root ./projects/demo ./upload.zip
+```
+
+The positional build form remains available. An explicit output is relative to the working directory. Create its parent first.
