@@ -1,3 +1,4 @@
+import { analyze } from "eslint-scope";
 import { parse as parseModule } from "acorn";
 import { simple } from "acorn-walk";
 import { readFile } from "node:fs/promises";
@@ -57,12 +58,17 @@ async function bundle(root, entry) {
             let contents = await readFile(path, "utf8");
             // Resolve literal module-relative asset URLs before esbuild moves the module.
             const refs = [];
-            simple(parseModule(contents, { sourceType: "module", ecmaVersion: "latest" }), {
+            const ast = parseModule(contents, { sourceType: "module", ecmaVersion: "latest", ranges: true });
+            // Only unresolved references can refer to the browser's URL constructor.
+            const scope = analyze(ast, { sourceType: "module", ecmaVersion: 2024, ignoreEval: true });
+            const globals = new Set(scope.globalScope.through.map((ref) => ref.identifier));
+            simple(ast, {
               NewExpression(node) {
                 const [pathArg, base] = node.arguments;
                 if (
                   node.callee.type === "Identifier" &&
                   node.callee.name === "URL" &&
+                  globals.has(node.callee) &&
                   node.arguments.length === 2 &&
                   pathArg.type === "Literal" &&
                   typeof pathArg.value === "string" &&

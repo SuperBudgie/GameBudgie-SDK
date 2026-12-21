@@ -98,10 +98,50 @@ test("default build plays from a single local file while offline", async ({ page
   }
 });
 
-async function checkFullscreen(page) {
-  if (await page.evaluate(() => document.fullscreenEnabled)) {
-    await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
-    await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click({ timeout: 4000 });
-    await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
+async function checkFullscreen(page, deny = false) {
+  const button = page.getByRole("button", { name: "Fullscreen", exact: true });
+  if (!(await page.evaluate(() => document.fullscreenEnabled))) {
+    await expect(button).toBeDisabled();
+    return;
   }
+  // Observe the actual request. Missing calls and unexpected failures must still fail this test.
+  await page.evaluate((deny) => {
+    const original = Element.prototype.requestFullscreen;
+    window.fullscreenResult = "pending";
+    Element.prototype.requestFullscreen = function (...args) {
+      Element.prototype.requestFullscreen = original;
+      const request = deny
+        ? Promise.reject(new DOMException("Permission denied", "NotAllowedError"))
+        : original.apply(this, args);
+      request.then(
+        () => (window.fullscreenResult = "entered"),
+        (error) => (window.fullscreenResult = error.name),
+      );
+      return request;
+    };
+  }, deny);
+  await button.click();
+  const result = () => page.evaluate(() => window.fullscreenResult);
+  await expect.poll(result).not.toBe("pending");
+  const outcome = await result();
+  if (deny) expect(outcome).toBe("NotAllowedError");
+  if (["NotAllowedError", "TypeError", "SecurityError"].includes(outcome)) {
+    expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    return;
+  }
+  expect(outcome).toBe("entered");
+  await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
+  await expect(button).toHaveAttribute("aria-pressed", "false");
 }
+
+test("fullscreen permission rejection keeps the player usable", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173");
+  const pause = page.getByRole("button", { name: "Pause", exact: true });
+  await expect(pause).toBeEnabled();
+  await checkFullscreen(page, true);
+  await pause.click();
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+});

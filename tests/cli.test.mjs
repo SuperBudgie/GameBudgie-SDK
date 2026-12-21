@@ -248,6 +248,15 @@ test("standalone asset detection only rewrites executable URL expressions", asyn
       file,
       original + "\n// " + example + "\n/* " + example + " */\nconsole.log(" + JSON.stringify(example) + ");",
     );
+    await writeFile(
+      file,
+      (await readFile(file, "utf8")) +
+        `
+{ class URL {} console.log(${example}); }
+    function custom(URL) { return ${example}; }
+    import "./custom.js";`,
+    );
+    await writeFile(join(cwd, "demo/src/custom.js"), `class URL {} console.log(${example});`);
     run("build", "html", "demo", "ok.html");
     await writeFile(
       file,
