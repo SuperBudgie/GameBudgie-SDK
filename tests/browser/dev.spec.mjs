@@ -1,0 +1,147 @@
+import { test, expect } from "@playwright/test";
+import { mkdtemp, cp, readFile, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+
+test("development player reloads after a successful source edit", async ({ page }) => {
+  const source = await mkdtemp(join(tmpdir(), "gb-browser-dev-"));
+  let child, exited;
+  try {
+    await cp("templates/canvas", source, { recursive: true });
+    child = spawn(process.execPath, [resolve("cli/gamebudgie.mjs"), "dev", source, "--port", "0"]);
+    exited = new Promise((resolve) => child.once("exit", resolve));
+    let logs = "";
+    child.stdout.on("data", (data) => (logs += data));
+    child.stderr.on("data", (data) => (logs += data));
+    await expect.poll(() => logs).toMatch(/Game preview: http:\/\/127\.0\.0\.1:\d+/);
+    const url = logs.match(/Game preview: (http:\/\/127\.0\.0\.1:\d+)/)[1];
+    await page.goto(url);
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    await checkFullscreen(page);
+    const path = join(source, "game.json");
+    const manifest = JSON.parse(await readFile(path, "utf8"));
+    manifest.title = "Updated Game";
+    delete manifest.translations;
+    await writeFile(path, JSON.stringify(manifest));
+    await expect(page).toHaveTitle("Updated Game", { timeout: 10000 });
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  } finally {
+    if (child) {
+      child.kill();
+      await exited;
+    }
+    await rm(source, { recursive: true, force: true });
+  }
+});
+
+test("default build plays from a single local file while offline", async ({ page }) => {
+  const dir = await mkdtemp(join(tmpdir(), "gb-file-"));
+  try {
+    const { execFileSync } = await import("node:child_process");
+    const { pathToFileURL } = await import("node:url");
+    const cli = resolve("cli/gamebudgie.mjs");
+    execFileSync(process.execPath, [cli, "create", "demo"], { cwd: dir });
+    const root = join(dir, "demo");
+    await writeFile(
+      join(root, "assets", "dot.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"></svg>',
+    );
+    const index = join(root, "index.html");
+    await writeFile(
+      index,
+      (await readFile(index, "utf8")).replace(
+        "</head>",
+        '<link id="print-only" rel="stylesheet" media="print" href="./print.css"></head>',
+      ),
+    );
+    await writeFile(join(root, "print.css"), "#game{display:none!important}");
+    const css = join(root, "style.css");
+    await writeFile(css, (await readFile(css, "utf8")) + 'body{background-image:url("./assets/dot.svg")}');
+    execFileSync(process.execPath, [cli, "build"], { cwd: root });
+    await rm(root, { recursive: true });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    // WebKit's offline emulation can block the initial file navigation itself.
+    const requests = [];
+    await page.route(/^https?:/i, (route) => {
+      requests.push(route.request().url());
+      return route.abort();
+    });
+    await page.goto(pathToFileURL(join(dir, "demo.html")).href);
+    const game = page.frameLocator("iframe");
+    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    await expect(pause).toBeEnabled();
+    await expect
+      .poll(() => game.locator("#scene").evaluate((c) => c.getContext("2d").getImageData(1, 1, 1, 1).data[3]))
+      .toBe(255);
+    expect(await game.locator("body").evaluate((b) => getComputedStyle(b).backgroundImage)).toContain(
+      "data:image/svg",
+    );
+    await expect(game.locator("#print-only")).toHaveAttribute("media", "print");
+    await expect(game.locator("#game")).toBeVisible();
+    await page.emulateMedia({ media: "print" });
+    await expect(game.locator("#game")).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    await expect(game.locator("#game")).toBeVisible();
+    await pause.click();
+    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await page.getByRole("button", { name: "Mute", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Unmute", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Restart", exact: true }).click();
+    await expect(pause).toBeEnabled();
+    await checkFullscreen(page);
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function checkFullscreen(page, deny = false) {
+  const button = page.getByRole("button", { name: "Fullscreen", exact: true });
+  if (!(await page.evaluate(() => document.fullscreenEnabled))) {
+    await expect(button).toBeDisabled();
+    return;
+  }
+  // Observe the actual request. Missing calls and unexpected failures must still fail this test.
+  await page.evaluate((deny) => {
+    const original = Element.prototype.requestFullscreen;
+    window.fullscreenResult = "pending";
+    Element.prototype.requestFullscreen = function (...args) {
+      Element.prototype.requestFullscreen = original;
+      const request = deny
+        ? Promise.reject(new DOMException("Permission denied", "NotAllowedError"))
+        : original.apply(this, args);
+      request.then(
+        () => (window.fullscreenResult = "entered"),
+        (error) => (window.fullscreenResult = error.name),
+      );
+      return request;
+    };
+  }, deny);
+  await button.click();
+  const result = () => page.evaluate(() => window.fullscreenResult);
+  await expect.poll(result).not.toBe("pending");
+  const outcome = await result();
+  if (deny) expect(outcome).toBe("NotAllowedError");
+  if (["NotAllowedError", "TypeError", "SecurityError"].includes(outcome)) {
+    expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    return;
+  }
+  expect(outcome).toBe("entered");
+  await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+}
+
+test("fullscreen permission rejection keeps the player usable", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173");
+  const pause = page.getByRole("button", { name: "Pause", exact: true });
+  await expect(pause).toBeEnabled();
+  await checkFullscreen(page, true);
+  await pause.click();
+  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+});

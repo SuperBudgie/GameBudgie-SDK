@@ -63,7 +63,12 @@
     "typescript": "5.8.3"
   },
   "dependencies": {
+    "acorn": "8.19.2",
+    "acorn-walk": "8.3.4",
     "es-module-lexer": "1.7.0",
+    "esbuild": "0.25.12",
+    "eslint-scope": "8.4.0",
+    "fflate": "0.8.2",
     "parse5": "7.3.0"
   }
 }

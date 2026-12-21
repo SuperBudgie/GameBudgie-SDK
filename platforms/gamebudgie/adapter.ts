@@ -5,10 +5,19 @@ import type { GameResult, PlatformAdapter, PlatformEvent } from "../../src/platf
 export class GameBudgieAdapter implements PlatformAdapter {
   private readonly abort = new AbortController();
   private invalid = false;
+  private embedded?: { port: MessagePort; session: string };
   private host?: { origin: string; session: string };
 
   /** Discover the first-party launch parameters. */
   constructor(private readonly locale: string) {
+    if (location.href === "about:srcdoc" && window.frameElement) {
+      this.embedded = (
+        window.frameElement as HTMLIFrameElement & {
+          gameBudgieBridge?: { port: MessagePort; session: string };
+        }
+      ).gameBudgieBridge;
+      if (this.embedded) return;
+    }
     const query = new URLSearchParams(location.search);
     const origin = query.get("gbParent"),
       session = query.get("gbSession");
@@ -41,7 +50,7 @@ export class GameBudgieAdapter implements PlatformAdapter {
         return;
       }
       signal.addEventListener("abort", cancel, { once: true, signal: this.abort.signal });
-      if (!this.host) {
+      if (!this.host && !this.embedded) {
         onEvent({
           type: "state",
           state: { paused: false, audio: { volume: 1, muted: false }, locale: this.locale },
@@ -49,28 +58,29 @@ export class GameBudgieAdapter implements PlatformAdapter {
         resolve();
         return;
       }
-      window.addEventListener(
-        "message",
-        (event) => {
-          if (
-            !this.host ||
-            event.source !== window.parent ||
-            event.origin !== this.host.origin ||
-            !isEnvelope(event.data, this.host.session)
-          )
-            return;
-          if (event.data.type === "state" && isHostState(event.data.payload)) {
-            onEvent({ type: "state", state: event.data.payload });
-            resolve();
-          }
-          if (event.data.type === "dispose" && event.data.payload === undefined) {
-            onEvent({ type: "dispose" });
-            event.ports[0]?.postMessage("disposed");
-            event.ports[0]?.close();
-          }
-        },
-        { signal: this.abort.signal },
-      );
+      const receive = (event: MessageEvent) => {
+        const session = this.embedded?.session ?? this.host?.session;
+        if (!session || !isEnvelope(event.data, session)) return;
+        if (event.data.type === "state" && isHostState(event.data.payload)) {
+          onEvent({ type: "state", state: event.data.payload });
+          resolve();
+        }
+        if (event.data.type === "dispose" && event.data.payload === undefined) {
+          onEvent({ type: "dispose" });
+          event.ports[0]?.postMessage("disposed");
+          event.ports[0]?.close();
+        }
+      };
+      if (this.embedded) this.embedded.port.onmessage = receive;
+      else
+        window.addEventListener(
+          "message",
+          (event) => {
+            if (this.host && event.source === window.parent && event.origin === this.host.origin)
+              receive(event);
+          },
+          { signal: this.abort.signal },
+        );
       window.addEventListener(
         "keydown",
         (event) => {
@@ -87,6 +97,7 @@ export class GameBudgieAdapter implements PlatformAdapter {
 
   /** Release bridge listeners. */
   dispose(): void {
+    this.embedded?.port.close();
     this.abort.abort();
   }
 
@@ -127,6 +138,13 @@ export class GameBudgieAdapter implements PlatformAdapter {
     localStorage.removeItem(key);
   }
   private send(type: string, payload?: unknown): void {
+    if (this.embedded && !this.abort.signal.aborted)
+      this.embedded.port.postMessage({
+        version: PROTOCOL_VERSION,
+        session: this.embedded.session,
+        type,
+        payload,
+      });
     if (this.host && !this.abort.signal.aborted)
       window.parent.postMessage(
         { version: PROTOCOL_VERSION, session: this.host.session, type, payload },

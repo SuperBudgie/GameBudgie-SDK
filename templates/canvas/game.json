@@ -17,5 +17,6 @@
       "title": "星星收集者",
       "actions": ["加速"]
     }
-  }
+  },
+  "assets": ["style.css", "src/game.js"]
 }

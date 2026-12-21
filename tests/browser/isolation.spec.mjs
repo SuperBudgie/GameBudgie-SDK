@@ -107,11 +107,11 @@ test("player preloads a game and reports effective play", async ({ page }) => {
 
 test("failure permits restart, volume preserves mute and stop events are balanced", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173/game/index.html");
-  await page.route("**/game/game.js", (route) =>
+  await page.route("**/game/src/game.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `
- import {createGame} from "./_sdk/index.js";
+ import {createGame} from "../_sdk/index.js";
  const manifest=await (await fetch("./game.json")).json();
  await createGame({manifest,onLoad(){},onPlay(){if(!sessionStorage.getItem("retry")){sessionStorage.setItem("retry","1");throw Error("play")}},onPause(){},onDispose(){}}).catch(()=>{});
  `,
@@ -164,11 +164,11 @@ test("failure permits restart, volume preserves mute and stop events are balance
 test("load timeout destroys the frame and restart waits for game cleanup", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173/game/index.html");
   let slow = true;
-  await page.route("**/game/game.js", (route) =>
+  await page.route("**/game/src/game.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `
-    import {createGame} from "./_sdk/index.js";
+    import {createGame} from "../_sdk/index.js";
     const manifest=await (await fetch("./game.json")).json();
     await createGame({manifest,
       async onLoad(){if(${slow}) await new Promise(resolve=>setTimeout(resolve,1600))},

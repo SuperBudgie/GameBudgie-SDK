@@ -316,11 +316,11 @@ test("Space released after focus transfers to an action button clears the keyboa
 
 // Use the real browser keyboard and an independent input instance whose
 // frames are not consumed by the example game's animation loop.
-async function keyboardFixture(page) {
+async function keyboardFixture(page, config = { movement: "joystick", actions: ["Jump", "Dash"] }) {
   await page.goto("http://127.0.0.1:4173");
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe");
-  await game.locator("body").evaluate(async (body) => {
+  await game.locator("body").evaluate(async (body, config) => {
     const { createGameInput } = await import("./_sdk/input/index.js");
     const root = document.createElement("div"),
       scene = document.createElement("div");
@@ -331,10 +331,10 @@ async function keyboardFixture(page) {
     root.testInput = createGameInput({
       root,
       scene,
-      config: { movement: "joystick", actions: ["Jump", "Dash"] },
+      config,
       controls: "always",
     });
-  });
+  }, config);
   const root = game.locator("#keyboard-test-root");
   return {
     root,
@@ -519,4 +519,50 @@ test("mouse press on a visible action releases outside the button", async ({ pag
   await page.mouse.move(40, 40);
   await page.mouse.up();
   expect(await held()).toBe("false");
+});
+
+test("platform key slots match virtual actions and movement aliases", async ({ page }) => {
+  const { root, read } = await keyboardFixture(page, {
+    movement: "joystick",
+    actions: ["A", "B", "C", "D"],
+  });
+  await root.focus();
+  for (const [key, id] of [
+    ["Space", "action1"],
+    ["Shift", "action2"],
+    ["j", "action3"],
+    ["e", "action4"],
+  ]) {
+    await page.keyboard.down(key);
+    expect((await read()).actions[id]).toEqual({ held: true, pressed: true, released: false });
+    await page.keyboard.up(key);
+    expect((await read()).actions[id]).toEqual({ held: false, pressed: false, released: true });
+    await root.locator('[data-action="' + id + '"]').click();
+    expect((await read()).actions[id]).toEqual({ held: false, pressed: true, released: true });
+  }
+  await page.keyboard.down("w");
+  await page.keyboard.down("ArrowUp");
+  await page.keyboard.down("d");
+  const diagonal = (await read()).movement;
+  expect(diagonal.x).toBeCloseTo(Math.SQRT1_2);
+  expect(diagonal.y).toBeCloseTo(-Math.SQRT1_2);
+  await page.keyboard.up("w");
+  expect((await read()).movement).toEqual(diagonal);
+  await page.keyboard.up("ArrowUp");
+  await page.keyboard.up("d");
+  expect((await read()).movement).toEqual({ x: 0, y: 0 });
+});
+
+test("keyboard D-pad uses cardinal directions and ignores undeclared action slots", async ({ page }) => {
+  const { root, read } = await keyboardFixture(page, { movement: "dpad", actions: ["A"] });
+  await root.focus();
+  await page.keyboard.down("ArrowUp");
+  expect((await read()).movement).toEqual({ x: 0, y: -1 });
+  await page.keyboard.down("ArrowRight");
+  expect((await read()).movement).toEqual({ x: 1, y: 0 });
+  await page.keyboard.up("ArrowRight");
+  expect((await read()).movement).toEqual({ x: 0, y: -1 });
+  await page.keyboard.up("ArrowUp");
+  await page.keyboard.press("j");
+  expect((await read()).edges).toEqual([]);
 });

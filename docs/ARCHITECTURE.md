@@ -15,7 +15,7 @@ The first release uses one npm package with independent ESM subpath exports to s
 
 ## Player contract
 
-The host sends a versioned state snapshot containing pause, audio, locale and optional camera joystick override. The game sends hello, ready and untrusted results. The host checks origin/source/session. Local visibility and host pause are combined. Restart reloads the frame. Storage is local, not cloud-backed. Standalone direct entry has no host toolbar; CLI build wraps it in the same player.
+The host sends a versioned state snapshot containing pause, audio, locale and optional camera joystick override. The game sends hello, ready and untrusted results. The host checks origin/source/session. Local visibility and host pause are combined. Restart reloads the frame. Storage is local, not cloud-backed. Standalone direct entry has no host toolbar; CLI build web wraps it in the same player.
 
 ## Simplified publishing architecture
 
@@ -67,7 +67,7 @@ Ads are optional: interstitial or rewarded, with completed, skipped, unavailable
 
 ### Export contract
 
-PlatformExporter exposes id, capabilities, adapterEntry, export(context) and validate(context). Use ordinary shared functions rather than separate builder, packager or validator frameworks. Keep existing CLI build and pack behavior during migration; add export <platform> to compile, validate and package in one operation. Build remains the standalone playable website command. Run validate(context) at two explicit stages (source and artifact). Source validation checks manifest/schema, safe entry and asset paths, required capabilities, target configuration and applicable platform constraints. Artifact validation checks entry layout, referenced assets, package size/type, target adapter inclusion, absence of unrelated adapters and forbidden dependencies, and target-specific packaging rules. Validate the actual final package before publishing it to the requested output; errors leave no successful output. Preserve existing path safety and no-overwrite behavior. Each exporter declares its supported capabilities. Shared validation compares manifest requirements against that list.
+PlatformExporter exposes id, capabilities, adapterEntry, export(context) and validate(context). Use ordinary shared functions rather than separate builder, packager or validator frameworks. The CLI uses build [platform]. Web produces a static site. GameBudgie produces a ZIP of the validated package. The default HTML build bundles that same staged game into a standalone document. Run validate(context) at two explicit stages (source and artifact). Source validation checks manifest/schema, safe entry and asset paths, required capabilities, target configuration and applicable platform constraints. Artifact validation checks entry layout, referenced assets, package size/type, target adapter inclusion, absence of unrelated adapters and forbidden dependencies, and target-specific packaging rules. Validate the actual final package before publishing it to the requested output; errors leave no successful output. Preserve existing path safety and no-overwrite behavior. Each exporter declares its supported capabilities. Shared validation compares manifest requirements against that list.
 
 Return structured diagnostics with stable code, severity (error or warning), message and optional file or manifest field. A missing required capability is an error; an optional unavailable capability is a warning only when a documented fallback exists. Declare requirements explicitly in game metadata as needed; do not infer them from source text. Record target rules and official source/version when known. Export validation does not imply platform certification.
 
@@ -77,7 +77,7 @@ Prioritize GameBudgie and standalone web, then evaluate CrazyGames and GamePix a
 
 1. Extract the current iframe bridge without changing protocol or input behavior; run existing unit and browser regression suites.
 2. Add lifecycle reporting and optional services with explicit API migration tests.
-3. Extract first-party exporter from the CLI; preserve existing build and pack outputs and path validation.
+3. Extract first-party exporter from the CLI; preserve path validation.
 4. Add independently validated commercial platform exporters and adapters, with real platform testing before compatibility claims.
 5. Update AI skill, examples and API documentation alongside each implemented change.
 
@@ -94,3 +94,16 @@ Both first-party exporters select the same browser adapter. They verify declared
 No competitive leaderboard, cloud storage, game engine or main site is included. Ad providers remain optional.
 
 The host removes timed-out frames immediately (LOAD_TIMEOUT, default 20000 ms). On restart or disposal it transfers a dedicated MessagePort with the dispose request. The adapter acknowledges after synchronous teardown. The host forces removal after 500 ms without acknowledgement. Abrupt navigation can bypass cleanup. Only onLoad may return a promise. The SDK observes rejected promises from all other hooks and treats async implementations as callback errors. Disposal errors are logged without blocking teardown.
+
+## Game project scaffold
+
+The SDK CLI creates the standard game source layout with root game.json, index.html and style.css, src/game.js and assets/. The optional destination argument allows creation inside a game collection. Existing custom layouts remain valid if all references resolve. Platform export orchestration belongs to the SDK CLI. Keep game-specific tests and tooling outside the source directory so packages contain only the static game and SDK runtime.
+
+
+### Developer workflow
+
+The CLI is the sole owner of creating, validating, building, serving and exporting static game projects. Development watches source changes and builds fresh validated snapshots with the web exporter. The outer player reloads only after a successful rebuild; invalid edits keep the last working snapshot. The server binds to loopback. Open the standalone document directly. Default outputs are sibling files or directories outside the source. This intentionally avoids a framework-specific bundler, per-game exporter or backend.
+
+Keyboard aliases and virtual controls feed the same logical input channels. Direction aliases are deduplicated; D-pad snapping uses the same horizontal tie rule on keyboard and touch. Game code reads the logical frame, not raw gameplay key codes. Native pointer interactions remain engine-owned.
+
+A trusted single-file build embeds the shared player and a srcdoc game frame. Each restart creates a fresh private MessageChannel and session. The adapter obtains its endpoint from the same-origin frame element. Hosted games continue to require source, origin and session validation. Never pass untrusted uploads as embeddedHtml. Fullscreen targets the player container so controls remain accessible.
