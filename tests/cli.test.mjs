@@ -381,9 +381,17 @@ test("all formats reject existing media and CSS assets excluded from the package
     join(game, "assets/nested.css"),
     'body { background: url("../node_modules/art/logo.svg?v=1#mark") }',
   );
+  for (const fn of ["image-set", "-webkit-image-set"]) {
+    await writeFile(
+      join(game, fn + ".css"),
+      `body {background-image: ${fn}("./node_modules/art/logo.svg" 1x)}`,
+    );
+  }
   for (const [markup, referrer] of [
     ['<img src="./node_modules/art/logo.svg">', "index.html"],
     ['<link rel="stylesheet" href="./style.css">', "assets/nested.css"],
+    ['<link rel="stylesheet" href="./image-set.css">', "image-set.css"],
+    ['<link rel="stylesheet" href="./-webkit-image-set.css">', "-webkit-image-set.css"],
   ]) {
     await writeFile(join(game, "index.html"), markup);
     for (const platform of ["html", "web", "gamebudgie"]) {
@@ -437,4 +445,22 @@ test("static resource checks distinguish media and inline CSS from text and exte
       ".env.local",
     ],
   );
+});
+
+test("quoted image candidates are embedded offline without rewriting MIME descriptors", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-image-set-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  await cp("templates/canvas", join(cwd, "game"), { recursive: true });
+  await writeFile(join(cwd, "game/assets/logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  const css = `body{background:IMAGE-SET("./assets/logo.svg" 1x type("image/svg+xml"),url("./assets/logo.svg") 2x)}
+ .other{background:-webkit-image-set('./assets/logo.svg' 1x)}`;
+  await writeFile(join(cwd, "game/style.css"), css);
+  execFileSync(process.execPath, [cli, "build", "game"], { cwd });
+  const doc = await readFile(join(cwd, "game.html"), "utf8");
+  const encoded = doc.match(/data:text\/css;charset=utf-8;base64,([a-zA-Z0-9+/=]+)/);
+  assert.ok(encoded);
+  const bundled = Buffer.from(encoded[1], "base64").toString();
+  assert.doesNotMatch(bundled, /logo\.svg/);
+  assert.equal(bundled.match(/data:image\/svg\+xml/g)?.length, 3);
+  assert.match(bundled, /type\(["']image\/svg\+xml["']\)/);
 });

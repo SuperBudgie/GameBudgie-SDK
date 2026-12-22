@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { build } from "esbuild";
 import { parse, serialize } from "parse5";
+import { normalizeImageSets } from "../dist/platforms/resources.js";
 import { within } from "../dist/platforms/shared.js";
 
 const media = {
@@ -54,6 +55,10 @@ async function bundle(root, entry) {
               throw Error("Use relative game imports: " + args.path);
             return { path: local(root, args.resolveDir, args.path) };
           });
+          api.onLoad({ filter: /\.css$/i }, async ({ path }) => ({
+            loader: "css",
+            contents: normalizeImageSets(await readFile(path, "utf8")),
+          }));
           api.onLoad({ filter: /\.m?js$/ }, async ({ path }) => {
             let contents = await readFile(path, "utf8");
             // Resolve literal module-relative asset URLs before esbuild moves the module.

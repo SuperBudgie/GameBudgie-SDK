@@ -29,6 +29,29 @@ export function* mediaReferences(tag: string, attrs: Record<string, string>): Ge
   if (candidates) for (const candidate of parseSrcset(candidates)) yield candidate.url;
 }
 
+// Only direct strings are image candidates. Nested type("image/png") describes the format.
+function isImageSet(name?: string) {
+  const normalized = name?.toLowerCase();
+  return normalized === "image-set" || normalized === "-webkit-image-set";
+}
+
+/**
+ * Expose quoted image candidates to the standalone bundler as URL tokens.
+ * Wrap the original string in place so escapes, comments and descriptors survive.
+ */
+export function normalizeImageSets(code: string): string {
+  const ast = parse(code, { positions: true, parseCustomProperty: true });
+  const parts: string[] = [];
+  let offset = 0;
+  walk(ast, function (node) {
+    if (node.type !== "String" || !node.loc || !isImageSet(this.function?.name)) return;
+    const { start, end } = node.loc;
+    parts.push(code.slice(offset, start.offset), "url(", code.slice(start.offset, end.offset), ")");
+    offset = end.offset;
+  });
+  return parts.length ? parts.join("") + code.slice(offset) : code;
+}
+
 /**
  * Extract static CSS URLs and stylesheet imports, ignoring comments and ordinary strings.
  * Inline declarations use their HTML document as the URL base.
@@ -46,7 +69,8 @@ export function cssReferences(code: string, inline = false) {
       if (first?.type === "String" || first?.type === "Url") refs.push({ url: first.value, kind: "css" });
       return this.skip;
     }
-    if (node.type === "Url") refs.push({ url: node.value, kind: "asset" });
+    if (node.type === "Url" || (node.type === "String" && isImageSet(this.function?.name)))
+      refs.push({ url: node.value, kind: "asset" });
     return undefined;
   });
   return refs;
