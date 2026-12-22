@@ -474,3 +474,25 @@ test("quoted image candidates are embedded offline without rewriting MIME descri
   assert.equal(bundled.match(/data:image\/svg\+xml/g)?.length, 3);
   assert.match(bundled, /type\(["']image\/svg\+xml["']\)/);
 });
+
+test("standalone requires an active module and rejects unsupported local embeds", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-inert-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  await cp("templates/canvas", join(cwd, "demo"), { recursive: true });
+  const entry = join(cwd, "demo/index.html");
+  const html = await readFile(entry, "utf8");
+  const reject = async (markup, pattern) => {
+    await writeFile(entry, markup);
+    assert.throws(
+      () => execFileSync(process.execPath, [cli, "build", "demo"], { cwd, stdio: "pipe" }),
+      pattern,
+    );
+  };
+  await reject(
+    html.replace(/<script.*<\/script>/, "<template><template>$&</template></template>"),
+    /Missing game module entry/,
+  );
+  await reject(html + '<object data="./index.html"></object>', /Unsupported standalone object/);
+  await writeFile(join(cwd, "demo/icon.svg"), "<svg/>");
+  await reject(html + '<svg><use href="./icon.svg#badge"/></svg>', /external SVG <use>/);
+});

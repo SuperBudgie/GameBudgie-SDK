@@ -62,7 +62,10 @@ test("default build plays from a single local file while offline", async ({ page
         )
         .replace(
           "</body>",
-          `<div id="inline-set"></div><div id="inline-url"></div>
+          `<svg><image href="./assets/dot.svg"/><image xlink:href="./assets/dot.svg"/><use href="#local"/></svg>
+        <object data="./assets/dot.svg"></object>
+        <template><script type="application/json">{"ok":true}</script></template>
+        <div id="inline-set"></div><div id="inline-url"></div>
         <div id="attribute" style="background-image:url('./assets/dot.svg')"></div>
         <div id="attribute-set" style="background-image:image-set('./assets/dot.svg' 1x)"></div></body>`,
         ),
@@ -111,6 +114,17 @@ test("default build plays from a single local file while offline", async ({ page
       expect(filter).toContain("data:image/svg+xml");
       expect(filter).toContain("#" + fragment);
     }
+    for (const [selector, attribute] of [
+      ["image:first-child", "href"],
+      ["image:nth-child(2)", "xlink:href"],
+      ["object", "data"],
+    ]) {
+      await expect(game.locator(selector)).toHaveAttribute(attribute, /^data:image\/svg\+xml;base64,/);
+    }
+    await expect(game.locator("use")).toHaveAttribute("href", "#local");
+    expect(
+      await game.locator("template").evaluate((el) => el.content.querySelector("script").textContent),
+    ).toBe('{"ok":true}');
     // The original asset directory was deleted before navigation.
     for (const selector of ["#inline-set", "#inline-url", "#attribute", "#attribute-set"]) {
       const background = await game.locator(selector).evaluate((el) => getComputedStyle(el).backgroundImage);

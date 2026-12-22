@@ -169,9 +169,9 @@ export async function singleHtml(root: string) {
   const base = dirname(entry);
   const license = await readFile(join(root, "_sdk/LICENSE"), "utf8");
   let modules = 0;
-  async function visit(node: DefaultTreeAdapterMap["node"]): Promise<void> {
+  async function visit(node: DefaultTreeAdapterMap["node"], inert = false): Promise<void> {
     if (!("tagName" in node)) {
-      if ("childNodes" in node) for (const child of node.childNodes) await visit(child);
+      if ("childNodes" in node) for (const child of node.childNodes) await visit(child, inert);
       return;
     }
     const attrs = Object.fromEntries((node.attrs ?? []).map((a) => [a.name, a.value]));
@@ -185,7 +185,12 @@ export async function singleHtml(root: string) {
         }
       }
     } else if (node.tagName === "script") {
-      if (attrs.type !== "module" || !attrs.src || ++modules > 1)
+      // Template scripts cannot start playback. Preserve inline data blocks and
+      // bundle external modules for later activation without counting them.
+      if (inert && attrs.src === undefined) return;
+      if (inert && attrs.type !== "module")
+        throw Error("Use build --platform web for external classic scripts in templates");
+      if (attrs.type !== "module" || !attrs.src || (!inert && ++modules > 1))
         throw Error("Standalone builds require one external module entry");
       const code = await bundle(root, local(root, base, attrs.src));
       const data = Buffer.from(manifest).toString("base64");
@@ -204,15 +209,32 @@ export async function singleHtml(root: string) {
       if (attrs.integrity) throw Error("Use build --platform web for stylesheets with integrity checks");
       href.value = "data:text/css;charset=utf-8;base64," + Buffer.from(css).toString("base64");
     } else {
-      if (attrs.srcset || node.tagName === "base") throw Error("Use build --platform web for base or srcset");
+      if (attrs.srcset || attrs.imagesrcset || node.tagName === "base")
+        throw Error("Use build --platform web for base or srcset");
       for (const a of node.attrs ?? []) {
-        if (!["src", "poster"].includes(a.name) && !(node.tagName === "link" && a.name === "href")) continue;
-        if (a.value.startsWith("data:")) continue;
-        a.value = await mediaUrl(root, base, a.value);
+        // parse5 stores xlink:href as local name "href" plus a prefix.
+        const href = a.name === "href";
+        const svgImage = href && ["image", "feImage"].includes(node.tagName);
+        const object = node.tagName === "object" && a.name === "data";
+        if (href && node.tagName === "use") {
+          // Browsers restrict external SVG use targets even when encoded as data URLs.
+          if (a.value.trim().startsWith("#")) continue;
+          throw Error("Use build --platform web for external SVG <use>: " + a.value);
+        }
+        if (!svgImage && !object && !["src", "poster"].includes(a.name) && !(node.tagName === "link" && href))
+          continue;
+        const ref = a.value.trim();
+        if (/^data:/i.test(ref) || (svgImage && ref.startsWith("#"))) continue;
+        if (
+          (svgImage || object) &&
+          !media[extname(ref.split(/[?#]/)[0] ?? "").toLowerCase()]?.startsWith("image/")
+        )
+          throw Error("Unsupported standalone " + node.tagName + " resource: " + ref);
+        a.value = await mediaUrl(root, base, ref);
       }
     }
-    if ("content" in node) await visit(node.content);
-    for (const child of node.childNodes) await visit(child);
+    if ("content" in node) await visit(node.content, true);
+    for (const child of node.childNodes) await visit(child, inert);
   }
   await visit(doc);
   if (!modules) throw Error("Missing game module entry");
