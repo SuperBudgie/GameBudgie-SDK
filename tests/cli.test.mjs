@@ -510,3 +510,30 @@ test("standalone requires an active module and rejects unsupported local embeds"
   await writeFile(join(cwd, "demo/icon.svg"), "<svg/>");
   await reject(html + '<svg><use href="./icon.svg#badge"/></svg>', /external SVG <use>/);
 });
+
+test("npm scripts default to the invoking game and respect explicit sources", async (t) => {
+  if (!process.env.npm_execpath) return t.skip("Run with npm test to exercise npm script resolution");
+  const cwd = await mkdtemp(join(tmpdir(), "gb-npm-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const game = join(cwd, "games", "first game");
+  await mkdir(join(cwd, ".git"));
+  await cp("templates/canvas", game, { recursive: true });
+  execFileSync(process.execPath, [cli, "create", "second"], { cwd });
+  const command = 'node "' + cli + '"';
+  await writeFile(
+    join(cwd, "package.json"),
+    JSON.stringify({
+      private: true,
+      scripts: { build: command + " build", validate: command + " validate" },
+    }),
+  );
+  const run = (...args) =>
+    execFileSync(process.execPath, [process.env.npm_execpath, "run", "--silent", ...args], {
+      cwd: game,
+      encoding: "utf8",
+    });
+  assert.match(run("validate"), /Valid game: star-collector/);
+  assert.match(run("validate", "--", "second"), /Valid game: second/);
+  run("build");
+  assert.ok((await stat(game + ".html")).isFile());
+});
