@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "id": "orbit-match",
-  "title": "Orbit Match",
+  "id": "8446749a-9918-4365-97f8-e13bae10ddf4",
+  "name": "orbit-match",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -11,10 +11,10 @@
   },
   "translations": {
     "es": {
-      "title": "Órbitas gemelas"
+      "name": "Órbitas gemelas"
     },
     "zh-Hans": {
-      "title": "星轨配对"
+      "name": "星轨配对"
     }
   }
 }

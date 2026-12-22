@@ -1,3 +1,4 @@
+import { parse as parseCss, walk } from "css-tree";
 import { analyze } from "eslint-scope";
 import { parse as parseModule } from "acorn";
 import { simple } from "acorn-walk";
@@ -30,9 +31,46 @@ function local(root: string, base: string, ref: string) {
   if (!within(root, path)) throw Error("Resource outside game: " + ref);
   return path;
 }
-async function bundle(root: string, entry: string) {
+// Style attributes are declaration lists. Replace only URL tokens so custom
+// properties, priorities, quoted content and comments keep their original syntax.
+async function inlineDeclarations(root: string, base: string, source: string) {
+  const code = normalizeImageSets(source, true);
+  const ast = parseCss(code, { context: "declarationList", positions: true, parseCustomProperty: true });
+  const urls: { start: number; end: number; ref: string }[] = [];
+  walk(ast, (node) => {
+    if (node.type === "Url" && node.loc && node.value && !/^(#|data:)/i.test(node.value)) {
+      urls.push({ start: node.loc.start.offset, end: node.loc.end.offset, ref: node.value });
+    }
+  });
+  let result = code;
+  for (const { start, end, ref } of urls.reverse()) {
+    const data = await mediaUrl(root, base, ref);
+    result = result.slice(0, start) + "url(" + JSON.stringify(data) + ")" + result.slice(end);
+  }
+  return result;
+}
+
+async function mediaUrl(root: string, base: string, ref: string) {
+  const path = local(root, base, ref);
+  const mime = media[extname(path).toLowerCase()];
+  if (!mime) throw Error("Unsupported standalone media: " + ref);
+  const fragment = ref.includes("#") ? ref.slice(ref.indexOf("#")) : "";
+  return "data:" + mime + ";base64," + (await readFile(path)).toString("base64") + fragment;
+}
+
+// Inline stylesheets use the document directory as their base. Imported
+// stylesheets continue to resolve their own resources relative to their files.
+async function bundle(root: string, entry: string, stylesheet?: string) {
   const result = await build({
-    entryPoints: [entry],
+    ...(stylesheet === undefined
+      ? { entryPoints: [entry] }
+      : {
+          stdin: {
+            contents: normalizeImageSets(stylesheet),
+            loader: "css" as const,
+            resolveDir: dirname(entry),
+          },
+        }),
     bundle: true,
     write: false,
     format: "esm",
@@ -47,7 +85,7 @@ async function bundle(root: string, entry: string) {
         setup(api) {
           api.onResolve({ filter: /.*/ }, (args) => {
             if (args.kind === "entry-point") return { path: entry };
-            if (args.path.startsWith("data:") && args.kind === "url-token")
+            if (/^(data:|#)/i.test(args.path) && args.kind === "url-token")
               return { path: args.path, external: true };
             if (
               (args.kind === "import-statement" || args.kind === "dynamic-import") &&
@@ -131,7 +169,16 @@ export async function singleHtml(root: string) {
       return;
     }
     const attrs = Object.fromEntries((node.attrs ?? []).map((a) => [a.name, a.value]));
-    if (node.tagName === "script") {
+    const style = node.attrs.find((a) => a.name === "style");
+    if (style) style.value = await inlineDeclarations(root, base, style.value);
+    if (node.tagName === "style") {
+      for (const child of node.childNodes) {
+        if ("value" in child) {
+          const css = await bundle(root, entry, child.value);
+          child.value = css.replace(/<\/style/gi, "<\\/style");
+        }
+      }
+    } else if (node.tagName === "script") {
       if (attrs.type !== "module" || !attrs.src || ++modules > 1)
         throw Error("Standalone builds require one external module entry");
       const code = await bundle(root, local(root, base, attrs.src));
@@ -155,13 +202,11 @@ export async function singleHtml(root: string) {
       for (const a of node.attrs ?? []) {
         if (!["src", "poster"].includes(a.name) && !(node.tagName === "link" && a.name === "href")) continue;
         if (a.value.startsWith("data:")) continue;
-        const path = local(root, base, a.value),
-          mime = media[extname(path).toLowerCase()];
-        if (!mime) throw Error("Unsupported standalone media: " + a.value);
-        a.value = "data:" + mime + ";base64," + (await readFile(path)).toString("base64");
+        a.value = await mediaUrl(root, base, a.value);
       }
     }
-    for (const child of node.childNodes ?? []) await visit(child);
+    if ("content" in node) await visit(node.content);
+    for (const child of node.childNodes) await visit(child);
   }
   await visit(doc);
   if (!modules) throw Error("Missing game module entry");
@@ -174,7 +219,7 @@ export async function singleHtml(root: string) {
       import {localizedGame} from "./_sdk/i18n.js";
       const manifest=JSON.parse(${JSON.stringify(manifest)});
       const embeddedHtml=${JSON.stringify(serialize(doc))};
-      document.title=localizedGame(manifest,navigator.language).title;
+      document.title=localizedGame(manifest,navigator.language).name;
       createPlayer({root:document.querySelector("#player"),manifest,
         gameBase:new URL("./",location.href),trustedLocal:true,embeddedHtml});
     `,

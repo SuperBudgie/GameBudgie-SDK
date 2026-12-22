@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "id": "three-parking",
-  "title": "3D Parking Challenge",
+  "id": "f423136a-d20b-4a82-9eb4-0d526dc31159",
+  "name": "three-parking",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -12,13 +12,16 @@
     "actions": ["Brake", "Center"]
   },
   "translations": {
+    "en": {
+      "name": "3D Parking Challenge"
+    },
     "es": {
-      "title": "Desafío de aparcamiento",
-      "actions": ["Freno", "Centrar"]
+      "actions": ["Freno", "Centrar"],
+      "name": "Desafío de aparcamiento"
     },
     "zh-Hans": {
-      "title": "3D 停车挑战",
-      "actions": ["刹车", "居中"]
+      "actions": ["刹车", "居中"],
+      "name": "3D 停车挑战"
     }
   }
 }

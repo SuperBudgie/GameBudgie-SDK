@@ -14,8 +14,22 @@ test("action labels are contiguous and limited to four", () => {
 });
 
 test("manifest entry rejects traversal and external URLs", () => {
-  const base = { schemaVersion: 1, id: "test-game", title: "Test", version: "0.1.0", entry: "index.html" };
+  const base = {
+    schemaVersion: 1,
+    id: "9156764f-0db4-480c-9d7e-c7a3e01d28d7",
+    name: "test-game",
+    version: "0.1.0",
+    entry: "index.html",
+  };
   validateManifest(base);
+  for (const id of ["test-game", "", "00000000-0000-0000-0000-000000000000"]) {
+    assert.throws(() => validateManifest({ ...base, id }));
+  }
+  for (const name of ["", "A Game", "a--b", "../bad", "a/b"]) {
+    assert.throws(() => validateManifest({ ...base, name }));
+  }
+  assert.equal(localizedGame(base, "en").name, "Test Game");
+  assert.equal(localizedGame({ ...base, translations: { en: { name: "My BRAND" } } }, "fr").name, "My BRAND");
   for (const entry of [
     "../index.html",
     "https://evil.test/index.html",
@@ -81,14 +95,14 @@ test("camera deltas consume, rates persist, lock clears both", () => {
 test("localization falls back per field and preserves action slots", () => {
   const game = {
     schemaVersion: 1,
-    id: "test",
-    title: "Test",
+    id: "9156764f-0db4-480c-9d7e-c7a3e01d28d7",
+    name: "test",
     version: "1",
     entry: "index.html",
     input: { actions: ["Jump"] },
-    translations: { es: { actions: ["Saltar"] }, "es-MX": { title: "Juego" } },
+    translations: { es: { actions: ["Saltar"] }, "es-MX": { name: "Juego" } },
   };
-  assert.deepEqual(localizedGame(game, "es-MX"), { title: "Juego", input: { actions: ["Saltar"] } });
+  assert.deepEqual(localizedGame(game, "es-MX"), { name: "Juego", input: { actions: ["Saltar"] } });
   assert.equal(messagesFor("zh-CN").pause, "暂停");
   assert.equal(messagesFor("fr-FR").pause, "Pause");
   registerMessages("ar", { pause: "إيقاف مؤقت" });

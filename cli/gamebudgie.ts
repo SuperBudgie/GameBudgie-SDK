@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import { Command, InvalidArgumentError, Option } from "commander";
+import { isGameName } from "../src/protocol.js";
 import { validate } from "../platforms/shared.js";
 import { exporter as web } from "../platforms/web/exporter.js";
 import { buildGame, platforms, type Platform } from "./build.js";
 import { createProject } from "./create.js";
 import { dev } from "./server.js";
 
-function gameId(value: string) {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))
-    throw new InvalidArgumentError("Use lowercase letters, digits and single hyphens.");
+function gameName(value: string) {
+  if (!isGameName(value)) throw new InvalidArgumentError("Use lowercase letters, digits and single hyphens.");
   return value;
 }
 
@@ -34,10 +34,10 @@ const program = new Command()
 program
   .command("create")
   .description("Scaffold a new game")
-  .argument("<id>", "Game ID", gameId)
+  .argument("<name>", "Game slug and default directory", gameName)
   .argument("[directory]", "New project directory")
-  .action(async (id: string, directory?: string) => {
-    console.log("Created " + (await createProject(id, directory)));
+  .action(async (name: string, directory?: string) => {
+    console.log("Created " + (await createProject(name, directory)));
   });
 
 program
@@ -46,7 +46,7 @@ program
   .argument("[source]", "Game directory", ".")
   .action(async (source: string) => {
     const { manifest } = await validate(source);
-    console.log("Valid game: " + manifest.id);
+    console.log("Valid game: " + manifest.name + " (" + manifest.id + ")");
   });
 
 const preview = program

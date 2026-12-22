@@ -39,8 +39,12 @@ function isImageSet(name?: string) {
  * Expose quoted image candidates to the standalone bundler as URL tokens.
  * Wrap the original string in place so escapes, comments and descriptors survive.
  */
-export function normalizeImageSets(code: string): string {
-  const ast = parse(code, { positions: true, parseCustomProperty: true });
+export function normalizeImageSets(code: string, inline = false): string {
+  const ast = parse(code, {
+    context: inline ? "declarationList" : "stylesheet",
+    positions: true,
+    parseCustomProperty: true,
+  });
   const parts: string[] = [];
   let offset = 0;
   walk(ast, function (node) {

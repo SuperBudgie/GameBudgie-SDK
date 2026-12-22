@@ -46,7 +46,7 @@ await createGame({
         localeChain(instance.locale)
           .map((tag) => messages[tag])
           .find(Boolean) ?? messages.en;
-      document.title = localizedGame(manifest, instance.locale).title;
+      document.title = localizedGame(manifest, instance.locale).name;
       document.documentElement.lang = instance.locale;
       document.querySelector("[role=status]").textContent = won ? complete : selected ? move : choose;
       document.querySelector("output").textContent = units.filter((u) => u.linked).length + " / 2";

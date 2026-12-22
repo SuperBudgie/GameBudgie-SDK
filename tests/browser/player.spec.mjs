@@ -154,7 +154,7 @@ test("game storage is isolated from player audio preferences", async ({ page }) 
     const { createGame } = await import("./game/_sdk/sdk.js");
     const preference = { volume: 0.4, muted: true };
     const original = localStorage.getItem("gamebudgie:player:audio");
-    const key = "gamebudgie:storage:player:audio";
+    const key = "gamebudgie:storage:f3ecd556-fc21-47b3-843d-d81d3263dcad:audio";
     const prior = localStorage.getItem(key);
     try {
       localStorage.setItem("gamebudgie:player:audio", JSON.stringify(preference));
@@ -170,7 +170,13 @@ test("game storage is isolated from player audio preferences", async ({ page }) 
         onDispose() {
           document.getElementById("game")?.remove();
         },
-        manifest: { schemaVersion: 1, id: "player", title: "Player", version: "1", entry: "index.html" },
+        manifest: {
+          schemaVersion: 1,
+          id: "f3ecd556-fc21-47b3-843d-d81d3263dcad",
+          name: "player",
+          version: "1",
+          entry: "index.html",
+        },
       });
       try {
         await sdk.storage.set("audio", { level: 12 });

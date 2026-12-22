@@ -11,4 +11,4 @@ createPlayer({
   gameBase: new URL("./game/", location.href),
   trustedLocal: true,
 });
-document.title = localizedGame(manifest, navigator.language).title;
+document.title = localizedGame(manifest, navigator.language).name;

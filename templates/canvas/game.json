@@ -1,22 +1,10 @@
 {
   "schemaVersion": 1,
-  "id": "canvas-demo",
-  "title": "Star Collector",
+  "id": "da3b8866-656a-48f9-bd38-9cc95b60713b",
+  "name": "star-collector",
   "version": "0.1.0",
   "entry": "index.html",
-  "input": {
-    "movement": "joystick",
-    "actions": ["Boost"]
-  },
-  "translations": {
-    "es": {
-      "title": "Recolector de estrellas",
-      "actions": ["Impulso"]
-    },
-    "zh-Hans": {
-      "title": "星星收集者",
-      "actions": ["加速"]
-    }
-  },
+  "input": { "movement": "joystick", "actions": ["Boost"] },
+  "translations": { "es": { "actions": ["Impulso"] }, "zh-Hans": { "actions": ["加速"] } },
   "assets": ["style.css", "src/game.js"]
 }

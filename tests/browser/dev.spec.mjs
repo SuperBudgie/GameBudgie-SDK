@@ -21,7 +21,7 @@ test("development player reloads after a successful source edit", async ({ page 
     await checkFullscreen(page);
     const path = join(source, "game.json");
     const manifest = JSON.parse(await readFile(path, "utf8"));
-    manifest.title = "Updated Game";
+    manifest.name = "updated-game";
     delete manifest.translations;
     await writeFile(path, JSON.stringify(manifest));
     await expect(page).toHaveTitle("Updated Game", { timeout: 10000 });
@@ -50,10 +50,21 @@ test("default build plays from a single local file while offline", async ({ page
     const index = join(root, "index.html");
     await writeFile(
       index,
-      (await readFile(index, "utf8")).replace(
-        "</head>",
-        '<link id="print-only" rel="stylesheet" media="print" href="./print.css"></head>',
-      ),
+      (await readFile(index, "utf8"))
+        .replace(
+          "</head>",
+          `<link id="print-only" rel="stylesheet" media="print" href="./print.css">
+         <style>
+           #inline-set { background-image: image-set("./assets/dot.svg" 1x) }
+           #inline-url { background-image: url("./assets/dot.svg") }
+         </style></head>`,
+        )
+        .replace(
+          "</body>",
+          `<div id="inline-set"></div><div id="inline-url"></div>
+        <div id="attribute" style="background-image:url('./assets/dot.svg')"></div>
+        <div id="attribute-set" style="background-image:image-set('./assets/dot.svg' 1x)"></div></body>`,
+        ),
     );
     await writeFile(join(root, "print.css"), "#game{display:none!important}");
     const css = join(root, "style.css");
@@ -78,6 +89,12 @@ test("default build plays from a single local file while offline", async ({ page
     expect(await game.locator("body").evaluate((b) => getComputedStyle(b).backgroundImage)).toContain(
       "data:image/svg",
     );
+    // The original asset directory was deleted before navigation.
+    for (const selector of ["#inline-set", "#inline-url", "#attribute", "#attribute-set"]) {
+      const background = await game.locator(selector).evaluate((el) => getComputedStyle(el).backgroundImage);
+      expect(background).toContain("data:image/svg");
+      expect(background).not.toContain("dot.svg");
+    }
     await expect(game.locator("#print-only")).toHaveAttribute("media", "print");
     await expect(game.locator("#game")).toBeVisible();
     await page.emulateMedia({ media: "print" });

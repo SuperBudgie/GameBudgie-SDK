@@ -97,6 +97,9 @@ The host removes timed-out frames immediately (LOAD_TIMEOUT, default 20000 ms). 
 
 ## Game project scaffold
 
+Creation generates a UUID v4 using Node crypto. Runtime storage uses this immutable ID. The lowercase name is a renameable slug independent of display names and package paths. Publishers should enforce ID uniqueness and ownership at upload because a copied manifest carries the same UUID.
+
+
 The SDK CLI creates the standard game source layout with root game.json, index.html and style.css, src/game.js and assets/. The optional destination argument allows creation inside a game collection. Existing custom layouts remain valid if all references resolve. Platform export orchestration belongs to the SDK CLI. Keep game-specific tests and tooling outside the source directory so packages contain only the static game and SDK runtime.
 
 

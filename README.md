@@ -52,13 +52,22 @@ Run `gamebudgie build [source] [output] [--platform html|web|gamebudgie]` with t
 | `gamebudgie build --platform web` | Static site with the full player in `../my-game-site/` |
 | `gamebudgie build --platform gamebudgie` | Upload ZIP with game.json at its root in `../my-game-gamebudgie.zip` |
 
-The standalone HTML embeds the same player and toolbar as dev and web builds. Fullscreen toggles the entire player when the browser allows it. Local file sharing is visible only when the browser supports sharing the HTML file. Hosted games share their URL. Use embedded HTML only for trusted game code. Use one external module entry, relative imports, linked CSS, and local media referenced in HTML, CSS or literal `new URL("./asset.png", import.meta.url)` expressions. Stylesheet links retain their media rules and attributes. Use build --platform web for stylesheets with integrity hashes because bundling changes the CSS bytes. The standard manifest fetch is embedded. Dynamic requests, inline style asset paths, external services and generated URLs may still require a server. Test offline before sharing. Browser persistence on file URLs varies. Use web for projects needing HTTP or separate resources. The CLI never overwrites an existing output. ZIP and HTML assembly use memory proportional to the game size.
+The standalone HTML embeds the same player and toolbar as dev and web builds. Fullscreen toggles the entire player when the browser allows it. Local file sharing is visible only when the browser supports sharing the HTML file. Hosted games share their URL. Use embedded HTML only for trusted game code. Use one external module entry, relative imports, linked CSS, and local media referenced in HTML, CSS or literal `new URL("./asset.png", import.meta.url)` expressions. Stylesheet links retain their media rules and attributes. Use build --platform web for stylesheets with integrity hashes because bundling changes the CSS bytes. The standard manifest fetch is embedded. Dynamic requests, external services and generated URLs may still require a server. Test offline before sharing. Browser persistence on file URLs varies. Use web for projects needing HTTP or separate resources. The CLI never overwrites an existing output. ZIP and HTML assembly use memory proportional to the game size.
 
 The previous export, pack and preview commands have been removed. Open the HTML directly or serve the web directory over HTTP.
 
 ### Game source layout
 
-`gamebudgie create <game-id> [directory]` scaffolds a complete, runnable canvas starter in a new directory. Omit the directory to create a folder named after the game ID in the current directory. For a collection of games, use `gamebudgie create my-game games/my-game`.
+`gamebudgie create <name> [directory]` scaffolds a complete, runnable canvas starter in a new directory. Omit the directory to create a folder named after the game slug in the current directory. For a collection of games, use `gamebudgie create my-game games/my-game`.
+
+### Game identity
+
+`gamebudgie create my-game` assigns a random UUID v4 once. Commit it with the project. Renaming the game, translating it, changing the output format and rebuilding keep the same ID and saved-data namespace. Creating a second game with the same name generates a different ID. When forking a game, scaffold a fresh project and keep its new ID. A filesystem copy retains the original ID.
+
+`name` is a URL and directory slug using lowercase ASCII letters, digits and single hyphens. The player displays `My Game` for `my-game`. Use `translations.en.name` for custom capitalization or a different English display name, and `translations.<locale>.name` for other languages. Read the displayed value via `localizedGame(manifest, locale).name`.
+
+**Breaking change for older manifests.** Move the old slug from `id` to `name`, generate a fresh ID once with `node -p "crypto.randomUUID()"`, and move `title` to `translations.en.name`. Rename translation fields from `title` to `name`. Existing slug-keyed saves are not automatically imported. Never reuse the example UUID below.
+
 
 ```text
 my-game/
@@ -129,8 +138,8 @@ The example assumes your engine implements the methods shown. Mount a positioned
 ```json
 {
   "schemaVersion": 1,
-  "id": "my-game",
-  "title": "My Game",
+  "id": "fa36a680-4950-47aa-ba46-6cf67677d745",
+  "name": "my-game",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -139,7 +148,7 @@ The example assumes your engine implements the methods shown. Mount a positioned
     "actions": ["Jump", "Attack"]
   },
   "translations": {
-    "es": { "title": "Mi juego", "actions": ["Saltar", "Atacar"] }
+    "es": { "name": "Mi juego", "actions": ["Saltar", "Atacar"] }
   }
 }
 ```

@@ -334,7 +334,7 @@ export class GamePlayer extends EventTarget {
             await navigator.share({ title: document.title, files: [this.shareFile] });
           } else if (navigator.share)
             await navigator.share({
-              title: localizedGame(this.options.manifest, this.state.locale).title,
+              title: localizedGame(this.options.manifest, this.state.locale).name,
               url: location.href,
             });
           else {
@@ -503,7 +503,7 @@ export class GamePlayer extends EventTarget {
     const m = messagesFor(this.state.locale);
     this.shell.lang = this.state.locale;
     this.shell.dir = textDirection(this.state.locale);
-    this.title.textContent = localizedGame(this.options.manifest, this.state.locale).title;
+    this.title.textContent = localizedGame(this.options.manifest, this.state.locale).name;
     this.iframe.title = this.title.textContent;
     this.pauseButton.textContent = this.userPaused ? m.resume : m.pause;
     this.restartButton.textContent = m.restart;

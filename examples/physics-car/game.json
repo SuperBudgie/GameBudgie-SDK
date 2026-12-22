@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "id": "physics-car",
-  "title": "Physics Car Challenge",
+  "id": "927ed041-5d51-4643-a049-1df786645f55",
+  "name": "physics-car",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -9,13 +9,16 @@
     "actions": ["Brake", "Boost"]
   },
   "translations": {
+    "en": {
+      "name": "Physics Car Challenge"
+    },
     "es": {
-      "title": "Desafío de conducción",
-      "actions": ["Freno", "Turbo"]
+      "actions": ["Freno", "Turbo"],
+      "name": "Desafío de conducción"
     },
     "zh-Hans": {
-      "title": "物理赛车挑战",
-      "actions": ["刹车", "加速"]
+      "actions": ["刹车", "加速"],
+      "name": "物理赛车挑战"
     }
   }
 }
