@@ -379,7 +379,7 @@ test("excluded dependencies and reserved runtime directories report the offendin
   assert.throws(() => run("build"), /"file":".env.js"/);
 });
 
-test("all formats reject existing media and CSS assets excluded from the package", async (t) => {
+test("all formats reject missing or excluded media and CSS assets", async (t) => {
   const cwd = await mkdtemp(join(tmpdir(), "gb-media-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const game = join(cwd, "demo");
@@ -397,7 +397,9 @@ test("all formats reject existing media and CSS assets excluded from the package
       `body {background-image: ${fn}("./node_modules/art/logo.svg" 1x)}`,
     );
   }
-  for (const [markup, referrer] of [
+  for (const [markup, referrer, expected = /node_modules\/art\/logo\.svg/] of [
+    ['<svg><filter><feImage href="./missing.png"/></filter></svg>', "index.html", /missing\.png/],
+    ['<svg><filter><feImage xlink:href="./missing.png"/></filter></svg>', "index.html", /missing\.png/],
     ['<img src="./node_modules/art/logo.svg">', "index.html"],
     ['<link rel="stylesheet" href="./style.css">', "assets/nested.css"],
     ['<link rel="stylesheet" href="./image-set.css">', "image-set.css"],
@@ -415,7 +417,7 @@ test("all formats reject existing media and CSS assets excluded from the package
           const [issue] = JSON.parse(error.stderr.toString());
           assert.equal(issue.code, "INVALID_DEPENDENCY");
           assert.equal(issue.file, referrer);
-          assert.match(issue.message, /node_modules\/art\/logo\.svg/);
+          assert.match(issue.message, expected);
           return true;
         },
       );
@@ -492,6 +494,15 @@ test("standalone requires an active module and rejects unsupported local embeds"
     html.replace(/<script.*<\/script>/, "<template><template>$&</template></template>"),
     /Missing game module entry/,
   );
+  await writeFile(join(cwd, "demo/extra.js"), "export const ready = true;");
+  for (const script of [
+    '<script type="module">import "./extra.js"</script>',
+    '<script>import("./extra.js")</script>',
+  ]) {
+    await reject(html + "<template>" + script + "</template>", /Move inline code to a module/);
+  }
+  await writeFile(entry, html + '<template><script type="application/json">{"ok":true}</script></template>');
+  execFileSync(process.execPath, [cli, "build", "demo", "with-data.html"], { cwd, stdio: "pipe" });
   await reject(html + '<object data="./index.html"></object>', /Unsupported standalone object/);
   await writeFile(join(cwd, "demo/icon.svg"), "<svg/>");
   await reject(html + '<svg><use href="./icon.svg#badge"/></svg>', /external SVG <use>/);

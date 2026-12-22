@@ -3,6 +3,11 @@ import parseSrcset from "parse-srcset";
 
 const mediaSources = new Set(["img", "audio", "video", "source", "track", "embed", "iframe"]);
 
+/** SVG elements that load an image from href or xlink:href. */
+export function isSvgImage(tag: string): boolean {
+  return tag === "image" || tag === "feImage";
+}
+
 /** Enumerate resource URLs without treating navigation links as game files. */
 export function* mediaReferences(tag: string, attrs: Record<string, string>): Generator<string> {
   if (mediaSources.has(tag) || (tag === "input" && attrs.type?.toLowerCase() === "image")) {
@@ -10,7 +15,7 @@ export function* mediaReferences(tag: string, attrs: Record<string, string>): Ge
   }
   if (tag === "video" && attrs.poster) yield attrs.poster;
   if (tag === "object" && attrs.data) yield attrs.data;
-  if (tag === "image" || tag === "use") {
+  if (isSvgImage(tag) || tag === "use") {
     const href = attrs.href ?? attrs["xlink:href"];
     if (href) yield href;
   }

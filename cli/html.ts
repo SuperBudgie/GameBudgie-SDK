@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { build } from "esbuild";
 import { parse, serialize, type DefaultTreeAdapterMap } from "parse5";
-import { normalizeImageSets } from "../platforms/resources.js";
+import { isSvgImage, normalizeImageSets } from "../platforms/resources.js";
 import { validateManifest } from "../src/protocol.js";
 import { fileURLToPath } from "node:url";
 import { renderShell } from "../platforms/web/exporter.js";
@@ -185,9 +185,14 @@ export async function singleHtml(root: string) {
         }
       }
     } else if (node.tagName === "script") {
-      // Template scripts cannot start playback. Preserve inline data blocks and
-      // bundle external modules for later activation without counting them.
-      if (inert && attrs.src === undefined) return;
+      // A cloned template can activate scripts later, after the source files are gone.
+      if (inert && attrs.src === undefined) {
+        const mime = attrs.type?.split(";")[0]?.trim().toLowerCase();
+        if (mime === "application/json" || mime === "text/json" || mime?.endsWith("+json")) return;
+        throw Error(
+          "Standalone templates require JSON data or an external module. Move inline code to a module with src or use build --platform web.",
+        );
+      }
       if (inert && attrs.type !== "module")
         throw Error("Use build --platform web for external classic scripts in templates");
       if (attrs.type !== "module" || !attrs.src || (!inert && ++modules > 1))
@@ -214,7 +219,7 @@ export async function singleHtml(root: string) {
       for (const a of node.attrs ?? []) {
         // parse5 stores xlink:href as local name "href" plus a prefix.
         const href = a.name === "href";
-        const svgImage = href && ["image", "feImage"].includes(node.tagName);
+        const svgImage = href && isSvgImage(node.tagName);
         const object = node.tagName === "object" && a.name === "data";
         if (href && node.tagName === "use") {
           // Browsers restrict external SVG use targets even when encoded as data URLs.
