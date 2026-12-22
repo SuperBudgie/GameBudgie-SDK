@@ -226,7 +226,7 @@ Pass an optional AbortSignal to cancel startup. A failed connection or load reje
 
 ### Static dependency checks
 
-The CLI follows script sources, stylesheet links, inline modules and relative module imports, re-exports and literal dynamic imports from the HTML entry. Paths must stay inside the game directory. Generated SDK imports are verified after packaging. List runtime resources in `assets`. Computed URLs, CSS dependencies, import maps, custom base URLs, bare module names and remote resources require separate testing. The HTML and module parsers run only in the CLI.
+All build formats validate local HTML media sources, poster images, responsive image candidates, stylesheet links, CSS imports and static CSS `url()` references, including inline styles. The CLI also follows scripts, inline modules, relative module imports, re-exports and literal dynamic imports from the HTML entry. Paths must stay inside the game directory. Generated SDK imports are verified after packaging. List runtime resources in `assets`. Computed URLs, import maps, custom base URLs, bare module names and remote resources require separate testing. The HTML and module parsers run only in the CLI.
 
 ### Project directories
 

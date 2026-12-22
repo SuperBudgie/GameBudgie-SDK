@@ -368,3 +368,73 @@ test("excluded dependencies and reserved runtime directories report the offendin
   assert.throws(() => run("validate"), /Excluded file in manifest/);
   assert.throws(() => run("build"), /"file":".env.js"/);
 });
+
+test("all formats reject existing media and CSS assets excluded from the package", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-media-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const game = join(cwd, "demo");
+  await cp("templates/canvas", game, { recursive: true });
+  await mkdir(join(game, "node_modules/art"), { recursive: true });
+  await writeFile(join(game, "node_modules/art/logo.svg"), "<svg/>");
+  await writeFile(join(game, "style.css"), '@import "./assets/nested.css";');
+  await writeFile(
+    join(game, "assets/nested.css"),
+    'body { background: url("../node_modules/art/logo.svg?v=1#mark") }',
+  );
+  for (const [markup, referrer] of [
+    ['<img src="./node_modules/art/logo.svg">', "index.html"],
+    ['<link rel="stylesheet" href="./style.css">', "assets/nested.css"],
+  ]) {
+    await writeFile(join(game, "index.html"), markup);
+    for (const platform of ["html", "web", "gamebudgie"]) {
+      const output = join(cwd, platform);
+      assert.throws(
+        () =>
+          execFileSync(process.execPath, [cli, "build", game, output, "--platform", platform], {
+            stdio: "pipe",
+          }),
+        (error) => {
+          const [issue] = JSON.parse(error.stderr.toString());
+          assert.equal(issue.code, "INVALID_DEPENDENCY");
+          assert.equal(issue.file, referrer);
+          assert.match(issue.message, /node_modules\/art\/logo\.svg/);
+          return true;
+        },
+      );
+      await assert.rejects(stat(output), { code: "ENOENT" });
+    }
+  }
+});
+
+test("static resource checks distinguish media and inline CSS from text and external URLs", async (t) => {
+  const { dependencies } = await import("../dist/platforms/dependencies.js");
+  const root = await mkdtemp(join(tmpdir(), "gb-static-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "logo.svg"), "<svg/>");
+  await writeFile(
+    join(root, "index.html"),
+    `
+ <picture><source srcset="data:image/png;base64,AAAA 1x, .github/banner.png 2x"><img src="logo.svg?v=1"></picture>
+ <video poster="poster.jpg"><source src="clip.mp4"><track src="subs.vtt"></video>
+ <audio src="audio.mp3"></audio><object data="shape.svg"></object>
+ <svg><image href="art.png"/><use href="#icon"/></svg>
+ <style>/* url(ignored) */ body { background:url(cover.png);content:"url(ignored)" }</style>
+ <p style="background:url(.env.local)"></p>
+ <img src="https://example.org/img.jpg"><a href="unrelated.html">Link</a>`,
+  );
+  const issues = await dependencies(root, "index.html", true);
+  assert.deepEqual(
+    issues.map((issue) => issue.message.split(": ").at(-1)),
+    [
+      ".github/banner.png",
+      "poster.jpg",
+      "clip.mp4",
+      "subs.vtt",
+      "audio.mp3",
+      "shape.svg",
+      "art.png",
+      "cover.png",
+      ".env.local",
+    ],
+  );
+});

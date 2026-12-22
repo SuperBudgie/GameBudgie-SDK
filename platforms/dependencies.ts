@@ -1,3 +1,4 @@
+import { cssReferences, mediaReferences } from "./resources.js";
 import { ignoredSourcePath } from "./source.js";
 import { parse as html, type DefaultTreeAdapterMap } from "parse5";
 import { init, parse } from "es-module-lexer";
@@ -5,7 +6,7 @@ import { readFile, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Diagnostic } from "./exporter.js";
 
-/** Follow local HTML and module edges using browser URL resolution inside the game directory. */
+/** Follow static HTML, CSS and module references using browser URL resolution inside the game directory. */
 export async function dependencies(root: string, entry: string, source: boolean) {
   await init;
   const issues: Diagnostic[] = [];
@@ -19,7 +20,11 @@ export async function dependencies(root: string, entry: string, source: boolean)
       message: "Missing or invalid local dependency: " + ref,
     });
   }
-  async function visit(file: string, ref: string, kind: "html" | "module" | "css") {
+  async function stylesheet(file: string, code: string, inline = false) {
+    for (const { url, kind } of cssReferences(code, inline)) await visit(file, url, kind);
+  }
+  async function visit(file: string, ref: string, kind: "html" | "module" | "css" | "asset"): Promise<void> {
+    if (ref.trim().startsWith("#")) return;
     let path: string;
     try {
       const url = new URL(ref, new URL(file, base));
@@ -43,12 +48,21 @@ export async function dependencies(root: string, entry: string, source: boolean)
     seen.add(key);
     const full = join(root, path);
     if (!(await lstat(full).catch(() => null))?.isFile()) return error(file, ref);
-    if (kind === "css") return;
+    if (kind === "asset") return;
     const code = await readFile(full, "utf8");
+    if (kind === "css") return stylesheet(path, code);
     if (kind === "module") return modules(path, code);
     async function walk(node: DefaultTreeAdapterMap["node"]): Promise<void> {
       if ("tagName" in node) {
-        const attrs = Object.fromEntries(node.attrs.map((a) => [a.name, a.value]));
+        const attrs = Object.fromEntries(
+          node.attrs.map((a) => [a.prefix ? a.prefix + ":" + a.name : a.name, a.value]),
+        );
+        for (const url of mediaReferences(node.tagName, attrs)) await visit(path, url, "asset");
+        if (attrs.style) await stylesheet(path, attrs.style, true);
+        if (node.tagName === "style") {
+          for (const child of node.childNodes) if ("value" in child) await stylesheet(path, child.value);
+        }
+        if ("content" in node) await walk(node.content);
         if (node.tagName === "script") {
           if (attrs.src !== undefined) await visit(path, attrs.src, "module");
           else if (attrs.type === "module")
