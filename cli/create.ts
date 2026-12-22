@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { localizedGame } from "../src/i18n.js";
 import { validateManifest } from "../src/protocol.js";
 import { exists } from "../platforms/shared.js";
 
@@ -32,16 +31,27 @@ export async function createProject(name: string, directory = name) {
     const manifestPath = join(target, "game.json");
     const manifest: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
     validateManifest(manifest);
-    const templateName = localizedGame(manifest, "en").name;
+    const title = name
+      .split("-")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
     // Only scaffolding assigns identity. Builds and renames preserve the saved UUID.
-    const game = { ...manifest, id: randomUUID(), name };
+    const game = {
+      ...manifest,
+      id: randomUUID(),
+      name,
+      title,
+      description: `Play ${title} in your browser.`,
+    };
     // Keep translated controls, but don't give new games the demo's localized names.
-    for (const translation of Object.values(game.translations ?? {})) delete translation.name;
-    const displayName = localizedGame(game, "en").name;
+    for (const translation of Object.values(game.translations ?? {})) {
+      delete translation.title;
+      delete translation.description;
+    }
     await writeFile(manifestPath, JSON.stringify(game, null, 2) + "\n");
     const htmlPath = join(target, manifest.entry);
     const html = await readFile(htmlPath, "utf8");
-    await writeFile(htmlPath, html.replaceAll(templateName, displayName));
+    await writeFile(htmlPath, html.replaceAll(manifest.title, title));
   } catch (error) {
     await rm(target, { recursive: true, force: true });
     throw error;

@@ -104,13 +104,14 @@ test("create, validate and build produce portable static files", async () => {
     );
     const manifest = JSON.parse(await readFile(join(cwd, "demo", "game.json"), "utf8"));
     assert.equal(manifest.name, "demo");
-    assert.ok(!Object.hasOwn(manifest, "title"));
+    assert.equal(manifest.title, "Demo");
+    assert.equal(manifest.description, "Play Demo in your browser.");
     assert.match(manifest.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     run("create", "demo", "other");
     const other = JSON.parse(await readFile(join(cwd, "other/game.json"), "utf8"));
     assert.notEqual(other.id, manifest.id);
     assert.deepEqual(manifest.assets, ["style.css", "src/game.js"]);
-    assert.ok(Object.values(manifest.translations).every((value) => !Object.hasOwn(value, "name")));
+    assert.ok(Object.values(manifest.translations).every((value) => !value.title && !value.description));
     assert.throws(() => run("create", "another", "demo"), /Target already exists/);
     run("create", "nested-demo", "games/nested-demo");
     await writeFile(join(cwd, "games/nested-demo/assets/example.txt"), "local game asset");
@@ -123,6 +124,9 @@ test("create, validate and build produce portable static files", async () => {
     await writeFile(join(cwd, "demo/game.json"), JSON.stringify({ ...manifest, name: "renamed-demo" }));
     run("validate", "demo");
     run("build", "--platform", "web", "demo", "site");
+    const shell = await readFile(join(cwd, "site/index.html"), "utf8");
+    assert.ok(shell.includes("<title>Demo</title>"));
+    assert.ok(shell.includes('<meta name="description" content="Play Demo in your browser."'));
     run("build", "--platform", "gamebudgie", "demo", "package.zip");
     for (const file of [
       "site/index.html",
@@ -138,9 +142,7 @@ test("create, validate and build produce portable static files", async () => {
     assert.equal(JSON.parse(await readFile(join(cwd, "site/game/game.json"), "utf8")).id, manifest.id);
     assert.equal(JSON.parse(Buffer.from(archive["game.json"]).toString()).id, manifest.id);
     // The site shell comes from the installed CLI. Bare packs retain the game's own entry.
-    for (const file of ["index.html", "player.js"]) {
-      assert.deepEqual(await readFile(join(cwd, "site", file)), await readFile(join("cli", "site", file)));
-    }
+    assert.deepEqual(await readFile(join(cwd, "site/player.js")), await readFile("cli/site/player.js"));
     assert.deepEqual(Buffer.from(archive["index.html"]), await readFile(join(cwd, "demo", "index.html")));
     assert.throws(() => run("build", "--platform", "web", "demo", "site"));
     assert.throws(() => run("build", "--platform", "web", "demo", "demo/nested"));

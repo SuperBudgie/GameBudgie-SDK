@@ -31,7 +31,7 @@ await createGame({
         .find(Boolean);
       const game = localizedGame(manifest, instance.locale);
       document.documentElement.lang = instance.locale;
-      document.title = game.name;
+      document.title = game.title;
       if (!view) {
         error.hidden = false;
         error.textContent = m.unavailable;

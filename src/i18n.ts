@@ -122,26 +122,25 @@ export function messagesFor(locale: string): Messages {
 }
 
 /**
- * Resolve the display name and action labels without changing the game's input bindings.
+ * Resolve the page metadata and action labels without changing the game's input bindings.
  *
  * @param manifest - Game metadata with optional translations.
  * @param locale - Preferred language tag.
  * @returns Localized metadata with manifest defaults for untranslated fields.
  */
-export function localizedGame(manifest: GameManifest, locale: string): { name: string; input: InputConfig } {
+export function localizedGame(
+  manifest: GameManifest,
+  locale: string,
+): { title: string; description: string; input: InputConfig } {
   const translations = new Map(
     Object.entries(manifest.translations ?? {}).map(([tag, value]) => [normalizeLocale(tag), value]),
   );
   const result: NonNullable<GameManifest["translations"]>[string] = {};
-  // Merge from fallback to most specific so a locale can override just the name.
+  // Merge from fallback to most specific so a locale can override just the title.
   for (const tag of localeChain(locale).reverse()) Object.assign(result, translations.get(tag));
   return {
-    name:
-      result.name ??
-      manifest.name
-        .split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" "),
+    title: result.title ?? manifest.title,
+    description: result.description ?? manifest.description,
     input: { ...manifest.input, ...(result.actions ? { actions: result.actions } : {}) },
   };
 }

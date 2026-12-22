@@ -8,6 +8,8 @@ const manifest = {
   schemaVersion: 1,
   id: "14b30256-d9ad-47ac-91dd-4f03870c69e3",
   name: "demo",
+  title: "Test Game",
+  description: "Play a game.",
   version: "1",
   entry: "index.html",
 };

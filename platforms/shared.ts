@@ -119,7 +119,7 @@ export async function validateLayout(
   context: ExportContext,
   exporter: PlatformExporter,
   gameDirectory = "",
-  shellFiles: string[] = [],
+  shellFiles: Record<string, string> = {},
 ): Promise<Diagnostic[]> {
   const { manifest, destination, root, stage } = context;
   const issues: Diagnostic[] = [];
@@ -142,7 +142,17 @@ export async function validateLayout(
       });
     }
   } else {
-    for (const file of shellFiles) await requireFile(destination, file);
+    // The shell includes rendered metadata, so compare its generated content.
+    for (const [file, content] of Object.entries(shellFiles)) {
+      const path = join(destination, file);
+      if (!(await lstat(path).catch(() => null))?.isFile() || (await readFile(path, "utf8")) !== content)
+        issues.push({
+          code: "INVALID_FILE",
+          severity: "error",
+          file,
+          message: "Missing or modified player shell",
+        });
+    }
     const sdk = join(game, "_sdk");
     // Compare the finished package with the local inputs, including undeclared static files.
     // Neither first-party layout imposes an arbitrary download size limit.
@@ -163,12 +173,15 @@ export async function validateLayout(
     }
     expected.set(join(sdk, exporter.adapterEntry), join(dist, exporter.adapterEntry));
     expected.set(join(sdk, "LICENSE"), join(context.sdkRoot, "LICENSE"));
-    for (const file of shellFiles)
-      expected.set(join(destination, file), join(context.sdkRoot, "dist/cli/site", file));
     for (const file of await readdir(destination, { recursive: true, withFileTypes: true })) {
       if (file.isDirectory()) continue;
       const path = join(file.parentPath, file.name);
-      if (!file.isFile() || (!expected.has(path) && path !== join(sdk, "src/binding.js")))
+      if (
+        !file.isFile() ||
+        (!expected.has(path) &&
+          !Object.hasOwn(shellFiles, relative(destination, path)) &&
+          path !== join(sdk, "src/binding.js"))
+      )
         issues.push({
           code: "UNEXPECTED_FILE",
           severity: "error",

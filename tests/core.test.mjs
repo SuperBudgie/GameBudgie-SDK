@@ -18,18 +18,27 @@ test("manifest entry rejects traversal and external URLs", () => {
     schemaVersion: 1,
     id: "9156764f-0db4-480c-9d7e-c7a3e01d28d7",
     name: "test-game",
+    title: "Test Game",
+    description: "Play a game.",
     version: "0.1.0",
     entry: "index.html",
   };
   validateManifest(base);
+  for (const key of ["title", "description"]) {
+    assert.throws(() => validateManifest({ ...base, [key]: " " }));
+    assert.throws(() => validateManifest({ ...base, translations: { es: { [key]: 123 } } }));
+  }
   for (const id of ["test-game", "", "00000000-0000-0000-0000-000000000000"]) {
     assert.throws(() => validateManifest({ ...base, id }));
   }
   for (const name of ["", "A Game", "a--b", "../bad", "a/b"]) {
     assert.throws(() => validateManifest({ ...base, name }));
   }
-  assert.equal(localizedGame(base, "en").name, "Test Game");
-  assert.equal(localizedGame({ ...base, translations: { en: { name: "My BRAND" } } }, "fr").name, "My BRAND");
+  assert.equal(localizedGame(base, "en").title, "Test Game");
+  assert.equal(
+    localizedGame({ ...base, translations: { en: { title: "My BRAND" } } }, "fr").title,
+    "My BRAND",
+  );
   for (const entry of [
     "../index.html",
     "https://evil.test/index.html",
@@ -97,12 +106,18 @@ test("localization falls back per field and preserves action slots", () => {
     schemaVersion: 1,
     id: "9156764f-0db4-480c-9d7e-c7a3e01d28d7",
     name: "test",
+    title: "Test Game",
+    description: "Play a game.",
     version: "1",
     entry: "index.html",
     input: { actions: ["Jump"] },
-    translations: { es: { actions: ["Saltar"] }, "es-MX": { name: "Juego" } },
+    translations: { es: { actions: ["Saltar"] }, "es-MX": { title: "Juego" } },
   };
-  assert.deepEqual(localizedGame(game, "es-MX"), { name: "Juego", input: { actions: ["Saltar"] } });
+  assert.deepEqual(localizedGame(game, "es-MX"), {
+    title: "Juego",
+    description: "Play a game.",
+    input: { actions: ["Saltar"] },
+  });
   assert.equal(messagesFor("zh-CN").pause, "暂停");
   assert.equal(messagesFor("fr-FR").pause, "Pause");
   registerMessages("ar", { pause: "إيقاف مؤقت" });

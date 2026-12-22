@@ -24,7 +24,7 @@ await createGame({
     }
 
     function localizedHud() {
-      document.title = localizedGame(manifest, instance.locale).name;
+      document.title = localizedGame(manifest, instance.locale).title;
       document.documentElement.lang = instance.locale;
       return (
         localeChain(instance.locale)

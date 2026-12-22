@@ -33,7 +33,7 @@ await createGame({
         localeChain(instance.locale)
           .map((t) => messages[t])
           .find(Boolean) ?? messages.en;
-      document.title = localizedGame(manifest, instance.locale).name;
+      document.title = localizedGame(manifest, instance.locale).title;
       document.documentElement.lang = instance.locale;
       status.textContent = won ? victory : instructions;
       replay.textContent = replayLabel;

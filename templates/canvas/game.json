@@ -2,12 +2,24 @@
   "schemaVersion": 1,
   "id": "da3b8866-656a-48f9-bd38-9cc95b60713b",
   "name": "star-collector",
+  "title": "Star Collector",
+  "description": "Collect stars and use your boost to reach them faster.",
   "version": "0.1.0",
   "entry": "index.html",
-  "input": { "movement": "joystick", "actions": ["Boost"] },
+  "input": {
+    "movement": "joystick",
+    "actions": ["Boost"]
+  },
   "translations": {
-    "es": { "actions": ["Impulso"], "name": "Recolector de estrellas" },
-    "zh-Hans": { "actions": ["加速"], "name": "星星收集者" }
+    "es": {
+      "actions": ["Impulso"],
+      "title": "Recolector de estrellas",
+      "description": "Recoge estrellas y usa el impulso para llegar más rápido."
+    },
+    "zh-Hans": {
+      "actions": ["加速"],
+      "title": "星星收集者"
+    }
   },
   "assets": ["style.css", "src/game.js"]
 }

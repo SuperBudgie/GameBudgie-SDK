@@ -21,7 +21,7 @@ test("development player reloads after a successful source edit", async ({ page 
     await checkFullscreen(page);
     const path = join(source, "game.json");
     const manifest = JSON.parse(await readFile(path, "utf8"));
-    manifest.name = "updated-game";
+    manifest.title = "Updated Game";
     delete manifest.translations;
     await writeFile(path, JSON.stringify(manifest));
     await expect(page).toHaveTitle("Updated Game", { timeout: 10000 });
@@ -55,6 +55,7 @@ test("default build plays from a single local file while offline", async ({ page
           "</head>",
           `<link id="print-only" rel="stylesheet" media="print" href="./print.css">
          <style>
+           #inline-url { filter: url("./assets/effects.svg#embedded") }
            #inline-set { background-image: image-set("./assets/dot.svg" 1x) }
            #inline-url { background-image: url("./assets/dot.svg") }
          </style></head>`,
@@ -67,8 +68,16 @@ test("default build plays from a single local file while offline", async ({ page
         ),
     );
     await writeFile(join(root, "print.css"), "#game{display:none!important}");
+    await writeFile(
+      join(root, "assets/effects.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg"><filter id="linked"><feGaussianBlur stdDeviation="2"/></filter><filter id="embedded"><feGaussianBlur stdDeviation="3"/></filter></svg>',
+    );
     const css = join(root, "style.css");
-    await writeFile(css, (await readFile(css, "utf8")) + 'body{background-image:url("./assets/dot.svg")}');
+    await writeFile(
+      css,
+      (await readFile(css, "utf8")) +
+        'body{background-image:url("./assets/dot.svg")} #inline-set{filter:url("./assets/effects.svg#linked")}',
+    );
     execFileSync(process.execPath, [cli, "build"], { cwd: root });
     await rm(root, { recursive: true });
     const errors = [];
@@ -80,6 +89,11 @@ test("default build plays from a single local file while offline", async ({ page
       return route.abort();
     });
     await page.goto(pathToFileURL(join(dir, "demo.html")).href);
+    await expect(page).toHaveTitle("Demo");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      "Play Demo in your browser.",
+    );
     const game = page.frameLocator("iframe");
     const pause = page.getByRole("button", { name: "Pause", exact: true });
     await expect(pause).toBeEnabled();
@@ -89,6 +103,14 @@ test("default build plays from a single local file while offline", async ({ page
     expect(await game.locator("body").evaluate((b) => getComputedStyle(b).backgroundImage)).toContain(
       "data:image/svg",
     );
+    for (const [selector, fragment] of [
+      ["#inline-set", "linked"],
+      ["#inline-url", "embedded"],
+    ]) {
+      const filter = await game.locator(selector).evaluate((el) => getComputedStyle(el).filter);
+      expect(filter).toContain("data:image/svg+xml");
+      expect(filter).toContain("#" + fragment);
+    }
     // The original asset directory was deleted before navigation.
     for (const selector of ["#inline-set", "#inline-url", "#attribute", "#attribute-set"]) {
       const background = await game.locator(selector).evaluate((el) => getComputedStyle(el).backgroundImage);

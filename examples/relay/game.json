@@ -2,6 +2,8 @@
   "schemaVersion": 1,
   "id": "bb1b95fe-8036-47d2-a42f-67bab8a71cd1",
   "name": "relay",
+  "title": "Relay Command",
+  "description": "Select drones and guide them to their destinations.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -11,16 +13,13 @@
     "actions": ["Center"]
   },
   "translations": {
-    "en": {
-      "name": "Relay Command"
-    },
     "es": {
       "actions": ["Centrar"],
-      "name": "Mando de enlace"
+      "title": "Mando de enlace"
     },
     "zh-Hans": {
       "actions": ["居中"],
-      "name": "中继行动"
+      "title": "中继行动"
     }
   }
 }

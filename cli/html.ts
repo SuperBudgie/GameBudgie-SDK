@@ -8,6 +8,8 @@ import { build } from "esbuild";
 import { parse, serialize, type DefaultTreeAdapterMap } from "parse5";
 import { normalizeImageSets } from "../platforms/resources.js";
 import { validateManifest } from "../src/protocol.js";
+import { fileURLToPath } from "node:url";
+import { renderShell } from "../platforms/web/exporter.js";
 import { within } from "../platforms/shared.js";
 
 const media: Record<string, string> = {
@@ -83,7 +85,7 @@ async function bundle(root: string, entry: string, stylesheet?: string) {
       {
         name: "local-game",
         setup(api) {
-          api.onResolve({ filter: /.*/ }, (args) => {
+          api.onResolve({ filter: /.*/ }, async (args) => {
             if (args.kind === "entry-point") return { path: entry };
             if (/^(data:|#)/i.test(args.path) && args.kind === "url-token")
               return { path: args.path, external: true };
@@ -92,6 +94,10 @@ async function bundle(root: string, entry: string, stylesheet?: string) {
               !args.path.startsWith(".")
             )
               throw Error("Use relative game imports: " + args.path);
+            // Resolve the file separately from its SVG fragment, which selects
+            // a filter, mask or symbol inside the embedded document.
+            if (args.kind === "url-token" && args.path.includes("#"))
+              return { path: await mediaUrl(root, args.resolveDir, args.path), external: true };
             return { path: local(root, args.resolveDir, args.path) };
           });
           api.onLoad({ filter: /\.css$/i }, async ({ path }) => ({
@@ -211,7 +217,7 @@ export async function singleHtml(root: string) {
   await visit(doc);
   if (!modules) throw Error("Missing game module entry");
   // Keep the same shell and player as dev. Escape embedded HTML as script data.
-  const shell = await readFile(new URL("./site/index.html", import.meta.url), "utf8");
+  const shell = await renderShell(fileURLToPath(new URL("./site/index.html", import.meta.url)), metadata);
   const result = await build({
     stdin: {
       contents: `
@@ -219,7 +225,9 @@ export async function singleHtml(root: string) {
       import {localizedGame} from "./_sdk/i18n.js";
       const manifest=JSON.parse(${JSON.stringify(manifest)});
       const embeddedHtml=${JSON.stringify(serialize(doc))};
-      document.title=localizedGame(manifest,navigator.language).name;
+      const page=localizedGame(manifest,navigator.language);
+      document.title=page.title;
+      document.querySelector('meta[name="description"]').content=page.description;
       createPlayer({root:document.querySelector("#player"),manifest,
         gameBase:new URL("./",location.href),trustedLocal:true,embeddedHtml});
     `,

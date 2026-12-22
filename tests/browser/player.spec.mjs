@@ -174,6 +174,8 @@ test("game storage is isolated from player audio preferences", async ({ page }) 
           schemaVersion: 1,
           id: "f3ecd556-fc21-47b3-843d-d81d3263dcad",
           name: "player",
+          title: "Test Game",
+          description: "Play a game.",
           version: "1",
           entry: "index.html",
         },

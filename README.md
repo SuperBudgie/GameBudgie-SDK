@@ -64,9 +64,9 @@ The previous export, pack and preview commands have been removed. Open the HTML 
 
 `gamebudgie create my-game` assigns a random UUID v4 once. Commit it with the project. Renaming the game, translating it, changing the output format and rebuilding keep the same ID and saved-data namespace. Creating a second game with the same name generates a different ID. When forking a game, scaffold a fresh project and keep its new ID. A filesystem copy retains the original ID.
 
-`name` is a URL and directory slug using lowercase ASCII letters, digits and single hyphens. The player displays `My Game` for `my-game`. Use `translations.en.name` for custom capitalization or a different English display name, and `translations.<locale>.name` for other languages. Read the displayed value via `localizedGame(manifest, locale).name`.
+`name` is a URL and directory slug using lowercase ASCII letters, digits and single hyphens. Use `title` and `description` for the required English page metadata. The web and standalone builds write both fields into the HTML head before JavaScript runs. The player uses the title for its toolbar and sharing. Override either field in `translations.<locale>`. Read both via `localizedGame(manifest, locale)`.
 
-**Breaking change for older manifests.** Move the old slug from `id` to `name`, generate a fresh ID once with `node -p "crypto.randomUUID()"`, and move `title` to `translations.en.name`. Rename translation fields from `title` to `name`. Existing slug-keyed saves are not automatically imported. Never reuse the example UUID below.
+**Migration.** Keep existing UUIDs. For older slug IDs, move the slug to `name`, generate an ID once with `node -p "crypto.randomUUID()"`, and keep the English title. Add a description. Rename any localized display `name` fields to `title`. Existing slug-keyed saves are not automatically imported. Never reuse the example UUID below.
 
 
 ```text
@@ -140,6 +140,8 @@ The example assumes your engine implements the methods shown. Mount a positioned
   "schemaVersion": 1,
   "id": "fa36a680-4950-47aa-ba46-6cf67677d745",
   "name": "my-game",
+  "title": "My Game",
+  "description": "Jump over obstacles and defeat enemies.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -148,7 +150,7 @@ The example assumes your engine implements the methods shown. Mount a positioned
     "actions": ["Jump", "Attack"]
   },
   "translations": {
-    "es": { "name": "Mi juego", "actions": ["Saltar", "Atacar"] }
+    "es": { "title": "Mi juego", "actions": ["Saltar", "Atacar"] }
   }
 }
 ```

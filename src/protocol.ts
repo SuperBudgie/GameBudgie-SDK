@@ -53,14 +53,18 @@ export interface GameManifest {
   readonly id: string;
   /** Portable slug, independent of the ID and localized display names. */
   name: string;
+  /** Default English page title and player label. */
+  title: string;
+  /** English summary used by page metadata and game listings. */
+  description: string;
   /** Game release identifier. */
   version: string;
   /** Relative HTML path inside the game directory. */
   entry: string;
   /** Controls shared by every translation. */
   input?: InputConfig;
-  /** Locale-specific names and labels. Translated actions must preserve slot count and order. */
-  translations?: Record<string, { name?: string; actions?: ActionLabels }>;
+  /** Locale-specific page metadata and labels. Translated actions must preserve slot count and order. */
+  translations?: Record<string, { title?: string; description?: string; actions?: ActionLabels }>;
 }
 
 /** Wire format revision shared by the player and game. */
@@ -134,6 +138,8 @@ export function validateManifest(value: unknown): asserts value is GameManifest 
     !nonempty(value.id) ||
     !gameIdPattern.test(value.id) ||
     !isGameName(value.name) ||
+    !nonempty(value.title) ||
+    !nonempty(value.description) ||
     !nonempty(value.version) ||
     !nonempty(value.entry) ||
     !/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(value.entry)
@@ -171,8 +177,10 @@ export function validateManifest(value: unknown): asserts value is GameManifest 
         throw new Error("Invalid locale: " + locale);
       }
       if (!isRecord(translation)) throw new Error("Invalid translation");
-      if (translation.name !== undefined && !nonempty(translation.name))
-        throw new Error("Invalid translated name");
+      for (const field of ["title", "description"] as const) {
+        if (translation[field] !== undefined && !nonempty(translation[field]))
+          throw new Error("Invalid translated " + field);
+      }
       if (translation.actions !== undefined) {
         validateActions(translation.actions);
         if (translation.actions.length !== count)

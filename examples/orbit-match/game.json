@@ -2,6 +2,8 @@
   "schemaVersion": 1,
   "id": "8446749a-9918-4365-97f8-e13bae10ddf4",
   "name": "orbit-match",
+  "title": "Orbit Match",
+  "description": "Match the orbiting pieces with their targets.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -11,10 +13,10 @@
   },
   "translations": {
     "es": {
-      "name": "Órbitas gemelas"
+      "title": "Órbitas gemelas"
     },
     "zh-Hans": {
-      "name": "星轨配对"
+      "title": "星轨配对"
     }
   }
 }
