@@ -492,14 +492,17 @@ test("standalone requires an active module and rejects unsupported local embeds"
   };
   await reject(
     html.replace(/<script.*<\/script>/, "<template><template>$&</template></template>"),
-    /Missing game module entry/,
+    /Standalone templates support only inline JSON scripts/,
   );
   await writeFile(join(cwd, "demo/extra.js"), "export const ready = true;");
   for (const script of [
     '<script type="module">import "./extra.js"</script>',
     '<script>import("./extra.js")</script>',
   ]) {
-    await reject(html + "<template>" + script + "</template>", /Move inline code to a module/);
+    await reject(
+      html + "<template>" + script + "</template>",
+      /Standalone templates support only inline JSON scripts/,
+    );
   }
   await writeFile(entry, html + '<template><script type="application/json">{"ok":true}</script></template>');
   execFileSync(process.execPath, [cli, "build", "demo", "with-data.html"], { cwd, stdio: "pipe" });

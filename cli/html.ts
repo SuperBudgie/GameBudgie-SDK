@@ -185,17 +185,16 @@ export async function singleHtml(root: string) {
         }
       }
     } else if (node.tagName === "script") {
-      // A cloned template can activate scripts later, after the source files are gone.
-      if (inert && attrs.src === undefined) {
+      // Independent bundles would initialize shared imports again on template activation.
+      if (inert) {
         const mime = attrs.type?.split(";")[0]?.trim().toLowerCase();
-        if (mime === "application/json" || mime === "text/json" || mime?.endsWith("+json")) return;
+        const json = mime === "application/json" || mime === "text/json" || mime?.endsWith("+json");
+        if (attrs.src === undefined && json) return;
         throw Error(
-          "Standalone templates require JSON data or an external module. Move inline code to a module with src or use build --platform web.",
+          "Standalone templates support only inline JSON scripts. Move executable code to the main module or use build --platform web.",
         );
       }
-      if (inert && attrs.type !== "module")
-        throw Error("Use build --platform web for external classic scripts in templates");
-      if (attrs.type !== "module" || !attrs.src || (!inert && ++modules > 1))
+      if (attrs.type !== "module" || !attrs.src || ++modules > 1)
         throw Error("Standalone builds require one external module entry");
       const code = await bundle(root, local(root, base, attrs.src));
       const data = Buffer.from(manifest).toString("base64");

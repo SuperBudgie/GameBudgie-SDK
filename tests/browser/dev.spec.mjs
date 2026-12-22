@@ -2,13 +2,14 @@ import { test, expect } from "@playwright/test";
 import { mkdtemp, cp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 
-test("development player reloads after a successful source edit", async ({ page }) => {
+async function withPreview(prepare, run) {
   const source = await mkdtemp(join(tmpdir(), "gb-browser-dev-"));
   let child, exited;
   try {
     await cp("templates/canvas", source, { recursive: true });
+    await prepare(source);
     child = spawn(process.execPath, [resolve("dist/cli/gamebudgie.js"), "dev", source, "--port", "0"]);
     exited = new Promise((resolve) => child.once("exit", resolve));
     let logs = "";
@@ -16,16 +17,7 @@ test("development player reloads after a successful source edit", async ({ page 
     child.stderr.on("data", (data) => (logs += data));
     await expect.poll(() => logs).toMatch(/Game preview: http:\/\/127\.0\.0\.1:\d+/);
     const url = logs.match(/Game preview: (http:\/\/127\.0\.0\.1:\d+)/)[1];
-    await page.goto(url);
-    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
-    await checkFullscreen(page);
-    const path = join(source, "game.json");
-    const manifest = JSON.parse(await readFile(path, "utf8"));
-    manifest.title = "Updated Game";
-    delete manifest.translations;
-    await writeFile(path, JSON.stringify(manifest));
-    await expect(page).toHaveTitle("Updated Game", { timeout: 10000 });
-    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    await run(source, url);
   } finally {
     if (child) {
       child.kill();
@@ -33,12 +25,63 @@ test("development player reloads after a successful source edit", async ({ page 
     }
     await rm(source, { recursive: true, force: true });
   }
+}
+
+test("template imports share initialization in dev and require web output", async ({ page }) => {
+  await withPreview(
+    async (source) => {
+      const entry = join(source, "index.html");
+      const main = join(source, "src/game.js");
+      await writeFile(
+        entry,
+        (await readFile(entry, "utf8")).replace(
+          "</body>",
+          '<template id="extra"><script type="module" src="./extra.js"></script></template></body>',
+        ),
+      );
+      await writeFile(main, 'import "../shared.js";\n' + (await readFile(main, "utf8")));
+      await writeFile(join(source, "shared.js"), "globalThis.initCount = (globalThis.initCount ?? 0) + 1;");
+      await writeFile(
+        join(source, "extra.js"),
+        'import "./shared.js"; document.body.dataset.count = String(globalThis.initCount);',
+      );
+    },
+    async (source, url) => {
+      await page.goto(url);
+      await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+      const body = page.frameLocator("iframe").locator("body");
+      await body.evaluate((el) => el.append(el.querySelector("#extra").content.cloneNode(true)));
+      await expect(body).toHaveAttribute("data-count", "1");
+      expect(() =>
+        execFileSync(process.execPath, [resolve("dist/cli/gamebudgie.js"), "build", source], {
+          stdio: "pipe",
+        }),
+      ).toThrow(/Standalone templates support only inline JSON scripts/);
+    },
+  );
+});
+
+test("development player reloads after a successful source edit", async ({ page }) => {
+  await withPreview(
+    () => {},
+    async (source, url) => {
+      await page.goto(url);
+      await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+      await checkFullscreen(page);
+      const path = join(source, "game.json");
+      const manifest = JSON.parse(await readFile(path, "utf8"));
+      manifest.title = "Updated Game";
+      delete manifest.translations;
+      await writeFile(path, JSON.stringify(manifest));
+      await expect(page).toHaveTitle("Updated Game", { timeout: 10000 });
+      await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    },
+  );
 });
 
 test("default build plays from a single local file while offline", async ({ page }) => {
   const dir = await mkdtemp(join(tmpdir(), "gb-file-"));
   try {
-    const { execFileSync } = await import("node:child_process");
     const { pathToFileURL } = await import("node:url");
     const cli = resolve("dist/cli/gamebudgie.js");
     execFileSync(process.execPath, [cli, "create", "demo"], { cwd: dir });
