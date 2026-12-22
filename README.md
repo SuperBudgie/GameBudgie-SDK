@@ -20,8 +20,6 @@ node dist/cli/gamebudgie.js build --platform web my-game my-game-site
 node dist/cli/gamebudgie.js build --platform gamebudgie my-game my-game.zip
 ```
 
-When a collection uses npm scripts, run `npm run build`, `npm run dev` or `npm run validate` from a game directory containing `game.json`. The CLI uses npm’s original invocation directory when the package root has no manifest. Explicit paths remain relative to the package root.
-
 Development watches source files and reloads the player after each successful rebuild. Invalid edits preserve the last working snapshot. Use `--port 4174` to change the loopback port.
 
 ### Standalone Git projects

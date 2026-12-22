@@ -1,22 +1,11 @@
 #!/usr/bin/env node
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { isGameName } from "../src/protocol.js";
-import { validate, within } from "../platforms/shared.js";
+import { validate } from "../platforms/shared.js";
 import { exporter as web } from "../platforms/web/exporter.js";
 import { buildGame, platforms, type Platform } from "./build.js";
 import { createProject } from "./create.js";
 import { dev } from "./server.js";
-
-// npm runs scripts at the package root, even when invoked inside a game.
-// Only infer a nested source for collection packages and omitted arguments.
-function defaultSource(): string {
-  const { INIT_CWD: origin, npm_package_json: pkg, npm_lifecycle_event: event } = process.env;
-  if (!origin || !pkg || !event || dirname(resolve(pkg)) !== process.cwd() || existsSync("game.json"))
-    return ".";
-  return within(process.cwd(), origin) && existsSync(join(origin, "game.json")) ? origin : ".";
-}
 
 function gameName(value: string) {
   if (!isGameName(value)) throw new InvalidArgumentError("Use lowercase letters, digits and single hyphens.");
@@ -54,8 +43,8 @@ program
 program
   .command("validate")
   .description("Check the game source and manifest")
-  .argument("[source]", "Game directory (defaults to the current game)")
-  .action(async (source = defaultSource()) => {
+  .argument("[source]", "Game directory", ".")
+  .action(async (source: string) => {
     const { manifest } = await validate(source);
     console.log("Valid game: " + manifest.name + " (" + manifest.id + ")");
   });
@@ -63,10 +52,10 @@ program
 const preview = program
   .command("dev")
   .description("Serve a game with live reload")
-  .argument("[source]", "Game directory (defaults to the current game)")
+  .argument("[source]", "Game directory", ".")
   .argument("[port]", "Legacy positional port", portNumber)
   .addOption(singleOption("--port <port>", "Loopback port (default: 4173)", portNumber))
-  .action(async (source = defaultSource(), port: number | undefined, options: { port?: number }) => {
+  .action(async (source: string, port: number | undefined, options: { port?: number }) => {
     if (port !== undefined && options.port !== undefined) preview.error("Specify the port only once.");
     await dev(source, options.port ?? port ?? 4173, web);
   });
@@ -74,7 +63,7 @@ const preview = program
 program
   .command("build")
   .description("Build a standalone HTML file, website or upload ZIP")
-  .argument("[source]", "Game directory (defaults to the current game)")
+  .argument("[source]", "Game directory", ".")
   .argument("[output]", "New output path outside the source")
   .addOption(
     singleOption(
@@ -87,7 +76,7 @@ program
       },
     ),
   )
-  .action(async (source = defaultSource(), output: string | undefined, options: { platform?: Platform }) => {
+  .action(async (source: string, output: string | undefined, options: { platform?: Platform }) => {
     console.log(await buildGame(source, output, options.platform));
   });
 
