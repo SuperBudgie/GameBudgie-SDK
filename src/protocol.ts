@@ -49,18 +49,22 @@ export interface GameManifest {
   capabilities?: Record<string, { required: true } | { required: false; fallback: string }>;
   /** Manifest format revision. */
   schemaVersion: 1;
-  /** Lowercase letters and digits separated by optional hyphens. Also scopes saved data. */
-  id: string;
-  /** Fallback title when no translation matches. */
+  /** Stable UUID v4 assigned at creation. Used to scope saved data. */
+  readonly id: string;
+  /** Portable slug, independent of the ID and localized display names. */
+  name: string;
+  /** Default English page title and player label. */
   title: string;
+  /** English summary used by page metadata and game listings. */
+  description: string;
   /** Game release identifier. */
   version: string;
   /** Relative HTML path inside the game directory. */
   entry: string;
   /** Controls shared by every translation. */
   input?: InputConfig;
-  /** Locale-specific titles and labels. Translated actions must preserve slot count and order. */
-  translations?: Record<string, { title?: string; actions?: ActionLabels }>;
+  /** Locale-specific page metadata and labels. Translated actions must preserve slot count and order. */
+  translations?: Record<string, { title?: string; description?: string; actions?: ActionLabels }>;
 }
 
 /** Wire format revision shared by the player and game. */
@@ -114,7 +118,13 @@ export function validateInput(value: unknown): asserts value is InputConfig {
   }
 }
 
-/** Restrict entries to portable, relative HTML paths; no URLs or traversal. */
+/** Check the shared slug contract for CLI arguments and manifest names. */
+export function isGameName(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
+const gameIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 /**
  * Validate the manifest before loading a game.
  *
@@ -126,8 +136,10 @@ export function validateManifest(value: unknown): asserts value is GameManifest 
     !isRecord(value) ||
     value.schemaVersion !== 1 ||
     !nonempty(value.id) ||
-    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.id) ||
+    !gameIdPattern.test(value.id) ||
+    !isGameName(value.name) ||
     !nonempty(value.title) ||
+    !nonempty(value.description) ||
     !nonempty(value.version) ||
     !nonempty(value.entry) ||
     !/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(value.entry)
@@ -165,8 +177,10 @@ export function validateManifest(value: unknown): asserts value is GameManifest 
         throw new Error("Invalid locale: " + locale);
       }
       if (!isRecord(translation)) throw new Error("Invalid translation");
-      if (translation.title !== undefined && !nonempty(translation.title))
-        throw new Error("Invalid translated title");
+      for (const field of ["title", "description"] as const) {
+        if (translation[field] !== undefined && !nonempty(translation[field]))
+          throw new Error("Invalid translated " + field);
+      }
       if (translation.actions !== undefined) {
         validateActions(translation.actions);
         if (translation.actions.length !== count)

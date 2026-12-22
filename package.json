@@ -30,11 +30,10 @@
     }
   },
   "bin": {
-    "gamebudgie": "./cli/gamebudgie.mjs"
+    "gamebudgie": "./dist/cli/gamebudgie.js"
   },
   "files": [
     "dist",
-    "cli",
     "templates",
     "LICENSE",
     "README.md"
@@ -55,7 +54,11 @@
     "@eslint/js": "9.39.1",
     "@microsoft/tsdoc": "0.17.1",
     "@playwright/test": "1.56.1",
+    "@types/css-tree": "3.2.0",
+    "@types/eslint-scope": "8.4.0",
     "@types/node": "22.20.8",
+    "@types/parse-srcset": "1.0.0",
+    "@typescript-eslint/parser": "8.48.1",
     "eslint": "9.39.1",
     "globals": "16.5.0",
     "prettier": "3.10.3",
@@ -65,10 +68,13 @@
   "dependencies": {
     "acorn": "8.19.2",
     "acorn-walk": "8.3.4",
+    "commander": "14.0.2",
+    "css-tree": "3.2.1",
     "es-module-lexer": "1.7.0",
     "esbuild": "0.25.12",
     "eslint-scope": "8.4.0",
     "fflate": "0.8.2",
+    "parse-srcset": "1.0.2",
     "parse5": "7.3.0"
   }
 }

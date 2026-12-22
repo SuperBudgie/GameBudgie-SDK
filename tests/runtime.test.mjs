@@ -4,7 +4,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { connectGame } from "../dist/sdk.js";
 
-const manifest = { schemaVersion: 1, id: "sample", title: "Demo", version: "1", entry: "index.html" };
+const manifest = {
+  schemaVersion: 1,
+  id: "14b30256-d9ad-47ac-91dd-4f03870c69e3",
+  name: "demo",
+  title: "Test Game",
+  description: "Play a game.",
+  version: "1",
+  entry: "index.html",
+};
 const snapshot = (paused) => ({
   type: "state",
   state: { paused, audio: { muted: false, volume: 0.5 }, locale: "en" },
@@ -136,11 +144,11 @@ test("storage preserves null and namespace and distinguishes failures", async ()
   });
   await sdk.initialization;
   await sdk.storage.set("a", null);
-  assert.equal(data.get("gamebudgie:storage:sample:a"), "null");
+  assert.equal(data.get("gamebudgie:storage:14b30256-d9ad-47ac-91dd-4f03870c69e3:a"), "null");
   assert.equal(await sdk.storage.get("a"), null);
   await sdk.storage.remove("a");
   assert.equal(await sdk.storage.get("a"), undefined);
-  data.set("gamebudgie:storage:sample:a", "{");
+  data.set("gamebudgie:storage:14b30256-d9ad-47ac-91dd-4f03870c69e3:a", "{");
   await assert.rejects(sdk.storage.get("a"), { code: "STORAGE_READ_FAILED" });
   await assert.rejects(sdk.storage.set("bad", 1), { code: "STORAGE_WRITE_FAILED" });
   for (const value of [undefined, 1n, "界".repeat(90000)])

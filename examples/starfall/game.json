@@ -1,16 +1,26 @@
 {
   "schemaVersion": 1,
-  "id": "starfall",
+  "id": "6d545d72-5a81-4283-a29d-07c79bb6190e",
+  "name": "starfall",
   "title": "Starfall Cay",
+  "description": "Explore the island, collect stars and light the beacon.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
     "movement": "joystick",
     "actions": ["Jump", "Light"],
-    "camera": { "type": "orbit" }
+    "camera": {
+      "type": "orbit"
+    }
   },
   "translations": {
-    "es": { "title": "Cayo Estelar", "actions": ["Saltar", "Encender"] },
-    "zh-Hans": { "title": "星落岛", "actions": ["跳跃", "点亮"] }
+    "es": {
+      "actions": ["Saltar", "Encender"],
+      "title": "Cayo Estelar"
+    },
+    "zh-Hans": {
+      "actions": ["跳跃", "点亮"],
+      "title": "星落岛"
+    }
   }
 }

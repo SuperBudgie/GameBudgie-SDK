@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "physics-car",
+  "id": "927ed041-5d51-4643-a049-1df786645f55",
+  "name": "physics-car",
   "title": "Physics Car Challenge",
+  "description": "Drive the course and race to the finish.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -10,12 +12,12 @@
   },
   "translations": {
     "es": {
-      "title": "Desafío de conducción",
-      "actions": ["Freno", "Turbo"]
+      "actions": ["Freno", "Turbo"],
+      "title": "Desafío de conducción"
     },
     "zh-Hans": {
-      "title": "物理赛车挑战",
-      "actions": ["刹车", "加速"]
+      "actions": ["刹车", "加速"],
+      "title": "物理赛车挑战"
     }
   }
 }

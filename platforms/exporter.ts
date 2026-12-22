@@ -7,6 +7,8 @@ export interface ExportContext {
   manifest: GameManifest;
   /** Canonical game source directory. */
   root: string;
+  /** Project-relative files selected during source validation. */
+  files: readonly string[];
   /** Fresh output directory. */
   destination: string;
   /** SDK installation directory. */

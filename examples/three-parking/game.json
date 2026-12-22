@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "three-parking",
+  "id": "f423136a-d20b-4a82-9eb4-0d526dc31159",
+  "name": "three-parking",
   "title": "3D Parking Challenge",
+  "description": "Steer through a 3D parking lot and park in the marked space.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -13,12 +15,12 @@
   },
   "translations": {
     "es": {
-      "title": "Desafío de aparcamiento",
-      "actions": ["Freno", "Centrar"]
+      "actions": ["Freno", "Centrar"],
+      "title": "Desafío de aparcamiento"
     },
     "zh-Hans": {
-      "title": "3D 停车挑战",
-      "actions": ["刹车", "居中"]
+      "actions": ["刹车", "居中"],
+      "title": "3D 停车挑战"
     }
   }
 }

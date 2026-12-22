@@ -97,10 +97,15 @@ The host removes timed-out frames immediately (LOAD_TIMEOUT, default 20000 ms). 
 
 ## Game project scaffold
 
+Creation generates a UUID v4 using Node crypto. Runtime storage uses this immutable ID. The lowercase name is a renameable slug independent of display names and package paths. Publishers should enforce ID uniqueness and ownership at upload because a copied manifest carries the same UUID.
+
+
 The SDK CLI creates the standard game source layout with root game.json, index.html and style.css, src/game.js and assets/. The optional destination argument allows creation inside a game collection. Existing custom layouts remain valid if all references resolve. Platform export orchestration belongs to the SDK CLI. Keep game-specific tests and tooling outside the source directory so packages contain only the static game and SDK runtime.
 
 
 ### Developer workflow
+
+The CLI and platform exporters compile together under strict TypeScript. CLI sources import sibling platform modules using NodeNext relative imports. The npm binary points to `dist/cli/gamebudgie.js`. The build copies browser templates from `cli/site` to `dist/cli/site`. Game exports exclude the Node CLI tree from the browser runtime. The web exporter copies the two shell assets separately.
 
 The CLI is the sole owner of creating, validating, building, serving and exporting static game projects. Development watches source changes and builds fresh validated snapshots with the web exporter. The outer player reloads only after a successful rebuild; invalid edits keep the last working snapshot. The server binds to loopback. Open the standalone document directly. Default outputs are sibling files or directories outside the source. This intentionally avoids a framework-specific bundler, per-game exporter or backend.
 

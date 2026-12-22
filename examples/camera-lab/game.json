@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "camera-lab",
+  "id": "743cb080-75b9-466e-b6fa-a38830d47c5b",
+  "name": "camera-lab",
   "title": "Camera Lab",
+  "description": "Explore camera controls with gestures and a virtual joystick.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -13,12 +15,12 @@
   },
   "translations": {
     "es": {
-      "title": "Laboratorio de cámara",
-      "actions": ["Bloquear", "Reiniciar", "Acercar", "Alejar"]
+      "actions": ["Bloquear", "Reiniciar", "Acercar", "Alejar"],
+      "title": "Laboratorio de cámara"
     },
     "zh-Hans": {
-      "title": "镜头实验室",
-      "actions": ["锁定", "重置", "放大", "缩小"]
+      "actions": ["锁定", "重置", "放大", "缩小"],
+      "title": "镜头实验室"
     }
   }
 }

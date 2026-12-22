@@ -1,11 +1,14 @@
-import { createReadStream, watch } from "node:fs";
+import { ignoredSourcePath } from "../platforms/source.js";
+import type { PlatformExporter } from "../platforms/exporter.js";
+import { createReadStream, watch, type FSWatcher } from "node:fs";
 import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { output, within } from "../dist/platforms/shared.js";
+import { output, within } from "../platforms/shared.js";
 
-const mime = {
+type Snapshot = { root: string; revision: number };
+const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
@@ -25,20 +28,20 @@ const mime = {
 };
 
 const revisionPath = "/__gamebudgie_dev/version";
-function reloadScript(revision) {
+function reloadScript(revision: number) {
   return `<script>setInterval(async()=>{try{const r=await fetch("${revisionPath}",{cache:"no-store"});if(r.ok&&await r.text()!== "${revision}")location.reload()}catch{}},500)</script>`;
 }
 
 // The server only reads completed static artifacts, never source files.
 // The development-only reload script is injected into the outer shell response.
-async function serve(port, getSnapshot, close) {
+async function serve(port: number, getSnapshot: () => Snapshot, close: () => Promise<void>) {
   const server = createServer(async (req, res) => {
     try {
-      if (!["GET", "HEAD"].includes(req.method)) {
+      if (req.method !== "GET" && req.method !== "HEAD") {
         res.writeHead(405).end();
         return;
       }
-      const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+      const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
       const { root, revision } = getSnapshot();
       if (pathname === revisionPath) {
         res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
@@ -66,7 +69,10 @@ async function serve(port, getSnapshot, close) {
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
       });
-      if (req.method === "HEAD") return res.end();
+      if (req.method === "HEAD") {
+        res.end();
+        return;
+      }
       if (path === join(root, "index.html")) {
         res.end((await readFile(path, "utf8")).replace("</body>", reloadScript(revision) + "</body>"));
         return;
@@ -94,16 +100,21 @@ async function serve(port, getSnapshot, close) {
     process.exitCode = 1;
     await stop();
   });
-  server.listen(port, "127.0.0.1", () =>
-    console.log("Game preview: http://127.0.0.1:" + server.address().port),
-  );
+  server.listen(port, "127.0.0.1", () => {
+    const address = server.address();
+    if (address && typeof address !== "string") console.log("Game preview: http://127.0.0.1:" + address.port);
+  });
 }
 
 /** Watch a game source directory and serve validated development snapshots. */
-export async function dev(directory, port, exporter) {
+export async function dev(directory: string, port: number, exporter: PlatformExporter) {
   const source = await realpath(directory);
   const temp = await mkdtemp(join(tmpdir(), "gamebudgie-"));
-  let snapshot, previous, timer, pending, watcher;
+  let snapshot: Snapshot;
+  let previous: string | undefined;
+  let timer: NodeJS.Timeout | undefined;
+  let pending: Promise<void> | undefined;
+  let watcher: FSWatcher | undefined;
   let revision = 0,
     dirty = false,
     closed = false;
@@ -141,7 +152,9 @@ export async function dev(directory, port, exporter) {
     await rm(temp, { recursive: true, force: true });
   };
   try {
-    watcher = watch(source, { recursive: true }, schedule);
+    watcher = watch(source, { recursive: true }, (_event, file) => {
+      if (!file || !ignoredSourcePath(file)) schedule();
+    });
     watcher.on("error", (error) => console.error("Source watch failed: " + error.message));
     pending = rebuild();
     await pending;

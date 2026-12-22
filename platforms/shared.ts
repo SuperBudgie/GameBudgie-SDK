@@ -1,3 +1,4 @@
+import { ignoredSourcePath, SourceError, sourceFiles } from "./source.js";
 import { dependencies } from "./dependencies.js";
 import type { PlatformExporter, ExportContext, Diagnostic } from "./exporter.js";
 import { writeFile, cp, mkdir, readFile, readdir, realpath, lstat, rm, stat } from "node:fs/promises";
@@ -22,42 +23,31 @@ export const exists = async (path: string) => {
     throw error;
   }
 };
-const reserved = new Set(["_sdk", "node_modules", ".git"]);
-
-/** Reject links and special files before copying any part of the source tree. */
-async function checkTree(root: string) {
-  for (const entry of await readdir(root, { withFileTypes: true })) {
-    if (reserved.has(entry.name)) throw new Error("Reserved path in game source: " + entry.name);
-    const path = join(root, entry.name);
-    if (entry.isSymbolicLink() || (!entry.isFile() && !entry.isDirectory()))
-      throw new Error("Unsupported file: " + path);
-    if (entry.isDirectory()) await checkTree(path);
-  }
-}
-
 /**
  * Resolve the game directory and verify its manifest against the files on disk.
  *
  * @param source - Directory supplied on the command line.
- * @returns Canonical root and validated manifest.
+ * @returns Canonical root, validated manifest and package file list.
  */
 export async function validate(source: string) {
   const root = await realpath(source);
-  await checkTree(root);
+  const files = await sourceFiles(root);
   const manifest = JSON.parse(await readFile(join(root, "game.json"), "utf8"));
   validateManifest(manifest);
+  for (const file of [manifest.entry, ...(manifest.assets ?? [])]) {
+    if (ignoredSourcePath(file)) throw new SourceError(file, "Excluded file in manifest");
+  }
   const entry = resolve(root, manifest.entry);
-  if (!within(root, entry) || !(await stat(entry)).isFile()) throw new Error("Game entry is not a file");
-  return { root, manifest };
+  if (!within(root, entry) || !files.includes(relative(root, entry)))
+    throw new SourceError(manifest.entry, "Game entry is not a file");
+  return { root, manifest, files };
 }
 
-// Both output layouts resolve imports relative to the game, including offline builds.
 /** Copy the game and only the selected browser runtime. */
-export async function copyGame(root: string, destination: string, adapterEntry: string) {
+export async function copyGame({ root, files }: ExportContext, destination: string, adapterEntry: string) {
   await mkdir(destination, { recursive: true });
-  for (const entry of await readdir(root)) {
+  for (const entry of files) {
     await cp(join(root, entry), join(destination, entry), {
-      recursive: true,
       errorOnExist: true,
       force: false,
     });
@@ -67,7 +57,7 @@ export async function copyGame(root: string, destination: string, adapterEntry: 
   await cp(dist, sdk, {
     recursive: true,
     filter: (path) =>
-      !["platforms", "src/binding.js"].includes(relative(dist, path).split(sep).join("/")) &&
+      !["platforms", "cli", "src/binding.js"].includes(relative(dist, path).split(sep).join("/")) &&
       !path.endsWith(".map") &&
       !path.endsWith(".d.ts"),
   });
@@ -85,13 +75,13 @@ export async function copyGame(root: string, destination: string, adapterEntry: 
  * @returns Absolute output path.
  */
 export async function output(source: string, dest: string, exporter: PlatformExporter) {
-  const { root, manifest } = await validate(source).catch((error: Error) => {
+  const { root, manifest, files } = await validate(source).catch((error: Error) => {
     throw new Error(
       JSON.stringify({
         code: "INVALID_SOURCE",
         severity: "error",
         message: error.message,
-        file: "game.json",
+        file: error instanceof SourceError ? error.file : "game.json",
       }),
     );
   });
@@ -101,7 +91,7 @@ export async function output(source: string, dest: string, exporter: PlatformExp
   const actual = join(parent, target.split(sep).at(-1)!);
   if (within(root, actual) || within(actual, root) || (await exists(actual)))
     throw new Error("Output must be a new directory outside the source");
-  const context: ExportContext = { root, manifest, destination: actual, sdkRoot, stage: "source" };
+  const context: ExportContext = { root, manifest, files, destination: actual, sdkRoot, stage: "source" };
   const check = async () => {
     const issues = await exporter.validate(context);
     if (issues.some((issue) => issue.severity === "error")) throw new Error(JSON.stringify(issues));
@@ -129,7 +119,7 @@ export async function validateLayout(
   context: ExportContext,
   exporter: PlatformExporter,
   gameDirectory = "",
-  shellFiles: string[] = [],
+  shellFiles: Record<string, string> = {},
 ): Promise<Diagnostic[]> {
   const { manifest, destination, root, stage } = context;
   const issues: Diagnostic[] = [];
@@ -152,16 +142,22 @@ export async function validateLayout(
       });
     }
   } else {
-    for (const file of shellFiles) await requireFile(destination, file);
+    // The shell includes rendered metadata, so compare its generated content.
+    for (const [file, content] of Object.entries(shellFiles)) {
+      const path = join(destination, file);
+      if (!(await lstat(path).catch(() => null))?.isFile() || (await readFile(path, "utf8")) !== content)
+        issues.push({
+          code: "INVALID_FILE",
+          severity: "error",
+          file,
+          message: "Missing or modified player shell",
+        });
+    }
     const sdk = join(game, "_sdk");
     // Compare the finished package with the local inputs, including undeclared static files.
     // Neither first-party layout imposes an arbitrary download size limit.
     const expected = new Map<string, string>();
-    for (const file of await readdir(root, { recursive: true, withFileTypes: true })) {
-      if (!file.isFile()) continue;
-      const path = join(file.parentPath, file.name);
-      expected.set(join(game, relative(root, path)), path);
-    }
+    for (const file of context.files) expected.set(join(game, file), join(root, file));
     const dist = join(context.sdkRoot, "dist");
     for (const file of await readdir(dist, { recursive: true, withFileTypes: true })) {
       const path = join(file.parentPath, file.name),
@@ -170,18 +166,22 @@ export async function validateLayout(
         file.isFile() &&
         name.endsWith(".js") &&
         !name.startsWith("platforms/") &&
+        !name.startsWith("cli/") &&
         name !== "src/binding.js"
       )
         expected.set(join(sdk, name), path);
     }
     expected.set(join(sdk, exporter.adapterEntry), join(dist, exporter.adapterEntry));
     expected.set(join(sdk, "LICENSE"), join(context.sdkRoot, "LICENSE"));
-    for (const file of shellFiles)
-      expected.set(join(destination, file), join(context.sdkRoot, "cli/site", file));
     for (const file of await readdir(destination, { recursive: true, withFileTypes: true })) {
       if (file.isDirectory()) continue;
       const path = join(file.parentPath, file.name);
-      if (!file.isFile() || (!expected.has(path) && path !== join(sdk, "src/binding.js")))
+      if (
+        !file.isFile() ||
+        (!expected.has(path) &&
+          !Object.hasOwn(shellFiles, relative(destination, path)) &&
+          path !== join(sdk, "src/binding.js"))
+      )
         issues.push({
           code: "UNEXPECTED_FILE",
           severity: "error",

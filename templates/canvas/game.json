@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "canvas-demo",
+  "id": "da3b8866-656a-48f9-bd38-9cc95b60713b",
+  "name": "star-collector",
   "title": "Star Collector",
+  "description": "Collect stars and use your boost to reach them faster.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {
@@ -10,12 +12,13 @@
   },
   "translations": {
     "es": {
+      "actions": ["Impulso"],
       "title": "Recolector de estrellas",
-      "actions": ["Impulso"]
+      "description": "Recoge estrellas y usa el impulso para llegar más rápido."
     },
     "zh-Hans": {
-      "title": "星星收集者",
-      "actions": ["加速"]
+      "actions": ["加速"],
+      "title": "星星收集者"
     }
   },
   "assets": ["style.css", "src/game.js"]
