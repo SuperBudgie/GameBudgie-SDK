@@ -1,3 +1,4 @@
+import { ignoredSourcePath } from "../dist/platforms/source.js";
 import { createReadStream, watch } from "node:fs";
 import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -141,7 +142,9 @@ export async function dev(directory, port, exporter) {
     await rm(temp, { recursive: true, force: true });
   };
   try {
-    watcher = watch(source, { recursive: true }, schedule);
+    watcher = watch(source, { recursive: true }, (_event, file) => {
+      if (!file || !ignoredSourcePath(file)) schedule();
+    });
     watcher.on("error", (error) => console.error("Source watch failed: " + error.message));
     pending = rebuild();
     await pending;

@@ -1,90 +1,86 @@
 #!/usr/bin/env node
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { exists, validate } from "../dist/platforms/shared.js";
+import { Command, InvalidArgumentError, Option } from "commander";
+import { validate } from "../dist/platforms/shared.js";
 import { exporter as web } from "../dist/platforms/web/exporter.js";
-import { buildGame, buildUsage } from "./build.mjs";
-
+import { buildGame, platforms } from "./build.mjs";
+import { createProject } from "./create.mjs";
 import { dev } from "./server.mjs";
 
-const sdkRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-
-function serverOptions(args, defaultSource) {
-  const positional = [];
-  let port;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--port") {
-      if (port !== undefined || i + 1 === args.length) throw new Error("Invalid port");
-      port = args[++i];
-    } else if (args[i].startsWith("-")) throw new Error("Unknown option: " + args[i]);
-    else positional.push(args[i]);
-  }
-  if (positional.length > 2 || (port !== undefined && positional.length > 1))
-    throw new Error("Expected a directory and optional port");
-  port = Number(port ?? positional[1] ?? 4173);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid port");
-  return [positional[0] ?? defaultSource, port];
+function gameId(value) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))
+    throw new InvalidArgumentError("Use lowercase letters, digits and single hyphens.");
+  return value;
 }
 
-async function main() {
-  const [command, ...args] = process.argv.slice(2);
-  if (command === "create") {
-    const [name, directory = name] = args;
-    if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || args.length > 2)
-      throw new Error("Usage: gamebudgie create <game-id> [directory]");
-    const target = resolve(directory);
-    if (await exists(target)) throw new Error("Target already exists");
-    await mkdir(dirname(target), { recursive: true });
-    // Claim a new directory before copying, so an existing game is never overwritten.
-    await mkdir(target);
-    try {
-      const template = join(sdkRoot, "templates", "canvas");
-      for (const entry of await readdir(template))
-        await cp(join(template, entry), join(target, entry), {
-          recursive: true,
-          errorOnExist: true,
-          force: false,
-        });
-      const manifestPath = join(target, "game.json");
-      const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-      const templateTitle = manifest.title;
-      manifest.id = name;
-      manifest.title = name
-        .split("-")
-        .map((word) => word[0].toUpperCase() + word.slice(1))
-        .join(" ");
-      // The generated game title is the fallback until the author translates it.
-      for (const translation of Object.values(manifest.translations ?? {})) delete translation.title;
-      await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
-      const htmlPath = join(target, manifest.entry);
-      const html = await readFile(htmlPath, "utf8");
-      await writeFile(htmlPath, html.replaceAll(templateTitle, manifest.title));
-    } catch (error) {
-      await rm(target, { recursive: true, force: true });
-      throw error;
-    }
-    console.log("Created " + target);
-  } else if (command === "validate") {
-    if (args.length > 1 || args[0]?.startsWith("-")) throw new Error("Usage: gamebudgie validate [source]");
-    const { manifest } = await validate(args[0] ?? ".");
+function portNumber(value) {
+  if (!/^\d+$/.test(value) || Number(value) > 65535)
+    throw new InvalidArgumentError("Expected a port from 0 to 65535.");
+  return Number(value);
+}
+
+// Commander normally keeps the last value. Reject duplicates to catch scripting mistakes.
+function singleOption(flags, description, parse) {
+  return new Option(flags, description).argParser((value, previous) => {
+    if (previous !== undefined) throw new InvalidArgumentError("Specify this option only once.");
+    return parse(value);
+  });
+}
+
+const program = new Command()
+  .name("gamebudgie")
+  .description("Create, validate, run and build H5 games.")
+  .showHelpAfterError();
+
+program
+  .command("create")
+  .description("Scaffold a new game")
+  .argument("<id>", "Game ID", gameId)
+  .argument("[directory]", "New project directory")
+  .action(async (id, directory) => {
+    console.log("Created " + (await createProject(id, directory)));
+  });
+
+program
+  .command("validate")
+  .description("Check the game source and manifest")
+  .argument("[source]", "Game directory", ".")
+  .action(async (source) => {
+    const { manifest } = await validate(source);
     console.log("Valid game: " + manifest.id);
-  } else if (command === "build") {
-    console.log(await buildGame(args));
-  } else if (command === "dev") {
-    await dev(...serverOptions(args, "."), web);
-  } else {
-    console.log(
-      `gamebudgie create <id> [directory]
-gamebudgie validate [source]
-gamebudgie dev [source] [--port port]
-${buildUsage} (default: html)`,
-    );
-    if (command && command !== "--help") process.exitCode = 1;
-  }
-}
+  });
 
-main().catch((error) => {
+const preview = program
+  .command("dev")
+  .description("Serve a game with live reload")
+  .argument("[source]", "Game directory", ".")
+  .argument("[port]", "Legacy positional port", portNumber)
+  .addOption(singleOption("--port <port>", "Loopback port (default: 4173)", portNumber))
+  .action(async (source, port, options) => {
+    if (port !== undefined && options.port !== undefined) preview.error("Specify the port only once.");
+    await dev(source, options.port ?? port ?? 4173, web);
+  });
+
+program
+  .command("build")
+  .description("Build a standalone HTML file, website or upload ZIP")
+  .argument("[source]", "Game directory", ".")
+  .argument("[output]", "New output path outside the source")
+  .addOption(
+    singleOption(
+      "--platform <format>",
+      "Output format: " + platforms.join(", ") + " (default: html)",
+      (value) => {
+        if (!platforms.includes(value))
+          throw new InvalidArgumentError("Expected one of " + platforms.join(", ") + ".");
+        return value;
+      },
+    ),
+  )
+  .action(async (source, output, options) => {
+    console.log(await buildGame(source, output, options.platform));
+  });
+
+program.parseAsync().catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
 });

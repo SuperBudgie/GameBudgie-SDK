@@ -9,7 +9,8 @@ export const exporter: PlatformExporter = {
     return validateLayout(context, this);
   },
   id: "gamebudgie",
-  async export({ root, destination }) {
-    await copyGame(root, destination, this.adapterEntry);
+  async export(context) {
+    const { destination } = context;
+    await copyGame(context, destination, this.adapterEntry);
   },
 };

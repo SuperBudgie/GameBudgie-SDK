@@ -47,6 +47,8 @@ test("dev rebuilds edits independently of built files", async () => {
   try {
     run(cwd, "create", "demo");
     const source = join(cwd, "demo");
+    execFileSync("git", ["init", "-q"], { cwd: source });
+    await writeFile(join(source, ".env.local"), "PRIVATE_VALUE");
     run(source, "build");
     const standalone = await readFile(join(cwd, "demo.html"), "utf8");
     assert.doesNotMatch(standalone, /__gamebudgie_dev|<script[^>]+ src=/);
@@ -59,6 +61,8 @@ test("dev rebuilds edits independently of built files", async () => {
     dev = await startServer(source, "dev");
     const revision = () => fetch(dev.url + "/__gamebudgie_dev/version").then((r) => r.text());
     assert.match(await (await fetch(dev.url)).text(), /__gamebudgie_dev/);
+    assert.equal((await fetch(dev.url + "/game/.git/HEAD")).status, 404);
+    assert.equal((await fetch(dev.url + "/game/.env.local")).status, 404);
     const initial = await revision();
     const css = join(source, "style.css");
     await writeFile(css, "body { color: red; }");
@@ -86,7 +90,7 @@ test("dev rebuilds edits independently of built files", async () => {
   }
 });
 
-test("create, validate, build and pack produce portable static files", async () => {
+test("create, validate and build produce portable static files", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "gb-test-"));
   const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "pipe" });
   try {
@@ -284,8 +288,13 @@ test("project commands accept arbitrary paths and keep builds outside sources", 
     run("validate", dir);
     assert.throws(() => run("validate", dir, "typo"), /Usage: gamebudgie validate/);
     for (const cmd of ["validate", "dev", "build"]) assert.throws(() => run(cmd, "--game", "demo"));
+    assert.throws(() => run("dev", dir, "--port", "65536"), /Expected a port/);
+    assert.throws(() => run("dev", dir, "--port", "0", "--port", "1"), /only once/);
+    assert.throws(() => run("dev", dir, "0", "--port", "1"), /only once/);
     const help = run("--help").toString();
-    assert.ok(help.includes("build [source] [output] [--platform html|web|gamebudgie]"));
+    const buildHelp = run("build", "--help").toString();
+    assert.match(buildHelp, /build .*\[source\] \[output\]/);
+    assert.match(buildHelp, /--platform .*html, web, gamebudgie/);
     if (process.platform !== "win32") assert.equal(execFileSync(cli, ["--help"], { encoding: "utf8" }), help);
     assert.doesNotMatch(help, /--game/);
     run("build", dir);
@@ -303,4 +312,59 @@ test("project commands accept arbitrary paths and keep builds outside sources", 
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
+});
+
+test("Git projects exclude development files from every package", async (t) => {
+  const parent = await mkdtemp(join(tmpdir(), "gb-repo-"));
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  const cwd = join(parent, "game");
+  await cp("templates/canvas", cwd, { recursive: true });
+  execFileSync("git", ["init", "-q"], { cwd });
+  const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "pipe" });
+  const ignored = [
+    ".git/HEAD",
+    ".gitignore",
+    ".github/workflows/test.yml",
+    ".env",
+    ".npmrc",
+    "node_modules/test/_sdk/file.js",
+    "assets/.DS_Store",
+    "assets/.env.local",
+    "assets/.git",
+  ];
+  for (const file of ignored.slice(1)) {
+    await mkdir(join(cwd, file, ".."), { recursive: true });
+    await writeFile(join(cwd, file), "PRIVATE_VALUE");
+  }
+  await writeFile(join(cwd, "assets/logo.txt"), "logo");
+  run("validate");
+  run("build");
+  run("build", "--platform", "web");
+  run("build", "--platform", "gamebudgie");
+  assert.doesNotMatch(await readFile(join(parent, "game.html"), "utf8"), /PRIVATE_VALUE/);
+  const archive = unzipSync(await readFile(join(parent, "game-gamebudgie.zip")));
+  assert.ok(archive["assets/logo.txt"]);
+  for (const file of ignored) {
+    assert.equal(archive[file], undefined, file);
+    await assert.rejects(stat(join(parent, "game-site/game", file)), { code: "ENOENT" });
+  }
+});
+
+test("excluded dependencies and reserved runtime directories report the offending paths", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-invalid-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  await cp("templates/canvas", cwd, { recursive: true });
+  const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "pipe" });
+  await mkdir(join(cwd, "_sdk"));
+  assert.throws(() => run("build"), /"file":"_sdk"/);
+  await rm(join(cwd, "_sdk"), { recursive: true });
+  await writeFile(join(cwd, ".env.js"), "export default 1");
+  await writeFile(join(cwd, "index.html"), '<script type="module" src="./.env.js"></script>');
+  assert.throws(() => run("build"), /INVALID_DEPENDENCY.*\.env\.js/);
+  const path = join(cwd, "game.json");
+  const manifest = JSON.parse(await readFile(path, "utf8"));
+  manifest.assets = [".env.js"];
+  await writeFile(path, JSON.stringify(manifest));
+  assert.throws(() => run("validate"), /Excluded file in manifest/);
+  assert.throws(() => run("build"), /"file":".env.js"/);
 });

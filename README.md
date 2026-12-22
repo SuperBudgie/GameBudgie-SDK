@@ -11,7 +11,7 @@ An engine-independent, Apache-2.0 browser game SDK for desktop, mobile and stand
 Node.js 22+ is required for the development CLI.
 
 ```sh
-npm install
+npm ci
 npm test
 node cli/gamebudgie.mjs create my-game
 node cli/gamebudgie.mjs dev my-game
@@ -21,6 +21,23 @@ node cli/gamebudgie.mjs build --platform gamebudgie my-game my-game.zip
 ```
 
 Development watches source files and reloads the player after each successful rebuild. Invalid edits preserve the last working snapshot. Use `--port 4174` to change the loopback port.
+
+### Standalone Git projects
+
+A game directory can also be the repository root. With the CLI on your PATH, run:
+
+```sh
+gamebudgie create demo
+cd demo
+git init
+gamebudgie validate
+gamebudgie build
+```
+
+This writes `../demo.html`. Run `gamebudgie build --help` for the other formats.
+
+At every depth the SDK skips `.git` (including worktree files), `.github`, `.gitignore`, `node_modules`, `.DS_Store`, `.npmrc` and names beginning with `.env`. Matching is case-insensitive. The SDK does not interpret Git ignore patterns. Keep other private files outside the game source. References to excluded assets or modules fail the build. The generated `_sdk` directory remains reserved. Links and special files in included paths are rejected.
+
 
 ### CLI workflow
 

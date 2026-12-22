@@ -1,3 +1,4 @@
+import { ignoredSourcePath } from "./source.js";
 import { parse as html, type DefaultTreeAdapterMap } from "parse5";
 import { init, parse } from "es-module-lexer";
 import { readFile, lstat } from "node:fs/promises";
@@ -35,6 +36,7 @@ export async function dependencies(root: string, entry: string, source: boolean)
     } catch {
       return error(file, ref);
     }
+    if (ignoredSourcePath(path)) return error(file, ref);
     if (source && path.startsWith("_sdk/")) return;
     const key = kind + ":" + path;
     if (seen.has(key)) return;

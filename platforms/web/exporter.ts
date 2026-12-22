@@ -11,8 +11,9 @@ export const exporter: PlatformExporter = {
     return validateLayout(context, this, "game", ["index.html", "player.js"]);
   },
   id: "web",
-  async export({ root, destination, sdkRoot }) {
-    await copyGame(root, join(destination, "game"), this.adapterEntry);
+  async export(context) {
+    const { destination, sdkRoot } = context;
+    await copyGame(context, join(destination, "game"), this.adapterEntry);
     await cp(join(sdkRoot, "cli", "site", "index.html"), join(destination, "index.html"));
     await cp(join(sdkRoot, "cli", "site", "player.js"), join(destination, "player.js"));
   },
