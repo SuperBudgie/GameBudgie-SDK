@@ -5,6 +5,9 @@
   "version": "0.1.0",
   "entry": "index.html",
   "input": { "movement": "joystick", "actions": ["Boost"] },
-  "translations": { "es": { "actions": ["Impulso"] }, "zh-Hans": { "actions": ["加速"] } },
+  "translations": {
+    "es": { "actions": ["Impulso"], "name": "Recolector de estrellas" },
+    "zh-Hans": { "actions": ["加速"], "name": "星星收集者" }
+  },
   "assets": ["style.css", "src/game.js"]
 }

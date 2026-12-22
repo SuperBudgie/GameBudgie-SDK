@@ -35,6 +35,8 @@ export async function createProject(name: string, directory = name) {
     const templateName = localizedGame(manifest, "en").name;
     // Only scaffolding assigns identity. Builds and renames preserve the saved UUID.
     const game = { ...manifest, id: randomUUID(), name };
+    // Keep translated controls, but don't give new games the demo's localized names.
+    for (const translation of Object.values(game.translations ?? {})) delete translation.name;
     const displayName = localizedGame(game, "en").name;
     await writeFile(manifestPath, JSON.stringify(game, null, 2) + "\n");
     const htmlPath = join(target, manifest.entry);
