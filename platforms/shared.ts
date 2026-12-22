@@ -57,7 +57,7 @@ export async function copyGame({ root, files }: ExportContext, destination: stri
   await cp(dist, sdk, {
     recursive: true,
     filter: (path) =>
-      !["platforms", "src/binding.js"].includes(relative(dist, path).split(sep).join("/")) &&
+      !["platforms", "cli", "src/binding.js"].includes(relative(dist, path).split(sep).join("/")) &&
       !path.endsWith(".map") &&
       !path.endsWith(".d.ts"),
   });
@@ -156,6 +156,7 @@ export async function validateLayout(
         file.isFile() &&
         name.endsWith(".js") &&
         !name.startsWith("platforms/") &&
+        !name.startsWith("cli/") &&
         name !== "src/binding.js"
       )
         expected.set(join(sdk, name), path);
@@ -163,7 +164,7 @@ export async function validateLayout(
     expected.set(join(sdk, exporter.adapterEntry), join(dist, exporter.adapterEntry));
     expected.set(join(sdk, "LICENSE"), join(context.sdkRoot, "LICENSE"));
     for (const file of shellFiles)
-      expected.set(join(destination, file), join(context.sdkRoot, "cli/site", file));
+      expected.set(join(destination, file), join(context.sdkRoot, "dist/cli/site", file));
     for (const file of await readdir(destination, { recursive: true, withFileTypes: true })) {
       if (file.isDirectory()) continue;
       const path = join(file.parentPath, file.name);

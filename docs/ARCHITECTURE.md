@@ -102,6 +102,8 @@ The SDK CLI creates the standard game source layout with root game.json, index.h
 
 ### Developer workflow
 
+The CLI and platform exporters compile together under strict TypeScript. CLI sources import sibling platform modules using NodeNext relative imports. The npm binary points to `dist/cli/gamebudgie.js`. The build copies browser templates from `cli/site` to `dist/cli/site`. Game exports exclude the Node CLI tree from the browser runtime. The web exporter copies the two shell assets separately.
+
 The CLI is the sole owner of creating, validating, building, serving and exporting static game projects. Development watches source changes and builds fresh validated snapshots with the web exporter. The outer player reloads only after a successful rebuild; invalid edits keep the last working snapshot. The server binds to loopback. Open the standalone document directly. Default outputs are sibling files or directories outside the source. This intentionally avoids a framework-specific bundler, per-game exporter or backend.
 
 Keyboard aliases and virtual controls feed the same logical input channels. Direction aliases are deduplicated; D-pad snapping uses the same horizontal tie rule on keyboard and touch. Game code reads the logical frame, not raw gameplay key codes. Native pointer interactions remain engine-owned.

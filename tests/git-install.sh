@@ -19,3 +19,8 @@ cp -R ../starter/. .
 "$cli" validate
 "$cli" build
 test -s ../demo.html
+"$cli" build --platform web
+"$cli" build --platform gamebudgie
+test -s ../demo-site/player.js
+test -s ../demo-gamebudgie.zip
+test ! -e ../demo-site/game/_sdk/cli

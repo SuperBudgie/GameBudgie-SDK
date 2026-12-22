@@ -15,7 +15,7 @@ Define the objective, win/loss conditions, difficulty progression, first-session
 
 ## 2. Implement
 
-For a new game, run the SDK CLI `gamebudgie create <game-id> [directory]` (or `node cli/gamebudgie.mjs create <game-id> [directory]` from the SDK checkout). Start from its default layout: root game.json, index.html and style.css, src/game.js and assets/. Use an existing static directory for changes to an existing game. Keep game-specific modules under src/ and media under assets/. The SDK CLI owns validation, live-reloading dev, build, and platform packaging; do not create a game-specific export script or copy SDK internals. Choose DOM, Canvas or WebGL according to gameplay needs. Keep game logic separate from rendering and platform services. Use local assets with documented licenses; declare runtime assets in game.json. Avoid backend dependencies unless explicitly requested.
+For a new game, run the SDK CLI `gamebudgie create <game-id> [directory]` (or `node dist/cli/gamebudgie.js create <game-id> [directory]` from the SDK checkout). Start from its default layout: root game.json, index.html and style.css, src/game.js and assets/. Use an existing static directory for changes to an existing game. Keep game-specific modules under src/ and media under assets/. The SDK CLI owns validation, live-reloading dev, build, and platform packaging; do not create a game-specific export script or copy SDK internals. Choose DOM, Canvas or WebGL according to gameplay needs. Keep game logic separate from rendering and platform services. Use local assets with documented licenses; declare runtime assets in game.json. Avoid backend dependencies unless explicitly requested.
 
 Define game.json with English title, stable ID and only required controls. Use at most four contiguous action labels. Use SDK camera gestures, not competing handlers. Lock the camera only during precise object manipulation. Use one readFrame call per update. Keep action order stable across locales.
 
@@ -30,11 +30,11 @@ Provide readable objectives, responsive feedback, meaningful progression, restar
 From the SDK checkout with Node.js 22 or newer, install dependencies and run npm test to build and test the SDK. Use the CLI with the actual game directory and fresh output directories:
 
 ```sh
-node cli/gamebudgie.mjs validate my-game
-node cli/gamebudgie.mjs dev my-game
-node cli/gamebudgie.mjs build my-game
-node cli/gamebudgie.mjs build --platform web my-game my-game-site
-node cli/gamebudgie.mjs build --platform gamebudgie my-game my-game.zip
+node dist/cli/gamebudgie.js validate my-game
+node dist/cli/gamebudgie.js dev my-game
+node dist/cli/gamebudgie.js build my-game
+node dist/cli/gamebudgie.js build --platform web my-game my-game-site
+node dist/cli/gamebudgie.js build --platform gamebudgie my-game my-game.zip
 ```
 
 Dev rebuilds on edits. Open the standalone HTML offline, and extract the upload ZIP for isolated testing. Test the packaged web output over HTTP, not just source files. The web export is a trusted preview; production uploads require an isolated game origin.

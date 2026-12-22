@@ -4,11 +4,12 @@ import { simple } from "acorn-walk";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { build } from "esbuild";
-import { parse, serialize } from "parse5";
-import { normalizeImageSets } from "../dist/platforms/resources.js";
-import { within } from "../dist/platforms/shared.js";
+import { parse, serialize, type DefaultTreeAdapterMap } from "parse5";
+import { normalizeImageSets } from "../platforms/resources.js";
+import { validateManifest } from "../src/protocol.js";
+import { within } from "../platforms/shared.js";
 
-const media = {
+const media: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -23,13 +24,13 @@ const media = {
   ".mp4": "video/mp4",
 };
 // Restrict the bundler to the already validated staging tree.
-function local(root, base, ref) {
+function local(root: string, base: string, ref: string) {
   if (/^(?:[a-z]+:|[/\\\\])/i.test(ref)) throw Error("Unsupported standalone reference: " + ref);
-  const path = resolve(base, decodeURIComponent(ref.split(/[?#]/)[0]));
+  const path = resolve(base, decodeURIComponent(ref.split(/[?#]/)[0] ?? ""));
   if (!within(root, path)) throw Error("Resource outside game: " + ref);
   return path;
 }
-async function bundle(root, entry) {
+async function bundle(root: string, entry: string) {
   const result = await build({
     entryPoints: [entry],
     bundle: true,
@@ -62,10 +63,16 @@ async function bundle(root, entry) {
           api.onLoad({ filter: /\.m?js$/ }, async ({ path }) => {
             let contents = await readFile(path, "utf8");
             // Resolve literal module-relative asset URLs before esbuild moves the module.
-            const refs = [];
+            const refs: { start: number; end: number; value: string }[] = [];
             const ast = parseModule(contents, { sourceType: "module", ecmaVersion: "latest", ranges: true });
             // Only unresolved references can refer to the browser's URL constructor.
-            const scope = analyze(ast, { sourceType: "module", ecmaVersion: 2024, ignoreEval: true });
+            // Acorn produces ESTree nodes but its declarations allow a broader directive shape.
+            const scope = analyze(ast as Parameters<typeof analyze>[0], {
+              sourceType: "module",
+              ecmaVersion: 2024,
+              ignoreEval: true,
+            });
+            if (!scope.globalScope) throw new Error("Missing module scope");
             const globals = new Set(scope.globalScope.through.map((ref) => ref.identifier));
             simple(ast, {
               NewExpression(node) {
@@ -75,16 +82,17 @@ async function bundle(root, entry) {
                   node.callee.name === "URL" &&
                   globals.has(node.callee) &&
                   node.arguments.length === 2 &&
-                  pathArg.type === "Literal" &&
+                  pathArg?.type === "Literal" &&
                   typeof pathArg.value === "string" &&
-                  base.type === "MemberExpression" &&
+                  base?.type === "MemberExpression" &&
                   !base.computed &&
+                  base.property.type === "Identifier" &&
                   base.property.name === "url" &&
                   base.object.type === "MetaProperty" &&
                   base.object.meta.name === "import" &&
                   base.object.property.name === "meta"
                 )
-                  refs.push(pathArg);
+                  refs.push({ start: pathArg.start, end: pathArg.end, value: pathArg.value });
               },
             });
             // Replace only literal ranges, from right to left to preserve source offsets.
@@ -102,24 +110,26 @@ async function bundle(root, entry) {
       },
     ],
   });
-  if (result.outputFiles.length !== 1) throw Error("Link CSS from the HTML entry for standalone builds");
+  if (result.outputFiles.length !== 1 || !result.outputFiles[0])
+    throw Error("Link CSS from the HTML entry for standalone builds");
   return result.outputFiles[0].text;
 }
 
 /** Inline the staged game and its local modules for direct offline playback. */
-export async function singleHtml(root) {
+export async function singleHtml(root: string) {
   const manifest = await readFile(join(root, "game.json"), "utf8");
-  const entry = join(root, JSON.parse(manifest).entry);
+  const metadata: unknown = JSON.parse(manifest);
+  validateManifest(metadata);
+  const entry = join(root, metadata.entry);
   const doc = parse(await readFile(entry, "utf8"));
   const base = dirname(entry);
   const license = await readFile(join(root, "_sdk/LICENSE"), "utf8");
   let modules = 0;
-  function inline(node, tag, code) {
-    node.nodeName = node.tagName = tag;
-    node.attrs = tag === "script" ? [{ name: "type", value: "module" }] : [];
-    node.childNodes = [{ nodeName: "#text", value: code, parentNode: node }];
-  }
-  async function visit(node) {
+  async function visit(node: DefaultTreeAdapterMap["node"]): Promise<void> {
+    if (!("tagName" in node)) {
+      if ("childNodes" in node) for (const child of node.childNodes) await visit(child);
+      return;
+    }
     const attrs = Object.fromEntries((node.attrs ?? []).map((a) => [a.name, a.value]));
     if (node.tagName === "script") {
       if (attrs.type !== "module" || !attrs.src || ++modules > 1)
@@ -130,13 +140,16 @@ export async function singleHtml(root) {
         'const fetch=(input,...args)=>globalThis.fetch(input==="./game.json"||input==="game.json"?"data:application/json;base64,' +
         data +
         '":input,...args);\n';
-      inline(node, "script", (prefix + code).replace(/<\/script/gi, "<\\/script"));
+      const value = (prefix + code).replace(/<\/script/gi, "<\\/script");
+      node.attrs = [{ name: "type", value: "module" }];
+      node.childNodes = [{ nodeName: "#text", value, parentNode: node }];
     } else if (node.tagName === "link" && attrs.rel?.toLowerCase().split(/\s+/).includes("stylesheet")) {
-      const css = await bundle(root, local(root, base, attrs.href));
+      const href = node.attrs.find((a) => a.name === "href");
+      if (!href) throw new Error("Stylesheet link requires an href");
+      const css = await bundle(root, local(root, base, href.value));
       // Keep link semantics, including media, alternate styles and disabled state.
       if (attrs.integrity) throw Error("Use build --platform web for stylesheets with integrity checks");
-      node.attrs.find((a) => a.name === "href").value =
-        "data:text/css;charset=utf-8;base64," + Buffer.from(css).toString("base64");
+      href.value = "data:text/css;charset=utf-8;base64," + Buffer.from(css).toString("base64");
     } else {
       if (attrs.srcset || node.tagName === "base") throw Error("Use build --platform web for base or srcset");
       for (const a of node.attrs ?? []) {
@@ -173,7 +186,8 @@ export async function singleHtml(root) {
     target: "es2022",
     minify: true,
   });
-  const script = result.outputFiles[0].text;
+  const script = result.outputFiles[0]?.text;
+  if (!script) throw new Error("Missing bundled player script");
   return (
     shell.replace(
       '<script type="module" src="./player.js"></script>',

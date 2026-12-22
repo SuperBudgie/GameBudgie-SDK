@@ -16,5 +16,5 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "platforms/**/*.ts"]
+  "include": ["cli/**/*.ts", "src/**/*.ts", "platforms/**/*.ts"]
 }

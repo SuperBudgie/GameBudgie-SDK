@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 
 import { unzipSync } from "fflate";
-const cli = resolve("cli/gamebudgie.mjs");
+const cli = resolve("dist/cli/gamebudgie.js");
 
 async function until(check, label) {
   const deadline = Date.now() + 10000;
@@ -125,15 +125,15 @@ test("create, validate and build produce portable static files", async () => {
       "site/game/_sdk/LICENSE",
     ])
       assert.ok((await stat(join(cwd, file))).isFile());
+    await assert.rejects(stat(join(cwd, "site/game/_sdk/cli")), { code: "ENOENT" });
+    const archive = unzipSync(await readFile(join(cwd, "package.zip")));
+    assert.ok(!Object.keys(archive).some((name) => name.startsWith("_sdk/cli/")));
     assert.equal(JSON.parse(await readFile(join(cwd, "site/game/game.json"), "utf8")).id, "demo");
     // The site shell comes from the installed CLI. Bare packs retain the game's own entry.
     for (const file of ["index.html", "player.js"]) {
       assert.deepEqual(await readFile(join(cwd, "site", file)), await readFile(join("cli", "site", file)));
     }
-    assert.deepEqual(
-      Buffer.from(unzipSync(await readFile(join(cwd, "package.zip")))["index.html"]),
-      await readFile(join(cwd, "demo", "index.html")),
-    );
+    assert.deepEqual(Buffer.from(archive["index.html"]), await readFile(join(cwd, "demo", "index.html")));
     assert.throws(() => run("build", "--platform", "web", "demo", "site"));
     assert.throws(() => run("build", "--platform", "web", "demo", "demo/nested"));
     await symlink(join(cwd, "site"), join(cwd, "demo", "escape"));

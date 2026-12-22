@@ -8,16 +8,16 @@ An engine-independent, Apache-2.0 browser game SDK for desktop, mobile and stand
 
 ## Quick start
 
-Node.js 22+ is required for the development CLI.
+Node.js 22+ is required for the development CLI. Installed projects use `gamebudgie`. In an SDK checkout, run `npm run build` after editing TypeScript and invoke `dist/cli/gamebudgie.js`. The build creates this executable and copies the web player template alongside it.
 
 ```sh
 npm ci
 npm test
-node cli/gamebudgie.mjs create my-game
-node cli/gamebudgie.mjs dev my-game
-node cli/gamebudgie.mjs build my-game
-node cli/gamebudgie.mjs build --platform web my-game my-game-site
-node cli/gamebudgie.mjs build --platform gamebudgie my-game my-game.zip
+node dist/cli/gamebudgie.js create my-game
+node dist/cli/gamebudgie.js dev my-game
+node dist/cli/gamebudgie.js build my-game
+node dist/cli/gamebudgie.js build --platform web my-game my-game-site
+node dist/cli/gamebudgie.js build --platform gamebudgie my-game my-game.zip
 ```
 
 Development watches source files and reloads the player after each successful rebuild. Invalid edits preserve the last working snapshot. Use `--port 4174` to change the loopback port.
@@ -74,7 +74,7 @@ Adapt the starter to DOM, Canvas or WebGL. Add game-specific modules in `src/` a
 
 ### Starfall Cay
 
-After installing dependencies, run `npm run prepare:three`. Preview with `node cli/gamebudgie.mjs dev examples/starfall` or build a standalone site with `node cli/gamebudgie.mjs build --platform web examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
+After installing dependencies, run `npm run prepare:three`. Preview with `node dist/cli/gamebudgie.js dev examples/starfall` or build a standalone site with `node dist/cli/gamebudgie.js build --platform web examples/starfall starfall-site`. Open the preview URL in a browser with WebGL 2.
 
 Guide the puffin to three stars, jump to reach the floating star, then approach the lighthouse and light the beacon. A gold arrow points toward the next objective when it is off screen.
 
@@ -90,21 +90,21 @@ Starfall Cay and 3D Parking Challenge share the pinned Three.js development depe
 
 ### Orbit Match
 
-Run `node cli/gamebudgie.mjs dev examples/orbit-match` or build with `node cli/gamebudgie.mjs build --platform web examples/orbit-match orbit-site`. Tap a piece, then drag it to the matching outline. Drag the background to pan, and pinch or use the wheel to zoom. Tap away to deselect.
+Run `node dist/cli/gamebudgie.js dev examples/orbit-match` or build with `node dist/cli/gamebudgie.js build --platform web examples/orbit-match orbit-site`. Tap a piece, then drag it to the matching outline. Drag the background to pan, and pinch or use the wheel to zoom. Tap away to deselect.
 
 The example uses SDK taps for selection and locks the camera while the game owns the drag. A wrong drop, cancellation, pause or focus loss returns the piece home and restores camera gestures. The third match reports a win. Reset starts another round.
 
 ### Relay Command
 
-Run `node cli/gamebudgie.mjs dev examples/relay` or `node cli/gamebudgie.mjs build --platform web examples/relay relay-site`. Select a drone, then tap the map to send it to a destination. Match both letters to bring the relays online. Tap a single selected drone again to deselect; repeated taps on overlapping drones cycle through them. Drag to pan even during selection, pinch or scroll to zoom, and use Center (Space) to restore the view. Orders continue while you command the other drone.
+Run `node dist/cli/gamebudgie.js dev examples/relay` or `node dist/cli/gamebudgie.js build --platform web examples/relay relay-site`. Select a drone, then tap the map to send it to a destination. Match both letters to bring the relays online. Tap a single selected drone again to deselect; repeated taps on overlapping drones cycle through them. Drag to pan even during selection, pinch or scroll to zoom, and use Center (Space) to restore the view. Orders continue while you command the other drone.
 
 ### Physics Car Challenge
 
-Run `node cli/gamebudgie.mjs dev examples/physics-car` or build with `node cli/gamebudgie.mjs build --platform web examples/physics-car car-site`. Drive through numbered gates using continuous throttle and steering, with Brake and Boost actions.
+Run `node dist/cli/gamebudgie.js dev examples/physics-car` or build with `node dist/cli/gamebudgie.js build --platform web examples/physics-car car-site`. Drive through numbered gates using continuous throttle and steering, with Brake and Boost actions.
 
 ### 3D Parking Challenge
 
-Run `npm run prepare:three` after installing dependencies, then `node cli/gamebudgie.mjs dev examples/three-parking` or build with `node cli/gamebudgie.mjs build --platform web examples/three-parking parking-site`. Three.js is a pinned example-only dependency; its modules and MIT license are copied into the static game. WebGL 2 is required.
+Run `npm run prepare:three` after installing dependencies, then `node dist/cli/gamebudgie.js dev examples/three-parking` or build with `node dist/cli/gamebudgie.js build --platform web examples/three-parking parking-site`. Three.js is a pinned example-only dependency; its modules and MIT license are copied into the static game. WebGL 2 is required.
 
 ## Input
 

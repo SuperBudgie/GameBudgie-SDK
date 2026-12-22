@@ -1,9 +1,10 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { exists } from "../dist/platforms/shared.js";
+import { validateManifest } from "../src/protocol.js";
+import { exists } from "../platforms/shared.js";
 
-const sdkRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const sdkRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 /**
  * Scaffold a game without overwriting an existing project.
@@ -12,7 +13,7 @@ const sdkRoot = dirname(dirname(fileURLToPath(import.meta.url)));
  * @param directory - Destination, defaulting to the game ID.
  * @returns Absolute path of the new project.
  */
-export async function createProject(name, directory = name) {
+export async function createProject(name: string, directory = name) {
   const target = resolve(directory);
   if (await exists(target)) throw new Error("Target already exists");
   await mkdir(dirname(target), { recursive: true });
@@ -27,12 +28,13 @@ export async function createProject(name, directory = name) {
         force: false,
       });
     const manifestPath = join(target, "game.json");
-    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    const manifest: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+    validateManifest(manifest);
     const templateTitle = manifest.title;
     manifest.id = name;
     manifest.title = name
       .split("-")
-      .map((word) => word[0].toUpperCase() + word.slice(1))
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(" ");
     // The generated game title is the fallback until the author translates it.
     for (const translation of Object.values(manifest.translations ?? {})) delete translation.title;

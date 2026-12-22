@@ -14,7 +14,7 @@ export const exporter: PlatformExporter = {
   async export(context) {
     const { destination, sdkRoot } = context;
     await copyGame(context, join(destination, "game"), this.adapterEntry);
-    await cp(join(sdkRoot, "cli", "site", "index.html"), join(destination, "index.html"));
-    await cp(join(sdkRoot, "cli", "site", "player.js"), join(destination, "player.js"));
+    await cp(join(sdkRoot, "dist", "cli", "site", "index.html"), join(destination, "index.html"));
+    await cp(join(sdkRoot, "dist", "cli", "site", "player.js"), join(destination, "player.js"));
   },
 };

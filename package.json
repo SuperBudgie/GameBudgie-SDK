@@ -30,11 +30,10 @@
     }
   },
   "bin": {
-    "gamebudgie": "./cli/gamebudgie.mjs"
+    "gamebudgie": "./dist/cli/gamebudgie.js"
   },
   "files": [
     "dist",
-    "cli",
     "templates",
     "LICENSE",
     "README.md"
@@ -56,8 +55,10 @@
     "@microsoft/tsdoc": "0.17.1",
     "@playwright/test": "1.56.1",
     "@types/css-tree": "3.2.0",
+    "@types/eslint-scope": "8.4.0",
     "@types/node": "22.20.8",
     "@types/parse-srcset": "1.0.0",
+    "@typescript-eslint/parser": "8.48.1",
     "eslint": "9.39.1",
     "globals": "16.5.0",
     "prettier": "3.10.3",

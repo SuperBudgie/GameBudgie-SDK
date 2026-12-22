@@ -9,7 +9,7 @@ test("development player reloads after a successful source edit", async ({ page 
   let child, exited;
   try {
     await cp("templates/canvas", source, { recursive: true });
-    child = spawn(process.execPath, [resolve("cli/gamebudgie.mjs"), "dev", source, "--port", "0"]);
+    child = spawn(process.execPath, [resolve("dist/cli/gamebudgie.js"), "dev", source, "--port", "0"]);
     exited = new Promise((resolve) => child.once("exit", resolve));
     let logs = "";
     child.stdout.on("data", (data) => (logs += data));
@@ -40,7 +40,7 @@ test("default build plays from a single local file while offline", async ({ page
   try {
     const { execFileSync } = await import("node:child_process");
     const { pathToFileURL } = await import("node:url");
-    const cli = resolve("cli/gamebudgie.mjs");
+    const cli = resolve("dist/cli/gamebudgie.js");
     execFileSync(process.execPath, [cli, "create", "demo"], { cwd: dir });
     const root = join(dir, "demo");
     await writeFile(

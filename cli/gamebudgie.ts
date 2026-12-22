@@ -1,25 +1,25 @@
 #!/usr/bin/env node
 import { Command, InvalidArgumentError, Option } from "commander";
-import { validate } from "../dist/platforms/shared.js";
-import { exporter as web } from "../dist/platforms/web/exporter.js";
-import { buildGame, platforms } from "./build.mjs";
-import { createProject } from "./create.mjs";
-import { dev } from "./server.mjs";
+import { validate } from "../platforms/shared.js";
+import { exporter as web } from "../platforms/web/exporter.js";
+import { buildGame, platforms, type Platform } from "./build.js";
+import { createProject } from "./create.js";
+import { dev } from "./server.js";
 
-function gameId(value) {
+function gameId(value: string) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))
     throw new InvalidArgumentError("Use lowercase letters, digits and single hyphens.");
   return value;
 }
 
-function portNumber(value) {
+function portNumber(value: string) {
   if (!/^\d+$/.test(value) || Number(value) > 65535)
     throw new InvalidArgumentError("Expected a port from 0 to 65535.");
   return Number(value);
 }
 
 // Commander normally keeps the last value. Reject duplicates to catch scripting mistakes.
-function singleOption(flags, description, parse) {
+function singleOption<T>(flags: string, description: string, parse: (value: string) => T) {
   return new Option(flags, description).argParser((value, previous) => {
     if (previous !== undefined) throw new InvalidArgumentError("Specify this option only once.");
     return parse(value);
@@ -36,7 +36,7 @@ program
   .description("Scaffold a new game")
   .argument("<id>", "Game ID", gameId)
   .argument("[directory]", "New project directory")
-  .action(async (id, directory) => {
+  .action(async (id: string, directory?: string) => {
     console.log("Created " + (await createProject(id, directory)));
   });
 
@@ -44,7 +44,7 @@ program
   .command("validate")
   .description("Check the game source and manifest")
   .argument("[source]", "Game directory", ".")
-  .action(async (source) => {
+  .action(async (source: string) => {
     const { manifest } = await validate(source);
     console.log("Valid game: " + manifest.id);
   });
@@ -55,7 +55,7 @@ const preview = program
   .argument("[source]", "Game directory", ".")
   .argument("[port]", "Legacy positional port", portNumber)
   .addOption(singleOption("--port <port>", "Loopback port (default: 4173)", portNumber))
-  .action(async (source, port, options) => {
+  .action(async (source: string, port: number | undefined, options: { port?: number }) => {
     if (port !== undefined && options.port !== undefined) preview.error("Specify the port only once.");
     await dev(source, options.port ?? port ?? 4173, web);
   });
@@ -72,11 +72,11 @@ program
       (value) => {
         if (!platforms.includes(value))
           throw new InvalidArgumentError("Expected one of " + platforms.join(", ") + ".");
-        return value;
+        return value as Platform;
       },
     ),
   )
-  .action(async (source, output, options) => {
+  .action(async (source: string, output: string | undefined, options: { platform?: Platform }) => {
     console.log(await buildGame(source, output, options.platform));
   });
 

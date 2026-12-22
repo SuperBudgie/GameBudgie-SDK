@@ -51,7 +51,7 @@ for (const path of globSync(
   [
     "src/**/*.ts",
     "platforms/**/*.ts",
-    "cli/**/*.mjs",
+    "cli/**/*.ts",
     "cli/**/*.js",
     "examples/**/*.js",
     "templates/**/*.js",
