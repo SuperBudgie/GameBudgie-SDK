@@ -7,6 +7,20 @@ import { exists } from "../platforms/shared.js";
 
 const sdkRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
+// Keep the lock template under a neutral filename so npm packs it with the CLI.
+// Scaffolding should not need network access or run dependency install scripts.
+async function writeProjectFiles(target: string, name: string) {
+  const npm = join(sdkRoot, "templates", "npm");
+  const project = JSON.parse(await readFile(join(npm, "project.json"), "utf8"));
+  const lock = JSON.parse(await readFile(join(npm, "lock.json"), "utf8"));
+  project.name = name;
+  lock.name = name;
+  lock.packages[""].name = name;
+  await writeFile(join(target, "package.json"), JSON.stringify(project, null, 2) + "\n");
+  await writeFile(join(target, "package-lock.json"), JSON.stringify(lock, null, 2) + "\n");
+  await writeFile(join(target, ".gitignore"), "node_modules/\n");
+}
+
 /**
  * Scaffold a game without overwriting an existing project.
  *
@@ -28,6 +42,7 @@ export async function createProject(name: string, directory = name) {
         errorOnExist: true,
         force: false,
       });
+    await writeProjectFiles(target, name);
     const manifestPath = join(target, "game.json");
     const manifest: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
     validateManifest(manifest);

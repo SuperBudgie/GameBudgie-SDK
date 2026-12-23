@@ -15,12 +15,17 @@ npm install --no-audit --no-fund "git+file://$source_dir#$revision"
 cli=./node_modules/.bin/gamebudgie
 test -s node_modules/@gamebudgie/sdk/dist/index.js
 "$cli" create demo ../starter
-cp -R ../starter/. .
-"$cli" validate
-"$cli" build
-test -s ../demo.html
-"$cli" build --platform web
-"$cli" build --platform gamebudgie
-test -s ../demo-site/player.js
-test -s ../demo-gamebudgie.zip
-test ! -e ../demo-site/game/_sdk/cli
+# The new game must install and run without the parent CLI or its dependencies.
+cd ../starter
+git init -q
+npm ci --no-audit --no-fund
+npm run validate
+npm run build
+test -s ../starter.html
+npm run build -- --platform web
+npm run build -- --platform gamebudgie
+test -s ../starter-site/player.js
+test -s ../starter-gamebudgie.zip
+test ! -e ../starter-site/game/_sdk/cli
+test ! -e ../starter-site/game/package.json
+test ! -e ../starter-site/game/package-lock.json

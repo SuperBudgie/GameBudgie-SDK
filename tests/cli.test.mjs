@@ -104,6 +104,15 @@ test("create, validate and build produce portable static files", async () => {
     );
     const manifest = JSON.parse(await readFile(join(cwd, "demo", "game.json"), "utf8"));
     assert.equal(manifest.name, "demo");
+    const pkg = JSON.parse(await readFile(join(cwd, "demo/package.json"), "utf8"));
+    const lock = JSON.parse(await readFile(join(cwd, "demo/package-lock.json"), "utf8"));
+    assert.equal(pkg.name, manifest.name);
+    assert.equal(lock.name, pkg.name);
+    assert.equal(lock.packages[""].name, pkg.name);
+    assert.deepEqual(lock.packages[""].devDependencies, pkg.devDependencies);
+    assert.match(pkg.devDependencies["@gamebudgie/sdk"], /#[a-f0-9]{40}$/);
+    for (const command of ["build", "dev", "validate"])
+      assert.equal(pkg.scripts[command], "gamebudgie " + command);
     assert.equal(manifest.title, "Demo");
     assert.equal(manifest.description, "Play Demo in your browser.");
     assert.match(manifest.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -337,6 +346,11 @@ test("Git projects exclude development files from every package", async (t) => {
     ".github/workflows/test.yml",
     ".env",
     ".npmrc",
+    "package.json",
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
     "node_modules/test/_sdk/file.js",
     "assets/.DS_Store",
     "assets/.env.local",
@@ -344,7 +358,10 @@ test("Git projects exclude development files from every package", async (t) => {
   ];
   for (const file of ignored.slice(1)) {
     await mkdir(join(cwd, file, ".."), { recursive: true });
-    await writeFile(join(cwd, file), "PRIVATE_VALUE");
+    await writeFile(
+      join(cwd, file),
+      file.endsWith(".json") ? JSON.stringify({ private: true, marker: "PRIVATE_VALUE" }) : "PRIVATE_VALUE",
+    );
   }
   await writeFile(join(cwd, "assets/logo.txt"), "logo");
   run("validate");
