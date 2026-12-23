@@ -9,6 +9,6 @@
     "build": "gamebudgie build"
   },
   "devDependencies": {
-    "@gamebudgie/sdk": "git+https://github.com/SuperBudgie/GameBudgie-SDK.git#sdk-baselines/v0.1.0-2"
+    "@gamebudgie/sdk": "git+https://github.com/SuperBudgie/GameBudgie-SDK.git#267dc9c90a68345f1c9e14e8ea9728b935bcb539"
   }
 }
