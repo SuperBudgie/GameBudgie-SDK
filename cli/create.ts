@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateManifest } from "../src/protocol.js";
@@ -29,6 +30,34 @@ async function installedSnapshotRevision(): Promise<string | undefined> {
   }
 }
 
+// Never run npm's resolver inside a newly created game: npm may discover a
+// parent workspace and write its lockfile instead of the game's own lockfile.
+async function resolveSnapshotLock(project: string) {
+  const directory = await mkdtemp(join(tmpdir(), "gamebudgie-lock-"));
+  try {
+    await writeFile(join(directory, "package.json"), project);
+    const args = [
+      "install",
+      "--package-lock-only",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      "--workspaces=false",
+    ];
+    const npmCli = process.env.npm_execpath;
+    if (npmCli) execFileSync(process.execPath, [npmCli, ...args], { cwd: directory, stdio: "pipe" });
+    else
+      execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", args, {
+        cwd: directory,
+        stdio: "pipe",
+        shell: process.platform === "win32",
+      });
+    return JSON.parse(await readFile(join(directory, "package-lock.json"), "utf8"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 // Keep the lock template under a neutral filename so npm packs it with the CLI.
 // Normal scaffolding uses the committed lock and executes no install scripts.
 async function writeProjectFiles(target: string, name: string) {
@@ -39,7 +68,7 @@ async function writeProjectFiles(target: string, name: string) {
   const spec: string = project.devDependencies[sdk];
   await writeFile(join(target, "package.json"), JSON.stringify(project, null, 2) + "\n");
   let lock;
-  if (spec.endsWith("#sdk-baselines/v0.1.0")) {
+  if (/#sdk-baselines\/[^#]+$/.test(spec)) {
     // Prefer the installed snapshot's immutable revision and its bundled lock.
     // Resolve the retained branch only when there is no consumer lockfile.
     let revision = await installedSnapshotRevision();
@@ -48,16 +77,7 @@ async function writeProjectFiles(target: string, name: string) {
       const entry = lock.packages["node_modules/" + sdk];
       entry.resolved = entry.resolved.slice(0, entry.resolved.lastIndexOf("#") + 1) + revision;
     } else {
-      const args = ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"];
-      const npmCli = process.env.npm_execpath;
-      if (npmCli) execFileSync(process.execPath, [npmCli, ...args], { cwd: target, stdio: "pipe" });
-      else
-        execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", args, {
-          cwd: target,
-          stdio: "pipe",
-          shell: process.platform === "win32",
-        });
-      lock = JSON.parse(await readFile(join(target, "package-lock.json"), "utf8"));
+      lock = await resolveSnapshotLock(JSON.stringify(project, null, 2) + "\n");
       const resolved: string = lock.packages["node_modules/" + sdk].resolved;
       revision = resolved.split("#").at(-1);
     }

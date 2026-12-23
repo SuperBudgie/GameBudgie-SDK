@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm, readFile, stat, symlink, cp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { execFileSync, spawn } from "node:child_process";
 
 import { unzipSync } from "fflate";
@@ -526,4 +527,82 @@ test("standalone requires an active module and rejects unsupported local embeds"
   await reject(html + '<object data="./index.html"></object>', /Unsupported standalone object/);
   await writeFile(join(cwd, "demo/icon.svg"), "<svg/>");
   await reject(html + '<svg><use href="./icon.svg#badge"/></svg>', /external SVG <use>/);
+});
+
+test("bootstrap scaffolding does not modify a parent npm workspace", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "gb-workspace-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+
+  // A local Git package exercises npm's real resolver without relying on GitHub.
+  const dependency = join(directory, "dependency");
+  await mkdir(dependency);
+  await writeFile(
+    join(dependency, "package.json"),
+    JSON.stringify({ name: "@gamebudgie/sdk", version: "0.1.0" }),
+  );
+  const git = (...args) => execFileSync("git", args, { cwd: dependency, encoding: "utf8" });
+  git("init", "-q", "-b", "sdk-baselines/test");
+  git("add", "package.json");
+  git("-c", "user.name=SDK test", "-c", "user.email=sdk@example.invalid", "commit", "-qm", "fixture");
+  const revision = git("rev-parse", "HEAD").trim();
+
+  // Copy the CLI and templates without a consumer lockfile to force fallback.
+  const snapshot = join(directory, "snapshot");
+  await cp("dist", join(snapshot, "dist"), { recursive: true });
+  await cp("templates", join(snapshot, "templates"), { recursive: true });
+  await symlink(resolve("node_modules"), join(snapshot, "node_modules"), "junction");
+  await writeFile(join(snapshot, "package.json"), '{"type":"module"}');
+  const projectPath = join(snapshot, "templates/npm/project.json");
+  const project = JSON.parse(await readFile(projectPath, "utf8"));
+  const spec = "git+" + pathToFileURL(dependency).href + "#sdk-baselines/test";
+  project.devDependencies["@gamebudgie/sdk"] = spec;
+  await writeFile(projectPath, JSON.stringify(project));
+
+  const workspace = join(directory, "workspace");
+  await mkdir(workspace);
+  const parent = JSON.stringify({ name: "workspace", private: true, workspaces: ["games/*"] });
+  await writeFile(join(workspace, "package.json"), parent);
+  const workspaceLock = join(workspace, "package-lock.json");
+  for (const name of ["first", "second"]) {
+    const target = join(workspace, "games", name);
+    execFileSync(process.execPath, [join(snapshot, "dist/cli/gamebudgie.js"), "create", name, target], {
+      cwd: workspace,
+      stdio: "pipe",
+    });
+    const pkg = JSON.parse(await readFile(join(target, "package.json"), "utf8"));
+    const lock = JSON.parse(await readFile(join(target, "package-lock.json"), "utf8"));
+    assert.equal(pkg.devDependencies["@gamebudgie/sdk"], spec.replace("sdk-baselines/test", revision));
+    assert.equal(
+      lock.packages[""].devDependencies["@gamebudgie/sdk"],
+      pkg.devDependencies["@gamebudgie/sdk"],
+    );
+    assert.equal(lock.packages["node_modules/@gamebudgie/sdk"].resolved.split("#")[1], revision);
+    assert.equal(await readFile(join(workspace, "package.json"), "utf8"), parent);
+    if (name === "first") {
+      await assert.rejects(stat(workspaceLock), { code: "ENOENT" });
+      await writeFile(workspaceLock, '{"name":"workspace","lockfileVersion":3,"packages":{}}');
+    } else {
+      assert.equal(
+        await readFile(workspaceLock, "utf8"),
+        '{"name":"workspace","lockfileVersion":3,"packages":{}}',
+      );
+    }
+  }
+  // Resolution failure must remove the new game without touching the workspace.
+  project.devDependencies["@gamebudgie/sdk"] = spec.replace("sdk-baselines/test", "sdk-baselines/missing");
+  await writeFile(projectPath, JSON.stringify(project));
+  const failed = join(workspace, "games", "failed");
+  assert.throws(() =>
+    execFileSync(process.execPath, [join(snapshot, "dist/cli/gamebudgie.js"), "create", "failed", failed], {
+      cwd: workspace,
+      stdio: "pipe",
+    }),
+  );
+  await assert.rejects(stat(failed), { code: "ENOENT" });
+  assert.equal(
+    await readFile(workspaceLock, "utf8"),
+    '{"name":"workspace","lockfileVersion":3,"packages":{}}',
+  );
+  assert.equal(await readFile(join(workspace, "package.json"), "utf8"), parent);
+  await assert.rejects(stat(join(workspace, "node_modules")), { code: "ENOENT" });
 });
