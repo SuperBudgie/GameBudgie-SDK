@@ -2,13 +2,12 @@
   "name": "game-starter",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "gamebudgie dev",
     "validate": "gamebudgie validate",
     "build": "gamebudgie build"
-  },
-  "devDependencies": {
-    "@gamebudgie/sdk": "git+https://github.com/SuperBudgie/GameBudgie-SDK.git#267dc9c90a68345f1c9e14e8ea9728b935bcb539"
   }
 }
