@@ -8,17 +8,19 @@ An engine-independent, Apache-2.0 browser game SDK for desktop, mobile and stand
 
 ## Quick start
 
-Node.js 22+ is required for the development CLI. Installed projects use `gamebudgie`. In an SDK checkout, run `npm run build` after editing TypeScript and invoke `dist/cli/gamebudgie.js`. The build creates this executable and copies the web player template alongside it.
+Node.js 22+ is required. After the SDK is published to npm, create an independent game with:
 
 ```sh
+npx --package=@gamebudgie/sdk@latest gamebudgie create my-game
+cd my-game
 npm ci
-npm test
-node dist/cli/gamebudgie.js create my-game
-node dist/cli/gamebudgie.js dev my-game
-node dist/cli/gamebudgie.js build my-game
-node dist/cli/gamebudgie.js build --platform web my-game my-game-site
-node dist/cli/gamebudgie.js build --platform gamebudgie my-game my-game.zip
+npm run dev
+npm run build
+npm run build -- --platform web
+npm run build -- --platform gamebudgie
 ```
+
+For SDK contributors, use `npm ci`, `npm test`, and `npm run build` in this repository. The checkout CLI is `node dist/cli/gamebudgie.js`. Scaffolding requires the matching SDK version to be available from the npm registry or its cache; SDK tests use a temporary registry serving the actual packed candidate.
 
 Development watches source files and reloads the player after each successful rebuild. Invalid edits preserve the last working snapshot. Use `--port 4174` to change the loopback port.
 
@@ -35,7 +37,11 @@ npm run validate
 npm run build
 ```
 
-Each game owns its npm scripts, SDK pin and lockfile. The scaffold includes a tested, immutable SDK baseline. The baseline is retained on the `sdk-baselines/v0.1.0-2` branch. Regular SDK scaffolds use an explicit baseline SHA and bundled lockfile without a network connection. The bootstrap snapshot reuses the exact Git revision from the installed SDK’s consumer lockfile. If no matching lock entry exists, it resolves the retained branch through an npm lockfile-only installation in an isolated temporary directory with workspaces and lifecycle scripts disabled. In both cases the new project pins an exact SHA. Keep the baseline and lock template synchronized when preparing a new snapshot. Do not move or delete a released baseline branch. Commit both package files. Run `npm run dev` for live development. The build writes `../demo.html`. Run `gamebudgie build --help` for the other formats.
+Each game owns its npm scripts, exact SDK version and lockfile. The CLI reads its own package version and resolves a fresh lockfile in an isolated temporary directory with workspaces and lifecycle scripts disabled. Commit both package files and run `npm ci` to reproduce the installation. Run `npm run dev` for live development. The build writes `../demo.html`. Run `gamebudgie build --help` for the other formats.
+
+### Releasing the SDK
+
+Run `npm run lint`, `npm test`, `npm run test:package` and `npm run test:browser`. The package test installs the real `npm pack` artifact through a temporary registry, then creates, installs and builds two independent generations. Review `npm pack --dry-run` before releasing. For the first publication, an authorized maintainer must own the `@gamebudgie` npm scope and publish the reviewed package with `npm publish --access public` (or use npm's staged publishing workflow). Configure npm Trusted Publishing for `SuperBudgie/GameBudgie-SDK`, workflow `publish.yml`, environment `npm` before subsequent releases. Publish from a reviewed main commit using a GitHub release tag matching the package version (for example, `v0.1.1`). Do not publish the same version twice.
 
 At every depth the SDK skips `.git` (including worktree files), `.github`, `.gitignore`, package manifests and lockfiles, `node_modules`, `.DS_Store`, `.npmrc` and names beginning with `.env`. Matching is case-insensitive. The SDK does not interpret Git ignore patterns. Keep other private files outside the game source. References to excluded assets or modules fail the build. The generated `_sdk` directory remains reserved. Links and special files in included paths are rejected.
 
