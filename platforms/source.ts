@@ -1,7 +1,21 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-const ignoredNames = new Set([".git", ".github", ".gitignore", ".ds_store", ".npmrc", "node_modules"]);
+const ignoredNames = new Set([
+  ".git",
+  ".github",
+  ".gitignore",
+  ".ds_store",
+  ".npmrc",
+  "node_modules",
+  "package.json",
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "yarn.lock",
+  "pnpm-lock.yaml",
+  "bun.lock",
+  "bun.lockb",
+]);
 
 /** Match whole path segments before traversing directories or following dependency references. */
 export function ignoredSourcePath(path: string): boolean {

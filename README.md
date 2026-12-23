@@ -30,13 +30,14 @@ A game directory can also be the repository root. With the CLI on your PATH, run
 gamebudgie create demo
 cd demo
 git init
-gamebudgie validate
-gamebudgie build
+npm ci
+npm run validate
+npm run build
 ```
 
-This writes `../demo.html`. Run `gamebudgie build --help` for the other formats.
+Each game owns its npm scripts, SDK pin and lockfile. The scaffold includes a tested, immutable SDK baseline. The baseline is retained on the `sdk-baselines/v0.1.0-2` branch. Regular SDK scaffolds use an explicit baseline SHA and bundled lockfile without a network connection. The bootstrap snapshot reuses the exact Git revision from the installed SDK’s consumer lockfile. If no matching lock entry exists, it resolves the retained branch through an npm lockfile-only installation in an isolated temporary directory with workspaces and lifecycle scripts disabled. In both cases the new project pins an exact SHA. Keep the baseline and lock template synchronized when preparing a new snapshot. Do not move or delete a released baseline branch. Commit both package files. Run `npm run dev` for live development. The build writes `../demo.html`. Run `gamebudgie build --help` for the other formats.
 
-At every depth the SDK skips `.git` (including worktree files), `.github`, `.gitignore`, `node_modules`, `.DS_Store`, `.npmrc` and names beginning with `.env`. Matching is case-insensitive. The SDK does not interpret Git ignore patterns. Keep other private files outside the game source. References to excluded assets or modules fail the build. The generated `_sdk` directory remains reserved. Links and special files in included paths are rejected.
+At every depth the SDK skips `.git` (including worktree files), `.github`, `.gitignore`, package manifests and lockfiles, `node_modules`, `.DS_Store`, `.npmrc` and names beginning with `.env`. Matching is case-insensitive. The SDK does not interpret Git ignore patterns. Keep other private files outside the game source. References to excluded assets or modules fail the build. The generated `_sdk` directory remains reserved. Links and special files in included paths are rejected.
 
 
 ### CLI workflow
@@ -73,6 +74,8 @@ The previous export, pack and preview commands have been removed. Open the HTML 
 
 ```text
 my-game/
+├── package.json     # Local SDK dependency and commands
+├── package-lock.json
 ├── game.json        # Manifest, controls, translations and asset declarations
 ├── index.html       # Game entry and #game / #scene elements
 ├── style.css        # Game presentation
