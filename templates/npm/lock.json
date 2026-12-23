@@ -6,7 +6,7 @@
     "": {
       "name": "game-starter",
       "devDependencies": {
-        "@gamebudgie/sdk": "git+https://github.com/SuperBudgie/GameBudgie-SDK.git#02d3b082397c9ecbeb0621de72a2678ecf2b455b"
+        "@gamebudgie/sdk": "git+https://github.com/SuperBudgie/GameBudgie-SDK.git#sdk-snapshot"
       },
       "engines": {
         "node": ">=22"
@@ -352,7 +352,7 @@
     },
     "node_modules/@gamebudgie/sdk": {
       "version": "0.1.0",
-      "resolved": "git+ssh://git@github.com/SuperBudgie/GameBudgie-SDK.git#02d3b082397c9ecbeb0621de72a2678ecf2b455b",
+      "resolved": "git+ssh://git@github.com/SuperBudgie/GameBudgie-SDK.git#sdk-snapshot",
       "integrity": "sha512-YxjX9QH4wrpaqO3aBZI1xJtDPdwcammH1xHNVlsSLtyjaj55KldSsjojeigRYF6bwaM06aF1pgO6FkCVEc49CA==",
       "dev": true,
       "license": "Apache-2.0",

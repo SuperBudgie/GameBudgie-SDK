@@ -29,3 +29,28 @@ test -s ../starter-gamebudgie.zip
 test ! -e ../starter-site/game/_sdk/cli
 test ! -e ../starter-site/game/package.json
 test ! -e ../starter-site/game/package-lock.json
+
+# A game created by the installed CLI must produce another independent game.
+npm exec -- gamebudgie create another ../another
+cd ../another
+test -f package.json
+test -f package-lock.json
+test -f .gitignore
+npm ci --no-audit --no-fund
+npm run validate
+npm run build
+test -s ../another.html
+# Confirm that each generation keeps the same exact baseline.
+node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+const dependency = "@gamebudgie/sdk";
+const first = read("../starter/package.json").devDependencies[dependency];
+const second = read("package.json").devDependencies[dependency];
+const lock = read("package-lock.json");
+assert.match(first, /#[a-f0-9]{40}$/);
+assert.equal(second, first);
+assert.equal(lock.packages[""].devDependencies[dependency], second);
+assert.equal(lock.packages["node_modules/" + dependency].resolved.split("#")[1], second.split("#")[1]);
+JS

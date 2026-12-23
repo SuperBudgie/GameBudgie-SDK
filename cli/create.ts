@@ -10,7 +10,7 @@ const sdkRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 // Keep the lock template under a neutral filename so npm packs it with the CLI.
 // Scaffolding should not need network access or run dependency install scripts.
 async function writeProjectFiles(target: string, name: string) {
-  const npm = join(sdkRoot, "templates", "npm");
+  const npm = join(sdkRoot, "dist", "cli", "starter");
   const project = JSON.parse(await readFile(join(npm, "project.json"), "utf8"));
   const lock = JSON.parse(await readFile(join(npm, "lock.json"), "utf8"));
   project.name = name;

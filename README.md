@@ -35,7 +35,7 @@ npm run validate
 npm run build
 ```
 
-Each game owns its npm scripts, SDK pin and lockfile. The scaffold includes a tested, immutable SDK baseline. The baseline and lock template are updated together when releasing a new starter, so scaffolding itself needs no network connection. Commit both package files. Run `npm run dev` for live development. The build writes `../demo.html`. Run `gamebudgie build --help` for the other formats.
+Each game owns its npm scripts, SDK pin and lockfile. The scaffold includes a tested, immutable SDK baseline. The baseline is retained under a dedicated snapshot branch. During its Git installation the build resolves the snapshot’s own commit into the packaged starter templates. Regular SDK builds use an explicit baseline SHA. Keep dependency and lock templates in sync when preparing the next snapshot. Scaffolding itself needs no network connection. Commit both package files. Run `npm run dev` for live development. The build writes `../demo.html`. Run `gamebudgie build --help` for the other formats.
 
 At every depth the SDK skips `.git` (including worktree files), `.github`, `.gitignore`, package manifests and lockfiles, `node_modules`, `.DS_Store`, `.npmrc` and names beginning with `.env`. Matching is case-insensitive. The SDK does not interpret Git ignore patterns. Keep other private files outside the game source. References to excluded assets or modules fail the build. The generated `_sdk` directory remains reserved. Links and special files in included paths are rejected.
 
