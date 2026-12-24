@@ -14,12 +14,15 @@ function confirmShare(
   const heading = document.createElement("h2");
   heading.id = "share-heading";
   heading.textContent = labels.shareHeading;
-  dialog.append(heading);
+  const previewBody = document.createElement("div");
+  previewBody.className = "share-preview";
+  previewBody.tabIndex = 0;
+  dialog.append(heading, previewBody);
 
   const paragraph = (value: string) => {
     const p = document.createElement("p");
     p.textContent = value;
-    dialog.append(p);
+    previewBody.append(p);
     return p;
   };
   const { data, method } = plan;
@@ -30,7 +33,7 @@ function confirmShare(
     const image = document.createElement("img");
     image.alt = "";
     image.src = preview;
-    dialog.append(image);
+    previewBody.append(image);
   } else if (attachment) paragraph(attachment.name);
   if (data.text) paragraph(data.text).dir = "auto";
   if (data.url) paragraph(data.url).dir = "ltr";

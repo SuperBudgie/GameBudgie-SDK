@@ -15,6 +15,7 @@ async function setup(page, allowGameSharing = true) {
   await page.evaluate(async (allowGameSharing) => {
     const { createPlayer } = await import("./_sdk/player.js");
     const root = document.createElement("section");
+    root.style.height = "100dvh";
     document.body.replaceChildren(root);
     window.player = createPlayer({
       root,
@@ -116,12 +117,19 @@ for (const clipboard of [false, true]) {
         });
       }
     }, clipboard);
+    await page.setViewportSize({ width: 360, height: 640 });
     await request(frame);
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("The image will not be included.")).toBeVisible();
     await expect(dialog.locator("img")).toHaveCount(0);
     await dialog.getByText(clipboard ? "Copy link" : "Share", { exact: true }).click();
     expect(await frame.evaluate(() => window.request)).toBe(clipboard ? "copied" : "shared");
+    if (clipboard) {
+      const toast = page.getByRole("status").filter({ hasText: "Link copied" });
+      await expect(toast).toBeInViewport();
+      await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+      await expect(toast).toHaveCount(0);
+    }
     expect(await page.evaluate(() => window.shared)).toEqual(
       clipboard ? "Personal best\n" + page.url() : ["Personal best", page.url(), undefined],
     );
@@ -178,4 +186,28 @@ test("held keys cannot confirm and an idle prompt expires", async ({ page }) => 
   expect(await frame.evaluate(() => window.request)).toBe("cancelled");
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => !!window.shared)).toBe(false);
+});
+
+test("long messages open at the beginning with fixed confirmation controls", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const frame = await setup(page);
+  await frame.evaluate(() => {
+    window.request = window.game.share({ text: "First line\n" + "One more line\n".repeat(120) });
+  });
+  const dialog = page.getByRole("dialog");
+  const content = dialog.locator(".share-preview");
+  const cancel = dialog.getByText("Cancel");
+  await expect(cancel).toBeFocused();
+  await expect(dialog.getByRole("heading")).toBeInViewport();
+  await expect(content).toHaveJSProperty("scrollTop", 0);
+  await expect(dialog).toHaveJSProperty("scrollTop", 0);
+  expect(await content.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await content.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(dialog.getByRole("heading")).toBeInViewport();
+  await expect(dialog.getByText("Share", { exact: true })).toBeInViewport();
+  await expect(cancel).toBeInViewport();
+  await cancel.click();
+  expect(await frame.evaluate(() => window.request)).toBe("cancelled");
 });

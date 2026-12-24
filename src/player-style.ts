@@ -178,12 +178,61 @@ export const CSS = /* CSS */ `
     background: currentColor;
   }
   ${(Object.keys(icons) as (keyof typeof icons)[]).map((name) => `.bar .${name}::before { mask:${icon(name)}; }`).join("\n")}
+  .status.paused {
+    background: #120805ac;
+    text-shadow: 0 2px 5px #000;
+    gap: 4px;
+    overflow-wrap: anywhere;
+    color: #ffe0a0;
+    font-size: 16px;
+  }
+  .status.paused strong {
+    font-size: 22px;
+    color: var(--ink);
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .toast {
+    position: absolute;
+    z-index: 2;
+    top: max(12%, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .toast:not(:empty) {
+    color: var(--ink);
+    background: var(--base);
+    border: 1px solid var(--accent);
+    border-radius: 24px;
+    padding: 10px 20px;
+    box-shadow: 0 4px 20px #0006;
+    font-weight: 700;
+  }
+  dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .share-preview {
+    overflow: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    margin-bottom: 12px;
+  }
+  .share-preview:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .share-preview p:first-child {
+    margin-top: 0;
+  }
   dialog {
     width: min(92%, 28rem);
-    max-height: 90dvh;
-    overflow: auto;
+    max-height: 94dvh;
+    overflow: hidden;
     overflow-wrap: anywhere;
-    padding: 24px;
+    padding: clamp(10px, 3vh, 24px);
     color: inherit;
     background: linear-gradient(var(--panel), var(--base));
     border: 1px solid var(--border);
@@ -200,7 +249,7 @@ export const CSS = /* CSS */ `
   }
   dialog h2 {
     font-size: 1.35rem;
-    margin-top: 0;
+    margin: 0 0 10px;
   }
   dialog p {
     white-space: pre-wrap;
@@ -212,7 +261,7 @@ export const CSS = /* CSS */ `
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 12px;
-    margin-top: 20px;
+    margin-top: 12px;
   }
   dialog label {
     display: flex;
@@ -273,6 +322,10 @@ export const CSS = /* CSS */ `
       width: clamp(40px, 100cqw - 280px, 120px);
     }
   }
+  @media (max-height: 440px) {
+    .status.paused::before { width: 28px; height: 36px; }
+    .status.paused strong { font-size: 17px; }
+  }
   @container (max-width:850px) {
     .compact {
       z-index: 1;
@@ -304,6 +357,26 @@ export const CSS = /* CSS */ `
       border-color: var(--border);
       gap: 8px;
     }
+    /* Keep the iframe full size while the status occupies only the space above the sheet. */
+    .shell.paused:has(.compact) {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .compact.open + .stage:has(.paused) {
+      display: contents;
+    }
+    .shell.paused .compact.open {
+      position: relative;
+      grid-area: 2 / 1;
+      max-height: 65dvh;
+    }
+    .compact.open + .stage .paused {
+      position: relative;
+      grid-area: 1 / 1;
+      overflow: hidden;
+    }
+
     .compact.open .tools {
       display: flex;
       order: 2;
@@ -319,6 +392,11 @@ export const CSS = /* CSS */ `
     }
     .compact.open input[type="range"] {
       display: block;
+    }
+    .compact.open .restart {
+      border-color: var(--border);
+      flex-basis: 100%;
+      margin: 8px 0 0;
     }
     .compact.open .resume {
       flex: 1;

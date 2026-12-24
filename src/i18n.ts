@@ -2,6 +2,7 @@ import type { GameManifest, InputConfig } from "./protocol.js";
 
 const en = {
   pause: "Pause",
+  paused: "Game paused",
   resume: "Resume",
   restart: "Restart",
   mute: "Mute",
@@ -33,6 +34,7 @@ const catalogs = new Map<string, Partial<Messages>>([
     "es",
     {
       pause: "Pausar",
+      paused: "Juego en pausa",
       resume: "Continuar",
       restart: "Reiniciar",
       mute: "Silenciar",
@@ -60,6 +62,7 @@ const catalogs = new Map<string, Partial<Messages>>([
     "zh-Hans",
     {
       pause: "暂停",
+      paused: "游戏已暂停",
       resume: "继续",
       restart: "重新开始",
       mute: "静音",

@@ -58,6 +58,8 @@ export class GamePlayer extends EventTarget {
   private readonly host = document.createElement("div");
   private readonly shell = document.createElement("div");
   private readonly iframe = document.createElement("iframe");
+  private readonly toast = document.createElement("div");
+  private toastTimer?: ReturnType<typeof setTimeout>;
   private readonly status = document.createElement("div");
   private readonly bar = document.createElement("div");
   private readonly closeButton = document.createElement("button");
@@ -172,16 +174,19 @@ export class GamePlayer extends EventTarget {
     this.restartButton.className = "restart";
     this.cameraButton.className = "camera";
     tools.append(
-      this.restartButton,
       this.muteButton,
       this.volume,
       this.cameraButton,
       this.fullscreenButton,
       this.shareButton,
+      this.restartButton,
     );
     this.cameraButton.hidden = !manifest.input?.camera;
     this.bar.append(brand, this.title, this.pauseButton, tools, this.closeButton);
-    this.shell.append(this.bar, stage);
+    this.toast.className = "toast";
+    this.toast.setAttribute("role", "status");
+    this.toast.setAttribute("aria-atomic", "true");
+    this.shell.append(this.bar, stage, this.toast);
     shadow.append(style, this.shell);
     root.append(this.host);
   }
@@ -308,10 +313,19 @@ export class GamePlayer extends EventTarget {
     const session = this.session;
     const status = await executeShare(plan);
     if (session !== this.session || this.abort.signal.aborted) return status;
-    if (status === "copied") this.shareButton.textContent = messagesFor(this.state.locale).copied;
+    if (status === "copied") {
+      clearTimeout(this.toastTimer);
+      this.toast.textContent = messagesFor(this.state.locale).copied;
+      this.toastTimer = setTimeout(() => this.clearToast(), 2500);
+    }
     if (status === "failed")
       this.dispatchEvent(new CustomEvent("error", { detail: new Error("Sharing failed") }));
     return status;
+  }
+
+  private clearToast(): void {
+    clearTimeout(this.toastTimer);
+    this.toast.textContent = "";
   }
 
   private bindLifecycle(signal: AbortSignal): void {
@@ -412,6 +426,7 @@ export class GamePlayer extends EventTarget {
   /** Load a new session and clear user pause. Messages from earlier sessions are ignored. */
   restart(): void {
     if (this.abort.signal.aborted) return;
+    this.clearToast();
     this.shares.cancel();
     const closing = this.closeFrame();
     this.connected = false;
@@ -494,7 +509,18 @@ export class GamePlayer extends EventTarget {
       String(this.state.cameraJoystick ?? this.options.manifest.input?.camera?.showJoystick ?? false),
     );
     this.status.hidden = this.ready && !this.userPaused;
-    this.status.textContent = this.failed ? m.error : this.userPaused ? m.pause : m.loading;
+    const paused = this.ready && this.userPaused && !this.failed;
+    this.status.classList.toggle("paused", paused);
+    this.shell.classList.toggle("paused", paused);
+    if (paused) {
+      const name = document.createElement("strong");
+      name.textContent = this.title.textContent;
+      const state = document.createElement("span");
+      state.textContent = m.paused;
+      this.status.replaceChildren(name, state);
+    } else {
+      this.status.textContent = this.failed ? m.error : m.loading;
+    }
     this.pauseButton.disabled = !this.ready;
     for (const button of this.bar.querySelectorAll("button")) button.title = button.textContent ?? "";
   }
@@ -538,6 +564,7 @@ export class GamePlayer extends EventTarget {
     if (this.disposal) return this.disposal;
     clearTimeout(this.timer);
     this.shares.cancel();
+    this.clearToast();
     this.abort.abort();
     this.host.hidden = true;
     this.disposal = Promise.resolve(this.closeFrame()).then(() => this.host.remove());
