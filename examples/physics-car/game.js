@@ -105,6 +105,7 @@ await createGame({
             car.speed = 0;
 
             instance.reportResult({ outcome: "win", score: next });
+            instance.finish();
           }
           hud();
         }

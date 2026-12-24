@@ -75,6 +75,7 @@ await createGame({
             durationMs: Math.round(state.time * 1000),
           });
           dialog.showModal();
+          instance.finish();
         }
         raf = requestAnimationFrame(frame);
       }

@@ -140,6 +140,7 @@ await createGame({
           selected = null;
 
           instance.reportResult({ outcome: "win", score: 2 });
+          instance.finish();
         }
         hud();
       }

@@ -1,3 +1,5 @@
+import { isGameShare } from "./share.js";
+import type { GameShare, ShareStatus } from "./share.js";
 import { validateManifest, type AudioState, type GameManifest, type HostState } from "./protocol.js";
 import type { GameResult, PlatformAdapter } from "./platform.js";
 import { storageFor, adsFor } from "./services.js";
@@ -164,6 +166,22 @@ export class GameRuntime extends EventTarget {
       this.readySent = true;
       if (this.initialized) this.notify(() => this.adapter.ready());
       this.updateActive();
+    }
+  }
+
+  /** Notify without stopping the engine or prescribing a result. */
+  finish(): void {
+    if (this.readySent && !this.disposed) this.notify(() => this.adapter.finish?.());
+  }
+
+  /** Forward share requests only for a live, ready session. */
+  async share(content: GameShare = {}): Promise<ShareStatus> {
+    if (!this.readySent || this.disposed || !this.adapter.share) return "unavailable";
+    try {
+      if (!isGameShare(content)) return "failed";
+      return await this.adapter.share(content);
+    } catch {
+      return "failed";
     }
   }
 

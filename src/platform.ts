@@ -1,3 +1,4 @@
+import type { GameShare, ShareStatus } from "./share.js";
 import type { GameFailure, HostState } from "./protocol.js";
 
 /** Untrusted game outcome reported to the host. */
@@ -29,6 +30,10 @@ export interface PlatformAdapter {
   start(): void;
   /** Notify the platform that effective gameplay stopped. */
   stop(): void;
+  /** Notify a host of a round boundary without changing playback. */
+  finish?(): void;
+  /** Request sharing through the host. */
+  share?(content: GameShare): Promise<ShareStatus>;
   /** Report an untrusted outcome. */
   reportResult?(result: GameResult): void;
   /** Read a namespaced string or null for a missing key. */

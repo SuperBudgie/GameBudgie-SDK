@@ -1,3 +1,4 @@
+import type { GameShare, ShareStatus } from "./share.js";
 import { GameRuntime } from "./runtime.js";
 import { createAdapter } from "./binding.js";
 import { InputState } from "./input/state.js";
@@ -21,6 +22,10 @@ export interface Game {
   readonly locale: string;
   /** True while loading, suspended or disposed. */
   readonly paused: boolean;
+  /** Notify the host once per finished round. The game owns its end screen. */
+  finish(): void;
+  /** Share this game, optionally with custom text and an image. */
+  share(content?: GameShare): Promise<ShareStatus>;
   /** Publish an untrusted result. */
   reportResult(result: GameResult): void;
   /** Release resources once. */
@@ -116,6 +121,8 @@ export async function connectGame(options: GameOptions, adapter: PlatformAdapter
       get locale() {
         return runtime.locale;
       },
+      finish: () => runtime.finish(),
+      share: (content) => runtime.share(content),
       reportResult: (result) => runtime.reportResult(result),
       dispose: cancel,
     };
