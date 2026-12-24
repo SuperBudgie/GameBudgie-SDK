@@ -1,4 +1,4 @@
-import { isGameShare, shareGame, type GameShare, type ShareStatus } from "./share.js";
+import { isGameShare, prepareShare, executeShare, type SharePlan, type GameShare } from "./share.js";
 import {
   isGameFailure,
   isResult,
@@ -10,12 +10,15 @@ import {
   type GameManifest,
   type HostState,
 } from "./protocol.js";
+import { ShareRequests } from "./share-dialog.js";
 import { localizedGame, messagesFor, normalizeLocale, textDirection } from "./i18n.js";
 
 /** Mount point, game location and initial player preferences. */
 export interface PlayerOptions {
   /** Allow playback immediately after loading. */
   autoplay?: boolean;
+  /** Set false to disable game prompts while retaining toolbar sharing. */
+  allowGameSharing?: boolean;
   /** Positive loading deadline in milliseconds. Defaults to 20000. */
   loadTimeoutMs?: number;
   /** Container for the player interface and game frame. */
@@ -48,6 +51,9 @@ function loadAudio(): AudioState {
 
 const CSS = /* CSS */ `
   :host {
+    --panel: #202c3c;
+    --border: #64748b;
+    --accent: #8ab4f8;
     display: block;
     font:
       14px system-ui,
@@ -58,14 +64,19 @@ const CSS = /* CSS */ `
   }
   dialog {
     max-width: min(85%, 28rem);
+    box-sizing: border-box;
     overflow-wrap: anywhere;
-    background: #321c15;
-    color: white;
-    border: 1px solid #925334;
-    border-radius: 16px;
+    background: var(--panel);
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: 12px;
   }
   dialog::backdrop { background: #0009; }
-  dialog button:first-of-type { background: #ffbf30; color: #241308; margin-inline-end: 1rem; }
+  dialog img { max-width:100%; max-height:30vh; }
+  dialog h2 { font-size: 1.2rem; margin-top: 0; }
+  dialog p { white-space: pre-wrap; }
+  dialog footer { display:flex; justify-content:flex-end; gap:12px; margin-top:16px; }
+  dialog button:last-child { background:var(--accent); color:#111827; }
   .shell {
     display: flex;
     flex-direction: column;
@@ -106,14 +117,14 @@ const CSS = /* CSS */ `
     align-items: center;
     gap: 8px;
     padding: 8px;
-    background: #202c3c;
+    background: var(--panel);
   }
   button,
   select {
     font: inherit;
     color: inherit;
     background: #344458;
-    border: 1px solid #64748b;
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 8px;
     min-height: 40px;
@@ -121,7 +132,7 @@ const CSS = /* CSS */ `
   }
   input[type="range"] {
     width: clamp(72px, 16vw, 144px);
-    accent-color: #8ab4f8;
+    accent-color: var(--accent);
   }
   .title {
     font-weight: 600;
@@ -130,7 +141,7 @@ const CSS = /* CSS */ `
   button:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    outline: 2px solid #8ab4f8;
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 `;
@@ -152,7 +163,7 @@ export class GamePlayer extends EventTarget {
   private readonly cameraButton = document.createElement("button");
   private readonly volume = document.createElement("input");
   private readonly entry: URL;
-  private cancelShare?: () => void;
+  private readonly shares = new ShareRequests();
   private session = "";
   private embeddedPort?: MessagePort;
   private readonly shareFile?: File;
@@ -286,16 +297,27 @@ export class GamePlayer extends EventTarget {
     if (e.data.type === "share") {
       const port = e.ports[0];
       if (!port) return;
-      if (!this.ready || this.cancelShare || !isGameShare(e.data.payload)) {
+      if (!this.ready || this.options.allowGameSharing === false || !isGameShare(e.data.payload)) {
         port.postMessage("unavailable");
         port.close();
-      } else this.confirmShare(e.data.payload, port);
+      } else {
+        const content = e.data.payload;
+        const plan = this.prepare(content);
+        this.shares.request(
+          port,
+          this.shell,
+          messagesFor(this.state.locale),
+          plan,
+          !!content.image && !plan?.data.files?.[0]?.type.startsWith("image/"),
+          (selected) => this.share(selected),
+        );
+      }
       return;
     }
     if (e.data.type === "failure") {
       if (!isGameFailure(e.data.payload)) return;
       clearTimeout(this.timer);
-      this.cancelShare?.();
+      this.shares.cancel();
       this.failed = true;
       this.ready = false;
       this.setPlaying(false);
@@ -352,63 +374,22 @@ export class GamePlayer extends EventTarget {
       },
       { signal },
     );
-    this.shareButton.addEventListener("click", () => void this.share({}), { signal });
+    this.shareButton.addEventListener("click", () => void this.share(this.prepare({})), { signal });
   }
 
-  private async share(content: GameShare) {
+  private prepare(content: GameShare) {
     const title = localizedGame(this.options.manifest, this.state.locale).title;
+    return prepareShare(title, content, this.shareFile);
+  }
+
+  private async share(plan: SharePlan | undefined) {
     const session = this.session;
-    const status = await shareGame(title, content, this.shareFile);
+    const status = await executeShare(plan);
     if (session !== this.session || this.abort.signal.aborted) return status;
     if (status === "copied") this.shareButton.textContent = messagesFor(this.state.locale).copied;
     if (status === "failed")
       this.dispatchEvent(new CustomEvent("error", { detail: new Error("Sharing failed") }));
     return status;
-  }
-
-  // A postMessage is not permission to write the clipboard. Require a host gesture.
-  private confirmShare(content: GameShare, port: MessagePort) {
-    const dialog = document.createElement("dialog");
-    const labels = messagesFor(this.state.locale);
-    const accept = document.createElement("button");
-    const cancel = document.createElement("button");
-    const caption = document.createElement("p");
-    caption.textContent = content.text || localizedGame(this.options.manifest, this.state.locale).title;
-    accept.textContent = labels.share;
-    cancel.textContent = labels.cancel;
-    dialog.setAttribute("aria-label", labels.share);
-    // Preview the attachment before confirming a game-supplied share.
-    const preview = content.image && !this.shareFile ? URL.createObjectURL(content.image) : undefined;
-    if (preview) {
-      const image = document.createElement("img");
-      image.alt = "";
-      image.src = preview;
-      image.style.maxWidth = "100%";
-      image.style.maxHeight = "30vh";
-      dialog.append(image);
-    }
-    dialog.append(caption, accept, cancel);
-    this.shell.append(dialog);
-    const timer = setTimeout(() => complete("cancelled"), 55000);
-    const complete = (status: ShareStatus) => {
-      if (this.cancelShare !== dismiss) return;
-      this.cancelShare = undefined;
-      clearTimeout(timer);
-      if (preview) URL.revokeObjectURL(preview);
-      dialog.close();
-      dialog.remove();
-      port.postMessage(status);
-      port.close();
-    };
-    const dismiss = () => complete("cancelled");
-    this.cancelShare = dismiss;
-    cancel.onclick = dismiss;
-    dialog.oncancel = dismiss;
-    accept.onclick = () => {
-      accept.disabled = true;
-      void this.share(content).then(complete);
-    };
-    dialog.showModal();
   }
 
   private bindLifecycle(signal: AbortSignal): void {
@@ -423,8 +404,7 @@ export class GamePlayer extends EventTarget {
     window.addEventListener(
       "keydown",
       (e) => {
-        if (this.cancelShare || e.code !== "Escape" || e.repeat || !this.host.matches(":focus-within"))
-          return;
+        if (e.code !== "Escape" || e.repeat || !this.host.matches(":focus-within")) return;
         e.preventDefault();
         this.setPaused(!this.userPaused);
       },
@@ -510,7 +490,7 @@ export class GamePlayer extends EventTarget {
   /** Load a new session and clear user pause. Messages from earlier sessions are ignored. */
   restart(): void {
     if (this.abort.signal.aborted) return;
-    this.cancelShare?.();
+    this.shares.cancel();
     const closing = this.closeFrame();
     this.connected = false;
     this.setPlaying(false);
@@ -542,7 +522,7 @@ export class GamePlayer extends EventTarget {
       if (!this.iframe.isConnected) this.status.before(this.iframe);
       this.timer = setTimeout(() => {
         if (!this.ready) {
-          this.cancelShare?.();
+          this.shares.cancel();
           this.failed = true;
           this.render();
           this.embeddedPort?.close();
@@ -629,7 +609,7 @@ export class GamePlayer extends EventTarget {
   dispose(): Promise<void> {
     if (this.disposal) return this.disposal;
     clearTimeout(this.timer);
-    this.cancelShare?.();
+    this.shares.cancel();
     this.abort.abort();
     this.host.hidden = true;
     this.disposal = Promise.resolve(this.closeFrame()).then(() => this.host.remove());

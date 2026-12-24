@@ -27,29 +27,55 @@ export function isGameShare(value: unknown): value is GameShare {
   );
 }
 
-/** Use the host page URL or a trusted HTML export. Never expose a local file path. */
-export async function shareGame(title: string, content: GameShare, file?: File): Promise<ShareStatus> {
-  try {
-    const hosted = ["https:", "http:"].includes(location.protocol);
-    if (!hosted && !file) return "unavailable";
-    const data: ShareData = { title };
-    if (content.text) data.text = content.text;
-    if (hosted) data.url = location.href;
+/** A snapshot of exactly what the host will send after confirmation. */
+export interface SharePlan {
+  /** Browser operation selected before prompting. */
+  method: "native" | "clipboard";
+  /** Public destination and supported content only. */
+  data: ShareData;
+}
+
+/** Resolve capabilities once so the confirmation and operation cannot diverge. */
+export function prepareShare(title: string, content: GameShare, file?: File): SharePlan | undefined {
+  const data: ShareData = { title };
+  if (content.text) data.text = content.text;
+  if (["https:", "http:"].includes(location.protocol)) data.url = location.href;
+  else if (!file) return;
+  if (typeof navigator.share === "function") {
     if (file) data.files = [file];
     else if (content.image) {
       const image = new File([content.image], "game." + formats.get(content.image.type), {
         type: content.image.type,
       });
-      if (navigator.canShare?.({ ...data, files: [image] })) data.files = [image];
+      try {
+        if (navigator.canShare?.({ ...data, files: [image] })) data.files = [image];
+      } catch {
+        // Some browsers reject file capability probes but still share links.
+      }
     }
-    if (navigator.share) {
+    return { method: "native", data };
+  }
+  if (data.url && typeof navigator.clipboard?.writeText === "function") return { method: "clipboard", data };
+  return;
+}
+
+/** Invoke directly from the host gesture, without recomputing the URL or attachments. */
+export async function executeShare(plan?: SharePlan): Promise<ShareStatus> {
+  if (!plan) return "unavailable";
+  const { method, data } = plan;
+  try {
+    if (method === "native") {
       await navigator.share(data);
       return "shared";
     }
-    if (!data.url || !navigator.clipboard?.writeText) return "unavailable";
     await navigator.clipboard.writeText([data.text, data.url].filter(Boolean).join("\n"));
     return "copied";
   } catch (error) {
     return error instanceof DOMException && error.name === "AbortError" ? "cancelled" : "failed";
   }
+}
+
+/** Share directly from a top-level game with no host bridge. */
+export function shareGame(title: string, content: GameShare, file?: File): Promise<ShareStatus> {
+  return executeShare(prepareShare(title, content, file));
 }

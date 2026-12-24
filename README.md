@@ -294,3 +294,17 @@ player.addEventListener("finish", () => offerOptionalRating());
 
 Treat finish events as untrusted hints. The website owns prompt frequency, eligibility and storage.
 Keep the rating action dismissible and leave replay available.
+
+### Game-initiated sharing
+
+Set `allowGameSharing: false` on `createPlayer` to disable game requests without affecting
+the toolbar. A player admits one game request at a time. Dismissal or expiry triggers a
+30-second cooldown, other outcomes a 3-second cooldown. Blocked requests resolve as
+`unavailable`. Players can suppress future requests for the lifetime of the player instance,
+including restarts, via the confirmation checkbox.
+
+The dialog defaults to Cancel and previews the selected destination and supported content.
+Copy link copies the displayed message and URL. Once confirmed, the dialog closes and the
+browser operation determines the result. The adapter's 60-second deadline covers an
+unresponsive host only. An acknowledged prompt has a 55-second host deadline, and neither
+timer limits an active native share.

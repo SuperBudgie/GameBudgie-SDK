@@ -132,7 +132,8 @@ export class GameBudgieAdapter implements PlatformAdapter {
     const { port1, port2 } = new MessageChannel();
     return new Promise((resolve) => {
       const signal = this.abort.signal;
-      const cancel = () => complete("cancelled");
+      let started = false;
+      const cancel = () => complete(started ? "unavailable" : "cancelled");
       const timer = setTimeout(() => complete("unavailable"), 60000);
       function complete(status: ShareStatus) {
         clearTimeout(timer);
@@ -141,8 +142,15 @@ export class GameBudgieAdapter implements PlatformAdapter {
         resolve(status);
       }
       signal.addEventListener("abort", cancel, { once: true });
-      port1.onmessage = ({ data }) =>
+      port1.onmessage = ({ data }) => {
+        // The host owns the confirmation deadline. Native sheets have no fixed duration.
+        if (data === "confirming" || data === "sharing") {
+          clearTimeout(timer);
+          if (data === "sharing") started = true;
+          return;
+        }
         complete(["shared", "copied", "failed", "cancelled", "unavailable"].includes(data) ? data : "failed");
+      };
       try {
         this.send("share", content, [port2]);
       } catch {

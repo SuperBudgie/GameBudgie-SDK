@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("finish is advisory and custom sharing requires host confirmation", async ({ page }) => {
+async function setup(page, allowGameSharing = true) {
   await page.route("**/game/src/game.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
@@ -12,7 +12,7 @@ test("finish is advisory and custom sharing requires host confirmation", async (
     }),
   );
   await page.goto("http://127.0.0.1:4173/game/index.html");
-  await page.evaluate(async () => {
+  await page.evaluate(async (allowGameSharing) => {
     const { createPlayer } = await import("./_sdk/player.js");
     const root = document.createElement("section");
     document.body.replaceChildren(root);
@@ -21,18 +21,24 @@ test("finish is advisory and custom sharing requires host confirmation", async (
       manifest: await (await fetch("./game.json")).json(),
       gameBase: new URL("./", location.href),
       trustedLocal: true,
+      allowGameSharing,
     });
     window.rounds = 0;
     window.player.addEventListener("finish", () => window.rounds++);
-    Object.defineProperty(navigator, "canShare", { value: () => true });
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
     Object.defineProperty(navigator, "share", {
+      configurable: true,
       value: async (data) => {
         window.shared = [data.text, data.url, data.files?.[0].type];
       },
     });
-  });
+  }, allowGameSharing);
   await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
-  const frame = page.frames()[1];
+  return page.frames()[1];
+}
+
+test("finish is advisory and custom sharing requires host confirmation", async ({ page }) => {
+  const frame = await setup(page);
   await frame.evaluate(() => {
     const session = new URLSearchParams(location.search).get("gbSession");
     for (const msg of [{ session, payload: 123 }, { session: "stale" }])
@@ -56,11 +62,120 @@ test("finish is advisory and custom sharing requires host confirmation", async (
   expect(
     await frame.evaluate(() => window.game.share({ image: new Blob(["bad"], { type: "text/html" }) })),
   ).toBe("failed");
-  await frame.evaluate(() => {
-    window.request = window.game.share();
-  });
-  await dialog.getByText("Cancel").click();
-  expect(await frame.evaluate(() => window.request)).toBe("cancelled");
+  expect(await frame.evaluate(() => window.game.share())).toBe("unavailable");
   await frame.evaluate(() => window.game.finish());
   await expect.poll(() => page.evaluate(() => window.rounds)).toBe(2);
+});
+
+async function request(frame) {
+  await frame.evaluate(() => {
+    window.request = window.game.share({
+      text: "Personal best",
+      image: new Blob(["x"], { type: "image/png" }),
+    });
+  });
+}
+
+test("accepted native shares outlive both deadlines", async ({ page }) => {
+  await page.clock.install();
+  const frame = await setup(page);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "share", {
+      value: () =>
+        new Promise((resolve) => {
+          window.resolveShare = resolve;
+        }),
+    }),
+  );
+  await request(frame);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(dialog.getByRole("heading")).toHaveText("Share this game?");
+  await expect(dialog.getByText(page.url(), { exact: true })).toBeVisible();
+  await dialog.getByText("Share", { exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.clock.fastForward(65000);
+  expect(await frame.evaluate(() => window.game.share())).toBe("unavailable");
+  await page.evaluate(() => window.resolveShare());
+  expect(await frame.evaluate(() => window.request)).toBe("shared");
+});
+
+for (const clipboard of [false, true]) {
+  test("preview matches " + (clipboard ? "clipboard" : "text-only native share"), async ({ page }) => {
+    const frame = await setup(page);
+    await page.evaluate((clipboard) => {
+      Object.defineProperty(navigator, "canShare", { value: () => false });
+      if (clipboard) {
+        Object.defineProperty(navigator, "share", { value: undefined });
+        Object.defineProperty(navigator, "clipboard", {
+          value: {
+            writeText: async (text) => {
+              window.shared = text;
+            },
+          },
+        });
+      }
+    }, clipboard);
+    await request(frame);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("The image will not be included.")).toBeVisible();
+    await expect(dialog.locator("img")).toHaveCount(0);
+    await dialog.getByText(clipboard ? "Copy link" : "Share", { exact: true }).click();
+    expect(await frame.evaluate(() => window.request)).toBe(clipboard ? "copied" : "shared");
+    expect(await page.evaluate(() => window.shared)).toEqual(
+      clipboard ? "Personal best\n" + page.url() : ["Personal best", page.url(), undefined],
+    );
+  });
+}
+
+test("keyboard cancellation throttles new prompts and session blocking survives cooldown", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const frame = await setup(page);
+  await request(frame);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Cancel")).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(await frame.evaluate(() => window.request)).toBe("cancelled");
+  expect(await page.evaluate(() => !!window.shared)).toBe(false);
+  expect(await frame.evaluate(() => window.game.share())).toBe("unavailable");
+  await page.clock.fastForward(31000);
+  await request(frame);
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByText("Cancel").click();
+  expect(await frame.evaluate(() => window.request)).toBe("cancelled");
+  await page.clock.fastForward(31000);
+  expect(await frame.evaluate(() => window.game.share())).toBe("unavailable");
+});
+
+test("host can disable requests without disabling its toolbar", async ({ page }) => {
+  const frame = await setup(page, false);
+  expect(await frame.evaluate(() => window.game.share())).toBe("unavailable");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  expect(await page.evaluate(() => window.shared[1])).toBe(page.url());
+});
+
+test("held keys cannot confirm and an idle prompt expires", async ({ page }) => {
+  await page.clock.install();
+  const frame = await setup(page);
+  await request(frame);
+  const dialog = page.getByRole("dialog");
+  const accept = dialog.getByRole("button", { name: "Share", exact: true });
+  await accept.focus();
+  for (const key of ["Enter", " "]) {
+    expect(
+      await accept.evaluate(
+        (button, key) =>
+          button.dispatchEvent(
+            new KeyboardEvent("keydown", { key, repeat: true, bubbles: true, cancelable: true }),
+          ),
+        key,
+      ),
+    ).toBe(false);
+  }
+  await page.clock.fastForward(56000);
+  expect(await frame.evaluate(() => window.request)).toBe("cancelled");
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => !!window.shared)).toBe(false);
 });
