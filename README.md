@@ -308,3 +308,14 @@ Copy link copies the displayed message and URL. Once confirmed, the dialog close
 browser operation determines the result. The adapter's 60-second deadline covers an
 unresponsive host only. An acknowledged prompt has a 55-second host deadline, and neither
 timer limits an active native share.
+
+### Responsive game shell
+
+The SDK bundles the mascot and toolbar icons locally. The toolbar sits above the game, and the
+share dialog uses the same espresso background, cream text and amber actions. Labels follow the
+player locale and remain available to assistive technology when controls collapse to icons.
+
+When embedding a player, pass `onClose` to `createPlayer` to handle navigation in your host.
+At player widths up to 850 CSS pixels this enables a floating More / Close capsule. More pauses
+the game and opens the controls. Reserve the upper end corner for the capsule. Without a close
+handler, including standalone exports, the player keeps a toolbar and omits the close button.

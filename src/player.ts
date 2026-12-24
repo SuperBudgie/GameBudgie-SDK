@@ -1,3 +1,4 @@
+import { CSS } from "./player-style.js";
 import { isGameShare, prepareShare, executeShare, type SharePlan, type GameShare } from "./share.js";
 import {
   isGameFailure,
@@ -17,6 +18,8 @@ import { localizedGame, messagesFor, normalizeLocale, textDirection } from "./i1
 export interface PlayerOptions {
   /** Allow playback immediately after loading. */
   autoplay?: boolean;
+  /** Enable a close control and compact mobile menu when the host supports navigation. */
+  onClose?: () => void;
   /** Set false to disable game prompts while retaining toolbar sharing. */
   allowGameSharing?: boolean;
   /** Positive loading deadline in milliseconds. Defaults to 20000. */
@@ -49,103 +52,6 @@ function loadAudio(): AudioState {
   return { volume: 1, muted: false };
 }
 
-const CSS = /* CSS */ `
-  :host {
-    --panel: #202c3c;
-    --border: #64748b;
-    --accent: #8ab4f8;
-    display: block;
-    font:
-      14px system-ui,
-      sans-serif;
-    color: #eef4fb;
-    background: #111827;
-    box-sizing: border-box;
-  }
-  dialog {
-    max-width: min(85%, 28rem);
-    box-sizing: border-box;
-    overflow-wrap: anywhere;
-    background: var(--panel);
-    color: inherit;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-  }
-  dialog::backdrop { background: #0009; }
-  dialog img { max-width:100%; max-height:30vh; }
-  dialog h2 { font-size: 1.2rem; margin-top: 0; }
-  dialog p { white-space: pre-wrap; }
-  dialog footer { display:flex; justify-content:flex-end; gap:12px; margin-top:16px; }
-  dialog button:last-child { background:var(--accent); color:#111827; }
-  .shell {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .stage {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    background: #111827;
-  }
-  iframe {
-    display: block;
-    border: 0;
-    width: 100%;
-    height: 100%;
-    position: absolute;
-    inset: 0;
-  }
-  .status {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: #111827;
-    color: white;
-    text-align: center;
-    padding: 12px;
-  }
-  .status[hidden] {
-    display: none;
-  }
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
-    background: var(--panel);
-  }
-  button,
-  select {
-    font: inherit;
-    color: inherit;
-    background: #344458;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 8px;
-    min-height: 40px;
-    cursor: pointer;
-  }
-  input[type="range"] {
-    width: clamp(72px, 16vw, 144px);
-    accent-color: var(--accent);
-  }
-  .title {
-    font-weight: 600;
-    margin-inline-end: auto;
-  }
-  button:focus-visible,
-  input:focus-visible,
-  select:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-`;
-
 /** Reusable host player. All game communication is versioned and origin checked. */
 export class GamePlayer extends EventTarget {
   private readonly abort = new AbortController();
@@ -154,6 +60,7 @@ export class GamePlayer extends EventTarget {
   private readonly iframe = document.createElement("iframe");
   private readonly status = document.createElement("div");
   private readonly bar = document.createElement("div");
+  private readonly closeButton = document.createElement("button");
   private readonly title = document.createElement("span");
   private readonly pauseButton = document.createElement("button");
   private readonly muteButton = document.createElement("button");
@@ -248,9 +155,23 @@ export class GamePlayer extends EventTarget {
     this.volume.min = "0";
     this.volume.max = "100";
     this.volume.step = "1";
-    this.bar.append(
-      this.title,
-      this.pauseButton,
+    const brand = document.createElement("span");
+    brand.className = "brand";
+    const suffix = document.createElement("b");
+    suffix.textContent = "Budgie";
+    brand.append("Game", suffix);
+    const tools = document.createElement("div");
+    tools.className = "tools";
+    this.closeButton.className = "close";
+    this.closeButton.hidden = !this.options.onClose;
+    if (this.options.onClose) {
+      this.bar.classList.add("compact");
+      this.closeButton.addEventListener("click", this.options.onClose, { signal: this.abort.signal });
+    }
+    this.shareButton.className = "share";
+    this.restartButton.className = "restart";
+    this.cameraButton.className = "camera";
+    tools.append(
       this.restartButton,
       this.muteButton,
       this.volume,
@@ -259,7 +180,8 @@ export class GamePlayer extends EventTarget {
       this.shareButton,
     );
     this.cameraButton.hidden = !manifest.input?.camera;
-    this.shell.append(stage, this.bar);
+    this.bar.append(brand, this.title, this.pauseButton, tools, this.closeButton);
+    this.shell.append(this.bar, stage);
     shadow.append(style, this.shell);
     root.append(this.host);
   }
@@ -549,6 +471,11 @@ export class GamePlayer extends EventTarget {
     this.shell.dir = textDirection(this.state.locale);
     this.title.textContent = localizedGame(this.options.manifest, this.state.locale).title;
     this.iframe.title = this.title.textContent;
+    this.bar.classList.toggle("open", this.userPaused || this.failed);
+    this.closeButton.textContent = m.close;
+    this.pauseButton.className = this.userPaused ? "resume" : "pause";
+    this.muteButton.className = this.state.audio.muted ? "muted" : "sound";
+    this.fullscreenButton.className = document.fullscreenElement === this.host ? "shrink" : "expand";
     this.pauseButton.textContent = this.userPaused ? m.resume : m.pause;
     this.restartButton.textContent = m.restart;
     this.muteButton.textContent = this.state.audio.muted ? m.unmute : m.mute;
@@ -569,6 +496,7 @@ export class GamePlayer extends EventTarget {
     this.status.hidden = this.ready && !this.userPaused;
     this.status.textContent = this.failed ? m.error : this.userPaused ? m.pause : m.loading;
     this.pauseButton.disabled = !this.ready;
+    for (const button of this.bar.querySelectorAll("button")) button.title = button.textContent ?? "";
   }
 
   private closeFrame(): Promise<void> | undefined {
