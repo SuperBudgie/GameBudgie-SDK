@@ -84,6 +84,7 @@ await createGame({
           token.classList.add("placed");
           if (++count === pieces.length) {
             instance.reportResult({ outcome: "win", score: count });
+            instance.finish();
           }
         }
       }

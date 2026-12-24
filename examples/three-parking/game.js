@@ -174,6 +174,7 @@ await createGame({
             hud();
 
             instance.reportResult({ outcome: "win", score: 1 });
+            instance.finish();
           }
         }
         draw();

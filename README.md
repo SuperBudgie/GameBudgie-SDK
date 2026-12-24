@@ -263,3 +263,59 @@ gamebudgie build ./projects/demo ./upload.zip --platform gamebudgie
 ```
 
 The positional build form remains available. An explicit output is relative to the working directory. Create its parent first.
+
+## Game-owned rounds and sharing
+
+The game decides when a round ends, manages saves and progress, and draws its own completion UI.
+Call `game.finish()` once per round. This sends a payload-free `finish` event to the player without pausing,
+restarting, reporting scores or changing the scene. The separate `reportResult` API remains optional.
+A standalone player without a listener simply ignores the event.
+
+```js
+// Game code, after rendering the game's own end screen.
+game.finish();
+shareButton.onclick = async () => {
+  const status = await game.share({ text: "I drove 1,248 m!", image: screenshotBlob });
+  if (status === "copied") showMessage("Link copied");
+};
+```
+
+Use `game.share()` for a plain game link. The player owns the localized title and URL.
+Game requests require confirmation in the player before native sharing or clipboard access.
+Text is optional (2,000 UTF-16 units maximum). Optional PNG, JPEG or WebP blobs up to 5 MiB are
+attached when supported. Clipboard fallback copies text and the link. Local standalone builds share
+the HTML file instead of an image when supported and never copy a file path.
+Outcomes are `shared`, `copied`, `cancelled`, `unavailable` or `failed`.
+
+```js
+// Website code. Show the aggregate on previews and offer voting only after a round.
+player.addEventListener("finish", () => offerOptionalRating());
+```
+
+Treat finish events as untrusted hints. The website owns prompt frequency, eligibility and storage.
+Keep the rating action dismissible and leave replay available.
+
+### Game-initiated sharing
+
+Set `allowGameSharing: false` on `createPlayer` to disable game requests without affecting
+the toolbar. A player admits one game request at a time. Dismissal or expiry triggers a
+30-second cooldown, other outcomes a 3-second cooldown. Blocked requests resolve as
+`unavailable`. Players can suppress future requests for the lifetime of the player instance,
+including restarts, via the confirmation checkbox.
+
+The dialog defaults to Cancel and previews the selected destination and supported content.
+Copy link copies the displayed message and URL. Once confirmed, the dialog closes and the
+browser operation determines the result. The adapter's 60-second deadline covers an
+unresponsive host only. An acknowledged prompt has a 55-second host deadline, and neither
+timer limits an active native share.
+
+### Responsive game shell
+
+The SDK bundles the mascot and toolbar icons locally. The toolbar sits above the game, and the
+share dialog uses the same espresso background, cream text and amber actions. Labels follow the
+player locale and remain available to assistive technology when controls collapse to icons.
+
+When embedding a player, pass `onClose` to `createPlayer` to handle navigation in your host.
+At player widths up to 850 CSS pixels this enables a floating More / Close capsule. More pauses
+the game and opens the controls. Reserve the upper end corner for the capsule. Without a close
+handler, including standalone exports, the player keeps a toolbar and omits the close button.

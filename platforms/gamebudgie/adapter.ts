@@ -1,3 +1,4 @@
+import { shareGame, type GameShare, type ShareStatus } from "../../src/share.js";
 import { type GameFailure, isEnvelope, isHostState, PROTOCOL_VERSION } from "../../src/protocol.js";
 import type { GameResult, PlatformAdapter, PlatformEvent } from "../../src/platform.js";
 
@@ -120,6 +121,45 @@ export class GameBudgieAdapter implements PlatformAdapter {
     this.send("gameplay-stop");
   }
 
+  /** Notify the current host without publishing metrics. */
+  finish(): void {
+    this.send("finish");
+  }
+
+  /** Use a private reply channel so late replies cannot settle another request. */
+  share(content: GameShare): Promise<ShareStatus> {
+    if (!this.host && !this.embedded) return shareGame(document.title, content);
+    const { port1, port2 } = new MessageChannel();
+    return new Promise((resolve) => {
+      const signal = this.abort.signal;
+      let started = false;
+      const cancel = () => complete(started ? "unavailable" : "cancelled");
+      const timer = setTimeout(() => complete("unavailable"), 60000);
+      function complete(status: ShareStatus) {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
+        port1.close();
+        resolve(status);
+      }
+      signal.addEventListener("abort", cancel, { once: true });
+      port1.onmessage = ({ data }) => {
+        // The host owns the confirmation deadline. Native sheets have no fixed duration.
+        if (data === "confirming" || data === "sharing") {
+          clearTimeout(timer);
+          if (data === "sharing") started = true;
+          return;
+        }
+        complete(["shared", "copied", "failed", "cancelled", "unavailable"].includes(data) ? data : "failed");
+      };
+      try {
+        this.send("share", content, [port2]);
+      } catch {
+        port2.close();
+        complete("failed");
+      }
+    });
+  }
+
   /** Forward an untrusted outcome. */
   reportResult(result: GameResult): void {
     this.send("result", result);
@@ -137,18 +177,22 @@ export class GameBudgieAdapter implements PlatformAdapter {
   async removeItem(key: string) {
     localStorage.removeItem(key);
   }
-  private send(type: string, payload?: unknown): void {
+  private send(type: string, payload?: unknown, transfer: Transferable[] = []): void {
     if (this.embedded && !this.abort.signal.aborted)
-      this.embedded.port.postMessage({
-        version: PROTOCOL_VERSION,
-        session: this.embedded.session,
-        type,
-        payload,
-      });
+      this.embedded.port.postMessage(
+        {
+          version: PROTOCOL_VERSION,
+          session: this.embedded.session,
+          type,
+          payload,
+        },
+        transfer,
+      );
     if (this.host && !this.abort.signal.aborted)
       window.parent.postMessage(
         { version: PROTOCOL_VERSION, session: this.host.session, type, payload },
         this.host.origin,
+        transfer,
       );
   }
 }
