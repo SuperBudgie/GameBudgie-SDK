@@ -50,8 +50,13 @@ test("preview waits for Play, localizes copy and falls back to the cover", async
     }
   });
   expect(await page.evaluate(() => [window.player.playing, window.results])).toEqual([false, 0]);
-  await expect(preview.locator("img")).toHaveJSProperty("naturalWidth", 160);
-  await expect(preview.locator("video")).toHaveCSS("opacity", "0");
+  const video = preview.locator("video");
+  await expect.poll(() => video.evaluate((clip) => clip.error !== null)).toBe(true);
+  await expect(video).toHaveCSS("opacity", "0");
+  // WebKit can report the rendered SVG width instead of the fixture's intrinsic width.
+  const cover = preview.locator("img");
+  await cover.evaluate((image) => image.decode());
+  await expect(cover).toBeVisible();
   expect(await page.evaluate(() => window.starts)).toBe(0);
   await page.evaluate(() => window.player.setLocale("es"));
   await expect(preview.getByRole("heading")).toHaveText("Recolector de estrellas");
