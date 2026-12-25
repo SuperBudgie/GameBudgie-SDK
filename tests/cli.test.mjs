@@ -591,8 +591,12 @@ test("preview files are required across exporters and inlined in standalone HTML
     await writeFile(path, JSON.stringify({ ...manifest, cover: "cover.svg", video: "clip.webm" }));
     for (const platform of ["html", "web", "gamebudgie"])
       assert.throws(() => build(platform), /cover.svg|clip.webm/);
+    const validate = () => execFileSync(process.execPath, [cli, "validate", game], { stdio: "pipe" });
+    assert.throws(validate, /cover\.svg/);
     await writeFile(join(game, "cover.svg"), "<svg/>");
+    assert.throws(validate, /clip\.webm/);
     await writeFile(join(game, "clip.webm"), "video fixture");
+    validate();
     build("html");
     const output = await readFile(join(cwd, "out.html"), "utf8");
     assert.ok(output.includes("data:video/webm;base64," + Buffer.from("video fixture").toString("base64")));

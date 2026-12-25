@@ -1,3 +1,5 @@
+import type { Messages } from "./i18n.js";
+
 /** Optional media intro layered over a preloaded, paused game. */
 export class GamePreview {
   /** Mounted inside the player stage until the first play request. */
@@ -5,6 +7,8 @@ export class GamePreview {
   private readonly title = document.createElement("h2");
   private readonly description = document.createElement("p");
   private readonly play = document.createElement("button");
+  private readonly toggle = document.createElement("button");
+  private messages?: Messages;
   private readonly video?: HTMLVideoElement;
 
   /** Keep the cover visible until a frame is actually playing. */
@@ -24,11 +28,27 @@ export class GamePreview {
       video.muted = true;
       video.loop = true;
       video.playsInline = true;
-      video.onplaying = () => video.classList.add("playing");
-      video.onerror = () => video.classList.remove("playing");
+      this.toggle.type = "button";
+      this.toggle.className = "clip-toggle";
+      this.toggle.hidden = true;
+      const fallback = () => {
+        video.classList.remove("playing");
+        this.toggle.hidden = true;
+      };
+      this.toggle.onclick = () => {
+        if (video.paused) void video.play().catch(fallback);
+        else video.pause();
+      };
+      video.onplaying = () => {
+        video.classList.add("playing");
+        this.toggle.hidden = false;
+        this.updateToggle();
+      };
+      video.onpause = () => this.updateToggle();
+      video.onerror = fallback;
       video.src = clip;
-      media.append(video);
-      void video.play().catch(() => video.classList.remove("playing"));
+      media.append(video, this.toggle);
+      void video.play().catch(fallback);
     }
     this.play.type = "button";
     this.play.onclick = onPlay;
@@ -37,10 +57,19 @@ export class GamePreview {
   }
 
   /** Update localized copy without resetting the video. */
-  update(title: string, description: string, label: string) {
+  update(title: string, description: string, messages: Messages) {
     this.title.textContent = title;
     this.description.textContent = description;
-    this.play.textContent = label;
+    this.play.textContent = messages.playGame;
+    this.messages = messages;
+    this.updateToggle();
+  }
+
+  private updateToggle() {
+    if (!this.video || !this.messages) return;
+    const paused = this.video.paused;
+    this.toggle.classList.toggle("paused", paused);
+    this.toggle.setAttribute("aria-label", paused ? this.messages.resumePreview : this.messages.pausePreview);
   }
 
   /** Stop downloading media when starting or leaving the game. */

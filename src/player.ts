@@ -274,6 +274,8 @@ export class GamePlayer extends EventTarget {
       this.dispatchEvent(new CustomEvent("error", { detail: e.data.payload }));
       return;
     }
+    // Keep the preload handshake alive without exposing gameplay to the host.
+    if (this.preview && e.data.type !== "hello" && e.data.type !== "ready") return;
     if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
     if (this.ready && (e.data.type === "gameplay-start" || e.data.type === "gameplay-stop"))
       this.setPlaying(e.data.type === "gameplay-start");
@@ -290,7 +292,7 @@ export class GamePlayer extends EventTarget {
       this.dispatchEvent(new Event("ready"));
     }
     if (e.data.type === "result") this.dispatchEvent(new CustomEvent("result", { detail: e.data.payload }));
-    if (!this.preview && e.data.type === "pause-request") this.setPaused(!this.userPaused);
+    if (e.data.type === "pause-request") this.setPaused(!this.userPaused);
   }
 
   private bindToolbar(signal: AbortSignal): void {
@@ -523,7 +525,7 @@ export class GamePlayer extends EventTarget {
     if (this.preview) {
       this.shell.classList.add("previewing");
       this.iframe.inert = true;
-      this.preview.update(metadata.title, metadata.description, m.playGame);
+      this.preview.update(metadata.title, metadata.description, m);
     }
     this.bar.classList.toggle("compact", !!this.options.onClose && !this.preview);
     this.iframe.title = this.title.textContent;

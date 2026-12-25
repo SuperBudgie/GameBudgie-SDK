@@ -332,7 +332,7 @@ Add either or both fields to `game.json`. Paths are relative to the game directo
 ```
 
 The player shows the localized title and description below the media. A muted clip
-loops inline with **Play game** in the lower-right corner. The cover stays visible
+loops inline. Use the lower-left control to pause or resume just the clip. Find **Play game** in the lower-right corner. The cover stays visible
 until playback begins and serves as the fallback when playback is blocked or
 the viewer prefers reduced motion. Use PNG, JPEG, WebP or SVG for the cover
 and WebM or MP4 for the clip. Keep clips short because standalone HTML embeds

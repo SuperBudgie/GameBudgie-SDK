@@ -427,8 +427,20 @@ export const CSS = /* CSS */ `
   .preview-media {
     position: relative;
     height: clamp(110px, calc(100cqh - 118px), 60cqw);
-    background: url("${wordmark}") center / min(55%, 280px) auto no-repeat,
+    background: url("${wordmark}") center 42% / min(64%, 300px) auto no-repeat,
+      radial-gradient(circle, #ffd69e24 1px, transparent 1.5px) center / 20px 20px,
       radial-gradient(ellipse at center, #99512d, #30160d);
+  }
+  @container (orientation: portrait) {
+    .preview-media { height: clamp(110px, 68cqh, 115cqw); }
+  }
+  .preview-media::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: min(55%, 130px);
+    pointer-events: none;
+    background: linear-gradient(transparent, #180c077a);
   }
   .preview-media img, .preview-media video {
     position: absolute;
@@ -440,6 +452,7 @@ export const CSS = /* CSS */ `
   .preview-media video { opacity: 0; pointer-events: none; }
   .preview-media video.playing { opacity: 1; }
   .preview-media button {
+    z-index: 1;
     position: absolute;
     inset-inline-end: 16px;
     bottom: 16px;
@@ -456,6 +469,16 @@ export const CSS = /* CSS */ `
     mask: ${icon("resume")};
     background: currentColor;
   }
+  .preview-media .clip-toggle {
+    inset-inline: 16px auto;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    color: white;
+    background: #190e0ac9;
+  }
+  .clip-toggle:not(.paused)::before { mask: ${icon("pause")}; }
   .preview h2, .preview p {
     overflow-wrap: anywhere;
     margin: 12px 20px 0;

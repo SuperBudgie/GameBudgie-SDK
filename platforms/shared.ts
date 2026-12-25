@@ -45,6 +45,10 @@ export async function validate(source: string) {
   for (const file of manifestFiles(manifest)) {
     if (ignoredSourcePath(file)) throw new SourceError(file, "Excluded file in manifest");
   }
+  for (const file of [manifest.cover, manifest.video]) {
+    if (file && !files.includes(relative(root, resolve(root, file))))
+      throw new SourceError(file, "Preview asset is not a file");
+  }
   const entry = resolve(root, manifest.entry);
   if (!within(root, entry) || !files.includes(relative(root, entry)))
     throw new SourceError(manifest.entry, "Game entry is not a file");
