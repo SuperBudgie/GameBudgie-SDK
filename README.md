@@ -319,3 +319,26 @@ When embedding a player, pass `onClose` to `createPlayer` to handle navigation i
 At player widths up to 850 CSS pixels this enables a floating More / Close capsule. More pauses
 the game and opens the controls. Reserve the upper end corner for the capsule. Without a close
 handler, including standalone exports, the player keeps a toolbar and omits the close button.
+
+### Optional game preview
+
+Add either or both fields to `game.json`. Paths are relative to the game directory.
+
+```json
+{
+  "cover": "assets/cover.webp",
+  "video": "assets/preview.webm"
+}
+```
+
+The player shows the localized title and description below the media. A muted clip
+loops inline with **Play game** in the lower-right corner. The cover stays visible
+until playback begins and serves as the fallback when playback is blocked or
+the viewer prefers reduced motion. Use PNG, JPEG, WebP or SVG for the cover
+and WebM or MP4 for the clip. Keep clips short because standalone HTML embeds
+both files.
+
+The game preloads paused. **Play game** or `player.play()` releases the preview
+and starts the game. Restarting after play skips the preview. Hosts can pass
+`autoplay: true` to skip it from the outset. Games without preview media retain
+their existing startup behavior. Creator profiles and ratings belong to the host.

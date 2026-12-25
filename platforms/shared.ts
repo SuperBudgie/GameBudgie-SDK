@@ -4,7 +4,15 @@ import type { PlatformExporter, ExportContext, Diagnostic } from "./exporter.js"
 import { writeFile, cp, mkdir, readFile, readdir, realpath, lstat, rm, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateManifest } from "../src/protocol.js";
+import { validateManifest, type GameManifest } from "../src/protocol.js";
+
+function manifestFiles(manifest: GameManifest) {
+  return [
+    manifest.entry,
+    ...(manifest.assets ?? []),
+    ...[manifest.cover, manifest.video].filter((p): p is string => !!p),
+  ];
+}
 
 const sdkRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -34,7 +42,7 @@ export async function validate(source: string) {
   const files = await sourceFiles(root);
   const manifest = JSON.parse(await readFile(join(root, "game.json"), "utf8"));
   validateManifest(manifest);
-  for (const file of [manifest.entry, ...(manifest.assets ?? [])]) {
+  for (const file of manifestFiles(manifest)) {
     if (ignoredSourcePath(file)) throw new SourceError(file, "Excluded file in manifest");
   }
   const entry = resolve(root, manifest.entry);
@@ -130,7 +138,7 @@ export async function validateLayout(
     if (!within(base, path) || !(await lstat(path).catch(() => null))?.isFile())
       issues.push({ code: "MISSING_FILE", severity: "error", message: "Expected a regular file", file });
   }
-  for (const file of [manifest.entry, ...(manifest.assets ?? [])]) await requireFile(game, file);
+  for (const file of manifestFiles(manifest)) await requireFile(game, file);
   if (stage === "source") {
     for (const [key, spec] of Object.entries(manifest.capabilities ?? {})) {
       if (exporter.capabilities.includes(key)) continue;

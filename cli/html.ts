@@ -25,6 +25,7 @@ const media: Record<string, string> = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".mp4": "video/mp4",
+  ".webm": "video/webm",
 };
 // Restrict the bundler to the already validated staging tree.
 function local(root: string, base: string, ref: string) {
@@ -243,6 +244,10 @@ export async function singleHtml(root: string) {
   await visit(doc);
   if (!modules) throw Error("Missing game module entry");
   // Keep the same shell and player as dev. Escape embedded HTML as script data.
+  const embeddedPreview = {
+    cover: metadata.cover ? await mediaUrl(root, root, metadata.cover) : undefined,
+    video: metadata.video ? await mediaUrl(root, root, metadata.video) : undefined,
+  };
   const shell = await renderShell(fileURLToPath(new URL("./site/index.html", import.meta.url)), metadata);
   const result = await build({
     stdin: {
@@ -255,7 +260,7 @@ export async function singleHtml(root: string) {
       document.title=page.title;
       document.querySelector('meta[name="description"]').content=page.description;
       createPlayer({root:document.querySelector("#player"),manifest,
-        gameBase:new URL("./",location.href),trustedLocal:true,embeddedHtml});
+        gameBase:new URL("./",location.href),trustedLocal:true,embeddedHtml,embeddedPreview:${JSON.stringify(embeddedPreview)}});
     `,
       resolveDir: root,
     },

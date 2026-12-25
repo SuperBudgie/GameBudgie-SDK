@@ -576,3 +576,28 @@ test("registry scaffolding does not modify a parent npm workspace", async (t) =>
   assert.equal(await readFile(join(workspace, "package.json"), "utf8"), parent);
   await assert.rejects(stat(join(workspace, "node_modules")), { code: "ENOENT" });
 });
+
+test("preview files are required across exporters and inlined in standalone HTML", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-preview-"));
+  try {
+    const game = join(cwd, "game");
+    await cp("templates/canvas", game, { recursive: true });
+    const path = join(game, "game.json");
+    const manifest = JSON.parse(await readFile(path, "utf8"));
+    const build = (platform) =>
+      execFileSync(process.execPath, [cli, "build", "--platform", platform, game, join(cwd, "out.html")], {
+        stdio: "pipe",
+      });
+    await writeFile(path, JSON.stringify({ ...manifest, cover: "cover.svg", video: "clip.webm" }));
+    for (const platform of ["html", "web", "gamebudgie"])
+      assert.throws(() => build(platform), /cover.svg|clip.webm/);
+    await writeFile(join(game, "cover.svg"), "<svg/>");
+    await writeFile(join(game, "clip.webm"), "video fixture");
+    build("html");
+    const output = await readFile(join(cwd, "out.html"), "utf8");
+    assert.ok(output.includes("data:video/webm;base64," + Buffer.from("video fixture").toString("base64")));
+    assert.ok(output.includes("data:image/svg+xml;base64," + Buffer.from("<svg/>").toString("base64")));
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
