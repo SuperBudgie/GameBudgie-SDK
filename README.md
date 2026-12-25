@@ -4,7 +4,7 @@ An engine-independent, Apache-2.0 browser game SDK for desktop, mobile and stand
 
 **Mission:** AI-assisted game creation — build once, play consistently, publish everywhere. The first-party player and consistent desktop/mobile input experience come first. Multi-platform publishing uses independent runtime adapters and build-time exporters; see the architecture roadmap for planned capabilities.
 
-**Status:** 0.1 development foundation; APIs are not yet stable. No platform account, backend, analytics or game engine is required.
+**Status:** The SDK is in active development. Its APIs may change before 1.0. No platform account, backend, analytics or game engine is required.
 
 ## Quick start
 
