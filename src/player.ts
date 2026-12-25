@@ -1,3 +1,4 @@
+import { GamePreview } from "./preview.js";
 import { CSS } from "./player-style.js";
 import { isGameShare, prepareShare, executeShare, type SharePlan, type GameShare } from "./share.js";
 import {
@@ -16,7 +17,7 @@ import { localizedGame, messagesFor, normalizeLocale, textDirection } from "./i1
 
 /** Mount point, game location and initial player preferences. */
 export interface PlayerOptions {
-  /** Allow playback immediately after loading. */
+  /** True skips the optional media preview. False preloads paused. */
   autoplay?: boolean;
   /** Enable a close control and compact mobile menu when the host supports navigation. */
   onClose?: () => void;
@@ -36,6 +37,8 @@ export interface PlayerOptions {
   trustedLocal?: boolean;
   /** Self-contained game document for trusted local builds only. */
   embeddedHtml?: string;
+  /** Inline preview assets from the trusted standalone exporter. */
+  embeddedPreview?: { cover?: string; video?: string };
   /** Initial audio settings. Valid values take precedence over saved preferences. */
   audio?: AudioState;
 }
@@ -60,6 +63,7 @@ export class GamePlayer extends EventTarget {
   private readonly iframe = document.createElement("iframe");
   private readonly toast = document.createElement("div");
   private toastTimer?: ReturnType<typeof setTimeout>;
+  private preview?: GamePreview;
   private readonly status = document.createElement("div");
   private readonly bar = document.createElement("div");
   private readonly closeButton = document.createElement("button");
@@ -129,6 +133,17 @@ export class GamePlayer extends EventTarget {
       });
       if (navigator.canShare({ files: [file] })) this.shareFile = file;
     }
+    if (options.autoplay !== true && (options.manifest.cover || options.manifest.video)) {
+      const media = (key: "cover" | "video") => {
+        const path = options.manifest[key];
+        return options.embeddedHtml
+          ? options.embeddedPreview?.[key]
+          : path
+            ? new URL(path, base).href
+            : undefined;
+      };
+      this.preview = new GamePreview(media("cover"), media("video"), () => this.play());
+    }
     this.mount();
     this.bindSession(this.abort.signal);
     this.bindToolbar(this.abort.signal);
@@ -153,6 +168,7 @@ export class GamePlayer extends EventTarget {
     this.iframe.setAttribute("allow", "autoplay; fullscreen");
     this.iframe.allowFullscreen = true;
     stage.append(this.iframe, this.status);
+    if (this.preview) stage.append(this.preview.root);
     this.volume.type = "range";
     this.volume.min = "0";
     this.volume.max = "100";
@@ -218,13 +234,19 @@ export class GamePlayer extends EventTarget {
     if (!isEnvelope(e.data, this.session)) return;
     if (this.failed || this.abort.signal.aborted) return;
     if (e.data.type === "finish") {
-      if (this.ready && e.data.payload === undefined) this.dispatchEvent(new Event("finish"));
+      if (this.ready && !this.preview && e.data.payload === undefined)
+        this.dispatchEvent(new Event("finish"));
       return;
     }
     if (e.data.type === "share") {
       const port = e.ports[0];
       if (!port) return;
-      if (!this.ready || this.options.allowGameSharing === false || !isGameShare(e.data.payload)) {
+      if (
+        !this.ready ||
+        this.preview ||
+        this.options.allowGameSharing === false ||
+        !isGameShare(e.data.payload)
+      ) {
         port.postMessage("unavailable");
         port.close();
       } else {
@@ -252,6 +274,8 @@ export class GamePlayer extends EventTarget {
       this.dispatchEvent(new CustomEvent("error", { detail: e.data.payload }));
       return;
     }
+    // Keep the preload handshake alive without exposing gameplay to the host.
+    if (this.preview && e.data.type !== "hello" && e.data.type !== "ready") return;
     if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
     if (this.ready && (e.data.type === "gameplay-start" || e.data.type === "gameplay-stop"))
       this.setPlaying(e.data.type === "gameplay-start");
@@ -340,7 +364,7 @@ export class GamePlayer extends EventTarget {
     window.addEventListener(
       "keydown",
       (e) => {
-        if (e.code !== "Escape" || e.repeat || !this.host.matches(":focus-within")) return;
+        if (this.preview || e.code !== "Escape" || e.repeat || !this.host.matches(":focus-within")) return;
         e.preventDefault();
         this.setPaused(!this.userPaused);
       },
@@ -387,6 +411,10 @@ export class GamePlayer extends EventTarget {
   }
   /** Set the user's pause preference. Hidden documents remain paused until visible. */
   setPaused(paused: boolean): void {
+    if (!paused && this.preview) {
+      this.dismissPreview();
+      this.iframe.focus();
+    }
     this.userPaused = paused;
     this.syncPause();
   }
@@ -437,7 +465,7 @@ export class GamePlayer extends EventTarget {
     ).join("");
     this.ready = false;
     this.failed = false;
-    this.userPaused = this.options.autoplay === false;
+    this.userPaused = !!this.preview || this.options.autoplay === false;
     this.state = { ...this.state, paused: this.hidden || this.userPaused };
     const url = new URL(this.entry);
     url.searchParams.set("gbParent", location.origin);
@@ -480,11 +508,26 @@ export class GamePlayer extends EventTarget {
     else launch();
   }
 
+  private dismissPreview(): void {
+    this.preview?.dispose();
+    this.preview = undefined;
+    this.iframe.inert = false;
+    this.shell.classList.remove("previewing");
+  }
+
   private render(): void {
+    if (this.failed && this.preview) this.dismissPreview();
     const m = messagesFor(this.state.locale);
     this.shell.lang = this.state.locale;
     this.shell.dir = textDirection(this.state.locale);
-    this.title.textContent = localizedGame(this.options.manifest, this.state.locale).title;
+    const metadata = localizedGame(this.options.manifest, this.state.locale);
+    this.title.textContent = metadata.title;
+    if (this.preview) {
+      this.shell.classList.add("previewing");
+      this.iframe.inert = true;
+      this.preview.update(metadata.title, metadata.description, m);
+    }
+    this.bar.classList.toggle("compact", !!this.options.onClose && !this.preview);
     this.iframe.title = this.title.textContent;
     this.bar.classList.toggle("open", this.userPaused || this.failed);
     this.closeButton.textContent = m.close;
@@ -508,8 +551,8 @@ export class GamePlayer extends EventTarget {
       "aria-pressed",
       String(this.state.cameraJoystick ?? this.options.manifest.input?.camera?.showJoystick ?? false),
     );
-    this.status.hidden = this.ready && !this.userPaused;
-    const paused = this.ready && this.userPaused && !this.failed;
+    this.status.hidden = !!this.preview || (this.ready && !this.userPaused);
+    const paused = !this.preview && this.ready && this.userPaused && !this.failed;
     this.status.classList.toggle("paused", paused);
     this.shell.classList.toggle("paused", paused);
     if (paused) {
@@ -565,6 +608,7 @@ export class GamePlayer extends EventTarget {
     clearTimeout(this.timer);
     this.shares.cancel();
     this.clearToast();
+    this.dismissPreview();
     this.abort.abort();
     this.host.hidden = true;
     this.disposal = Promise.resolve(this.closeFrame()).then(() => this.host.remove());

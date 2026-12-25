@@ -45,6 +45,10 @@ export interface AudioState {
 export interface GameManifest {
   /** Static resources to verify during packaging. */
   assets?: string[];
+  /** Local preview image relative to the game directory. */
+  cover?: string;
+  /** Local muted preview clip relative to the game directory. */
+  video?: string;
   /** Optional capabilities require a documented game fallback. */
   capabilities?: Record<string, { required: true } | { required: false; fallback: string }>;
   /** Manifest format revision. */
@@ -156,6 +160,18 @@ export function validateManifest(value: unknown): asserts value is GameManifest 
       ))
   )
     throw new Error("Invalid asset path");
+  for (const key of ["cover", "video"] as const) {
+    const path = value[key];
+    if (path === undefined) continue;
+    const extension = key === "cover" ? /\.(png|jpe?g|webp|svg)$/i : /\.(mp4|webm)$/i;
+    if (
+      typeof path !== "string" ||
+      !/^[a-zA-Z0-9_.\/-]+$/.test(path) ||
+      path.split("/").some((part) => !part || part === "." || part === "..") ||
+      !extension.test(path)
+    )
+      throw new Error("Invalid preview " + key);
+  }
   if (value.capabilities !== undefined) {
     if (!isRecord(value.capabilities)) throw new Error("Invalid capabilities");
     for (const spec of Object.values(value.capabilities))
