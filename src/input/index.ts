@@ -1,3 +1,4 @@
+import stylesheet from "../assets/styles/input.css.js";
 import { ACTION_IDS, validateInput, type ActionId, type InputConfig, type Vector2 } from "../protocol.js";
 import { messagesFor } from "../i18n.js";
 import { InputState, type InputFrame } from "./state.js";
@@ -19,130 +20,6 @@ export interface InputOptions {
   controls?: "auto" | "always" | "never";
 }
 
-const CSS = /* CSS */ `
-  :host {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 10;
-    display: block;
-    direction: ltr;
-  }
-  .controls {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    display: none;
-  }
-  .controls.always,
-  .controls.auto.with-camera {
-    display: block;
-  }
-  @media not all and (any-pointer: coarse) {
-    .controls.auto .move,
-    .controls.auto .actions {
-      display: none;
-    }
-  }
-  @media (any-pointer: coarse) {
-    .controls.auto {
-      display: block;
-    }
-  }
-  .stick,
-  .action {
-    pointer-events: auto;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-    box-sizing: border-box;
-    border: 1px solid #ffffff70;
-    color: white;
-    background: #172434c9;
-    outline-offset: 3px;
-  }
-  .stick {
-    position: absolute;
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    width: clamp(76px, 23vmin, 128px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-  }
-  .move {
-    left: calc(12px + env(safe-area-inset-left));
-  }
-  .cam {
-    right: calc(12px + env(safe-area-inset-right));
-    width: clamp(64px, 17vmin, 96px);
-  }
-  .knob {
-    width: 44%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: #d8e5efaa;
-    pointer-events: none;
-    display: grid;
-    place-items: center;
-    color: #182638;
-    font: 600 16px system-ui;
-  }
-  .actions {
-    position: absolute;
-    right: calc(12px + env(safe-area-inset-right));
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    display: grid;
-    grid-template-columns: repeat(2, minmax(48px, auto));
-    gap: 8px;
-    align-items: end;
-    justify-items: end;
-    pointer-events: none;
-  }
-  .action {
-    border-radius: 999px;
-    min-width: clamp(48px, 13vmin, 68px);
-    min-height: clamp(48px, 13vmin, 68px);
-    width: max-content;
-    max-width: 28vw;
-    font: 600 clamp(10px, 2.8vmin, 13px) system-ui;
-    padding: 4px 9px;
-    overflow-wrap: anywhere;
-    line-height: 1.1;
-  }
-  .action:first-child {
-    grid-column: 2;
-    grid-row: 2;
-    min-width: clamp(60px, 17vmin, 86px);
-    min-height: clamp(60px, 17vmin, 86px);
-    background: #1766b6dd;
-  }
-  .action:nth-child(2) {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .action:nth-child(3) {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .action:nth-child(4) {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .action:active,
-  .action[data-held] {
-    background: #3187e5;
-  }
-  .with-camera .cam {
-    bottom: calc(16px + env(safe-area-inset-bottom));
-  }
-  .with-camera .actions {
-    bottom: calc(clamp(64px, 17vmin, 96px) + 28px + env(safe-area-inset-bottom));
-  }
-  .stick[aria-disabled="true"] {
-    opacity: 0.45;
-  }
-`;
 const movementKeys: Record<string, Vector2> = {
   KeyW: { x: 0, y: -1 },
   ArrowUp: { x: 0, y: -1 },
@@ -224,7 +101,7 @@ export class GameInput extends EventTarget {
     if (this.oldTabIndex === null) options.root.tabIndex = 0;
     const shadow = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = CSS;
+    style.textContent = stylesheet;
     this.overlay = document.createElement("div");
     this.overlay.className = "controls " + (options.controls ?? "auto");
     shadow.append(style, this.overlay);

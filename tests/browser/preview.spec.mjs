@@ -140,6 +140,10 @@ test("the exported shell can move the runtime to another origin and return to pr
   await expect(play).toBeVisible();
   const mask = await play.evaluate((button) => getComputedStyle(button, "::before").maskImage);
   expect(mask).toContain("data:image/svg+xml");
+  const artwork = await page
+    .locator(".preview-media")
+    .evaluate((media) => getComputedStyle(media).backgroundImage);
+  expect(artwork).toContain("data:image/webp");
   await expect(page.locator("iframe")).toHaveAttribute("src", /^http:\/\/127\.0\.0\.1:4175\/game\//);
   await page.evaluate(() =>
     document.querySelector("#player").addEventListener("gameplaystart", () => (window.started = true)),

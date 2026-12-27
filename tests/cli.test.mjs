@@ -51,6 +51,9 @@ test("dev rebuilds edits independently of built files", async () => {
     await writeFile(join(source, ".env.local"), "PRIVATE_VALUE");
     run(source, "build");
     const standalone = await readFile(join(cwd, "demo.html"), "utf8");
+    assert.ok(standalone.includes("data:image/webp;base64,"));
+    assert.ok(standalone.includes("data:image/svg+xml"));
+    assert.doesNotMatch(standalone, /\.\.\/(?:icons|images)\//);
     assert.doesNotMatch(standalone, /__gamebudgie_dev|<script[^>]+ src=/);
     assert.match(standalone, /data:application\/json/);
     for (const cmd of ["export", "pack", "preview"]) assert.throws(() => run(source, cmd));

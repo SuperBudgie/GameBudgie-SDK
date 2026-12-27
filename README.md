@@ -315,10 +315,10 @@ The SDK bundles the mascot and toolbar icons locally. The toolbar sits above the
 share dialog uses the same espresso background, cream text and amber actions. Labels follow the
 player locale and remain available to assistive technology when controls collapse to icons.
 
-When embedding a player, pass `onClose` to `createPlayer` to handle navigation in your host.
-At player widths up to 850 CSS pixels this enables a floating More / Close capsule. More pauses
-the game and opens the controls. Reserve the upper end corner for the capsule. Without a close
-handler, including standalone exports, the player keeps a toolbar and omits the close button.
+Close returns gameplay to its preview when available. Pass `onClose` to `createPlayer`
+to handle navigation from the preview or a game without preview media. Without either
+destination, the player hides Close. At widths up to 850 CSS pixels, reserve the upper
+end corner for the floating More / Close controls. More pauses the game and opens the controls.
 
 ### Optional game preview
 
@@ -362,3 +362,11 @@ trustedLocal. Supplying a manifest retains the synchronous API.
 The exported root emits `gameplaystart` for host history. Close returns a running or paused
 game to its preview. Set `data-home="/"` to also offer navigation from the preview
 or from games without preview media.
+
+## Editing player assets
+
+Edit the player and virtual controls in `src/assets/styles/player.css` and
+`src/assets/styles/input.css`. Reference icons in `src/assets/icons/` and images
+in `src/assets/images/` with relative CSS `url()` paths. Run `npm run build` to
+resolve those paths and generate the private stylesheet modules for the shadow roots.
+The web player and single-file export both include the artwork for offline use.

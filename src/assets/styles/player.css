@@ -1,5 +1,6 @@
 /* Player theme and layout */
 :host {
+  --player-wordmark: url("../images/wordmark.webp");
   --ink: #fff5e6;
   --panel: #361b12;
   --base: #190d09;
@@ -157,37 +158,37 @@ dialog button:last-child,
   mask: var(--button-icon) center / contain no-repeat;
 }
 .bar .pause::before {
-  --button-icon: var(--icon-pause);
+  --button-icon: url("../icons/pause.svg");
 }
 .bar .resume::before {
-  --button-icon: var(--icon-resume);
+  --button-icon: url("../icons/resume.svg");
 }
 .bar .restart::before {
-  --button-icon: var(--icon-restart);
+  --button-icon: url("../icons/restart.svg");
 }
 .bar .sound::before {
-  --button-icon: var(--icon-sound);
+  --button-icon: url("../icons/sound.svg");
 }
 .bar .muted::before {
-  --button-icon: var(--icon-muted);
+  --button-icon: url("../icons/muted.svg");
 }
 .bar .camera::before {
-  --button-icon: var(--icon-camera);
+  --button-icon: url("../icons/camera.svg");
 }
 .bar .expand::before {
-  --button-icon: var(--icon-expand);
+  --button-icon: url("../icons/expand.svg");
 }
 .bar .shrink::before {
-  --button-icon: var(--icon-shrink);
+  --button-icon: url("../icons/shrink.svg");
 }
 .bar .share::before {
-  --button-icon: var(--icon-share);
+  --button-icon: url("../icons/share.svg");
 }
 .bar .close::before {
-  --button-icon: var(--icon-close);
+  --button-icon: url("../icons/close.svg");
 }
 .bar .more::before {
-  --button-icon: var(--icon-more);
+  --button-icon: url("../icons/more.svg");
 }
 
 /* Pause overlay */
@@ -365,7 +366,7 @@ dialog input {
     display: none;
   }
   .compact .pause::before {
-    --button-icon: var(--icon-more);
+    --button-icon: url("../icons/more.svg");
   }
   .compact.open {
     inset: auto 0 0;
@@ -506,7 +507,7 @@ dialog input {
   content: "";
   width: 18px;
   height: 18px;
-  mask: var(--icon-resume) center / contain no-repeat;
+  mask: url("../icons/resume.svg") center / contain no-repeat;
   background: currentColor;
 }
 .preview-media .clip-toggle {
@@ -519,7 +520,7 @@ dialog input {
   background: #190e0ac9;
 }
 .clip-toggle:not(.paused)::before {
-  mask: var(--icon-pause) center / contain no-repeat;
+  mask: url("../icons/pause.svg") center / contain no-repeat;
 }
 .preview h2,
 .preview p {

@@ -1,6 +1,5 @@
 import { GamePreview } from "./preview.js";
-import stylesheet from "./player.css.js";
-import { applyPlayerArtwork } from "./player-artwork.js";
+import stylesheet from "./assets/styles/player.css.js";
 import { isGameShare, prepareShare, executeShare, type SharePlan, type GameShare } from "./share.js";
 import {
   isGameFailure,
@@ -136,21 +135,33 @@ export class GamePlayer extends EventTarget {
     this.restart();
   }
 
+  private get hasPreview(): boolean {
+    const { autoplay, manifest } = this.options;
+    return autoplay !== true && !!(manifest.cover || manifest.video);
+  }
+
   private createPreview(): GamePreview | undefined {
-    const options = this.options;
-    const base = new URL(options.gameBase, location.href);
-    if (options.autoplay !== true && (options.manifest.cover || options.manifest.video)) {
-      const media = (key: "cover" | "video") => {
-        const path = options.manifest[key];
-        return options.embeddedHtml
-          ? options.embeddedPreview?.[key]
-          : path
-            ? new URL(path, base).href
-            : undefined;
-      };
-      return new GamePreview(media("cover"), media("video"), () => this.play());
+    if (!this.hasPreview) return undefined;
+    const { embeddedHtml, embeddedPreview, manifest, gameBase } = this.options;
+    const base = new URL(gameBase, location.href);
+    const media = (key: "cover" | "video") => {
+      if (embeddedHtml) return embeddedPreview?.[key];
+      const path = manifest[key];
+      return path ? new URL(path, base).href : undefined;
+    };
+    return new GamePreview(media("cover"), media("video"), () => this.play());
+  }
+
+  /** Return to a fresh paused session before delegating a second close to the host. */
+  private close(): void {
+    const preview = this.preview ? undefined : this.createPreview();
+    if (!preview) {
+      this.options.onClose?.();
+      return;
     }
-    return undefined;
+    this.preview = preview;
+    this.stage.append(preview.root);
+    this.restart();
   }
 
   private mount(): void {
@@ -158,7 +169,6 @@ export class GamePlayer extends EventTarget {
     const shadow = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = stylesheet;
-    applyPlayerArtwork(this.host);
     this.host.style.height = "100%";
     this.shell.className = "shell";
     this.bar.className = "bar";
@@ -184,21 +194,7 @@ export class GamePlayer extends EventTarget {
     const tools = document.createElement("div");
     tools.className = "tools";
     this.closeButton.className = "close";
-    this.closeButton.addEventListener(
-      "click",
-      () => {
-        if (!this.preview) {
-          this.preview = this.createPreview();
-          if (this.preview) {
-            this.stage.append(this.preview.root);
-            this.restart();
-            return;
-          }
-        }
-        this.options.onClose?.();
-      },
-      { signal: this.abort.signal },
-    );
+    this.closeButton.addEventListener("click", () => this.close(), { signal: this.abort.signal });
     this.shareButton.className = "share";
     this.restartButton.className = "restart";
     this.cameraButton.className = "camera";
@@ -540,9 +536,7 @@ export class GamePlayer extends EventTarget {
       this.iframe.inert = true;
       this.preview.update(metadata.title, metadata.description, m);
     }
-    const hasPreview =
-      this.options.autoplay !== true && !!(this.options.manifest.cover || this.options.manifest.video);
-    this.closeButton.hidden = !this.options.onClose && (!!this.preview || !hasPreview);
+    this.closeButton.hidden = !this.options.onClose && (!!this.preview || !this.hasPreview);
     this.bar.classList.toggle("compact", !this.closeButton.hidden && !this.preview);
     this.iframe.title = this.title.textContent;
     this.bar.classList.toggle("open", this.userPaused || this.failed);
@@ -642,7 +636,13 @@ type ManifestLoaderOptions = Omit<PlayerOptions, "manifest"> & { manifest?: unde
  * @returns A player that owns the embedded frame and toolbar.
  */
 export function createPlayer(options: PlayerOptions): GamePlayer;
-/** Fetch game.json and localize the hosting page when no manifest is supplied. */
+/**
+ * Load the manifest and localize the hosting document before returning the player.
+ *
+ * @param options - Container, game directory and optional playback preferences.
+ * @returns A promise that resolves after mounting, before the game's ready event.
+ * @throws The promise rejects if loading, validation or mounting fails.
+ */
 export function createPlayer(options: ManifestLoaderOptions): Promise<GamePlayer>;
 /** Mount immediately with a manifest, or resolve it from the game directory first. */
 export function createPlayer(

@@ -7,13 +7,8 @@ await rm("dist", { recursive: true, force: true });
 execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.json"], {
   stdio: "inherit",
 });
-// Keep styles scoped to the shadow root without a network dependency in offline builds.
-await build({
-  entryPoints: ["src/player.css"],
-  loader: { ".css": "text" },
-  format: "esm",
-  outfile: "dist/src/player.css.js",
-});
+await buildStyles();
+
 // The browser shell is a static template, separate from the Node CLI.
 await cp("cli/site", "dist/cli/site", { recursive: true });
 // Bundle once per SDK release. The host must never import code from the game origin.
@@ -29,6 +24,7 @@ await chmod("dist/cli/gamebudgie.js", 0o755);
 
 // Keep published subpaths and existing static game imports stable.
 for await (const path of glob("**/*.js", { cwd: "dist/src" })) {
+  if (path.endsWith(".css.js")) continue;
   const output = "dist/" + path;
   await mkdir(dirname(output), { recursive: true });
   const target = relative(dirname(output), "dist/src/" + path)
@@ -37,4 +33,23 @@ for await (const path of glob("**/*.js", { cwd: "dist/src" })) {
   const code = 'export * from "./' + target + '";\n';
   await writeFile(output, code);
   await writeFile(output.slice(0, -3) + ".d.ts", code);
+}
+
+/**
+ * Resolve CSS dependencies at build time so shadow roots also work in offline exports.
+ * Each stylesheet becomes a private ES module containing CSS text.
+ */
+async function buildStyles() {
+  const outdir = "dist/src/assets/styles";
+  const { outputFiles } = await build({
+    entryPoints: ["src/assets/styles/*.css"],
+    outdir,
+    bundle: true,
+    loader: { ".svg": "dataurl", ".webp": "dataurl" },
+    write: false,
+  });
+  await mkdir(outdir, { recursive: true });
+  for (const file of outputFiles) {
+    await writeFile(file.path + ".js", "export default " + JSON.stringify(file.text) + ";\n");
+  }
 }
