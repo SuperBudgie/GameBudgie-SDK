@@ -48,9 +48,17 @@ try {
       for await (const path of glob(arg)) args.push(path);
     } else args.push(arg);
   }
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) =>
+        key.toLowerCase() !== "npm_config_userconfig" && key.toLowerCase() !== "npm_config_fetch_retries",
+    ),
+  );
+  env.npm_config_userconfig = config;
+  env.npm_config_fetch_retries = "0";
   const child = spawn(command, args, {
     stdio: "inherit",
-    env: { ...process.env, npm_config_userconfig: config, npm_config_fetch_retries: "0" },
+    env,
   });
   process.exitCode = await new Promise((resolve, reject) => {
     child.once("error", reject);
