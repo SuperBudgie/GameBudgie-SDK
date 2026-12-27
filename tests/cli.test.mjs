@@ -156,6 +156,7 @@ test("create, validate and build produce portable static files", async () => {
     assert.ok(!Object.keys(archive).some((name) => name.startsWith("_sdk/cli/")));
     assert.equal(JSON.parse(await readFile(join(cwd, "site/game/game.json"), "utf8")).id, manifest.id);
     assert.equal(JSON.parse(Buffer.from(archive["game.json"]).toString()).id, manifest.id);
+    assert.deepEqual(await readFile(join(cwd, "site/_sdk/LICENSE")), await readFile("LICENSE"));
     // The site shell comes from the installed CLI. Bare packs retain the game's own entry.
     assert.deepEqual(
       await readFile(join(cwd, "site/_sdk/player.js")),

@@ -22,8 +22,8 @@
       import { createPlayer } from "./_sdk/player.js";
 
       const root = document.querySelector("#player");
-      const gameBase = new URL(root.dataset.gameBase, location.href);
       try {
+        const gameBase = new URL(root.dataset.gameBase, location.href);
         const player = await createPlayer({
           root,
           gameBase,

@@ -640,13 +640,13 @@ export class GamePlayer extends EventTarget {
 export function createPlayer(options: PlayerOptions): GamePlayer;
 /** Fetch game.json and localize the hosting page when no manifest is supplied. */
 export function createPlayer(
-  options: Omit<PlayerOptions, "manifest"> & { manifest?: never },
+  options: Omit<PlayerOptions, "manifest"> & { manifest?: undefined },
 ): Promise<GamePlayer>;
 /** Mount immediately with a manifest, or resolve it from the game directory first. */
 export function createPlayer(
-  options: PlayerOptions | Omit<PlayerOptions, "manifest">,
+  options: PlayerOptions | (Omit<PlayerOptions, "manifest"> & { manifest?: undefined }),
 ): GamePlayer | Promise<GamePlayer> {
-  return "manifest" in options
+  return options.manifest !== undefined
     ? new GamePlayer(options)
     : loadPlayer(options).catch((cause) => {
         throw new Error(messagesFor(options.locale ?? navigator.language).error, { cause });

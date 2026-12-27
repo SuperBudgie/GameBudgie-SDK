@@ -104,6 +104,7 @@ test("the exported shell can move the runtime to another origin and return to pr
     await route.fulfill({ response, body });
   });
   await page.route(game + "game.json", async (route) => {
+    if (route.request().frame() !== page.mainFrame()) return route.continue();
     const response = await route.fetch();
     await route.fulfill({
       headers: { "Access-Control-Allow-Origin": new URL(shell).origin },
@@ -116,7 +117,17 @@ test("the exported shell can move the runtime to another origin and return to pr
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="45"/>',
     }),
   );
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("requestfailed", (request) => errors.push(request.url() + " " + request.failure()?.errorText));
+  await page.addInitScript(() => {
+    window.events = [];
+    window.addEventListener("message", (event) => window.events.push(event.data?.type));
+  });
   await page.goto(shell);
+  await expect
+    .poll(async () => ({ errors, events: await page.evaluate(() => window.events) }))
+    .toMatchObject({ errors: [], events: expect.arrayContaining(["ready"]) });
   await expect(page).toHaveTitle("Orbit Match");
   const play = page.getByRole("button", { name: "Play game", exact: true });
   await expect(play).toBeVisible();
@@ -131,4 +142,36 @@ test("the exported shell can move the runtime to another origin and return to pr
   await expect(play).toBeVisible();
   await expect(page).toHaveURL(shell);
   await expect(page.locator("iframe")).toHaveCount(1);
+});
+
+test("an explicit undefined manifest loads game.json asynchronously", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/game/index.html");
+  const result = await page.evaluate(async () => {
+    const { createPlayer } = await import("/_sdk/player.js");
+    const root = document.createElement("section");
+    document.body.replaceChildren(root);
+    document.title = "Waiting for metadata";
+    const pending = createPlayer({ root, manifest: undefined, gameBase: "./", trustedLocal: true });
+    const player = await pending;
+    await player.dispose();
+    return { async: pending instanceof Promise, title: document.title };
+  });
+  expect(result).toEqual({ async: true, title: "Star Collector" });
+});
+
+test("malformed game base displays an alert without an unhandled rejection", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const url = "http://127.0.0.1:4173/";
+  await page.route(url, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body: (await response.text()).replace('data-game-base="./game/"', 'data-game-base="https://["'),
+    });
+  });
+  await page.goto(url);
+  await expect(page.getByRole("alert")).not.toBeEmpty();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

@@ -20,6 +20,7 @@ async function shellFiles({ sdkRoot, manifest }: ExportContext) {
   const site = join(sdkRoot, "dist", "cli", "site");
   return {
     "index.html": await renderShell(join(site, "index.html"), manifest),
+    [join("_sdk", "LICENSE")]: await readFile(join(sdkRoot, "LICENSE"), "utf8"),
     [join("_sdk", "player.js")]: await readFile(join(site, "player.js"), "utf8"),
   };
 }
