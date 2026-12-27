@@ -1,3 +1,4 @@
+import { build } from "esbuild";
 import { chmod, cp, rm, mkdir, writeFile, glob } from "node:fs/promises";
 import { dirname, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -8,6 +9,15 @@ execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconf
 });
 // The browser shell is a static template, separate from the Node CLI.
 await cp("cli/site", "dist/cli/site", { recursive: true });
+// Bundle once per SDK release. The host must never import code from the game origin.
+await build({
+  entryPoints: ["dist/src/player.js"],
+  outfile: "dist/cli/site/player.js",
+  bundle: true,
+  format: "esm",
+  target: "es2022",
+  minify: true,
+});
 await chmod("dist/cli/gamebudgie.js", 0o755);
 
 // Keep published subpaths and existing static game imports stable.

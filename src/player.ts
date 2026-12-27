@@ -19,7 +19,7 @@ import { localizedGame, messagesFor, normalizeLocale, textDirection } from "./i1
 export interface PlayerOptions {
   /** True skips the optional media preview. False preloads paused. */
   autoplay?: boolean;
-  /** Enable a close control and compact mobile menu when the host supports navigation. */
+  /** Leave the host page from preview or when the game has no preview. */
   onClose?: () => void;
   /** Set false to disable game prompts while retaining toolbar sharing. */
   allowGameSharing?: boolean;
@@ -59,6 +59,7 @@ function loadAudio(): AudioState {
 export class GamePlayer extends EventTarget {
   private readonly abort = new AbortController();
   private readonly host = document.createElement("div");
+  private readonly stage = document.createElement("div");
   private readonly shell = document.createElement("div");
   private readonly iframe = document.createElement("iframe");
   private readonly toast = document.createElement("div");
@@ -108,16 +109,9 @@ export class GamePlayer extends EventTarget {
     if (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647)
       throw new RangeError("Invalid loadTimeoutMs");
     this.loadTimeoutMs = timeout;
-    const base = new URL(options.gameBase, location.href);
+    const base = gameDirectory(options.gameBase, options.embeddedHtml !== undefined);
     if (options.embeddedHtml !== undefined && (!options.trustedLocal || !options.embeddedHtml))
       throw new Error("Embedded games require a trusted local document");
-    if (
-      !base.pathname.endsWith("/") ||
-      base.search ||
-      base.hash ||
-      (!["http:", "https:"].includes(base.protocol) && !(options.embeddedHtml && base.protocol === "file:"))
-    )
-      throw new Error("Invalid game base URL");
     this.entry = new URL(options.manifest.entry, base);
     if (this.entry.origin === location.origin && !options.trustedLocal)
       throw new Error("Same-origin games require explicit trustedLocal opt-in");
@@ -133,6 +127,17 @@ export class GamePlayer extends EventTarget {
       });
       if (navigator.canShare({ files: [file] })) this.shareFile = file;
     }
+    this.preview = this.createPreview();
+    this.mount();
+    this.bindSession(this.abort.signal);
+    this.bindToolbar(this.abort.signal);
+    this.bindLifecycle(this.abort.signal);
+    this.restart();
+  }
+
+  private createPreview(): GamePreview | undefined {
+    const options = this.options;
+    const base = new URL(options.gameBase, location.href);
     if (options.autoplay !== true && (options.manifest.cover || options.manifest.video)) {
       const media = (key: "cover" | "video") => {
         const path = options.manifest[key];
@@ -142,13 +147,9 @@ export class GamePlayer extends EventTarget {
             ? new URL(path, base).href
             : undefined;
       };
-      this.preview = new GamePreview(media("cover"), media("video"), () => this.play());
+      return new GamePreview(media("cover"), media("video"), () => this.play());
     }
-    this.mount();
-    this.bindSession(this.abort.signal);
-    this.bindToolbar(this.abort.signal);
-    this.bindLifecycle(this.abort.signal);
-    this.restart();
+    return undefined;
   }
 
   private mount(): void {
@@ -160,7 +161,7 @@ export class GamePlayer extends EventTarget {
     this.shell.className = "shell";
     this.bar.className = "bar";
     this.title.className = "title";
-    const stage = document.createElement("div");
+    const stage = this.stage;
     stage.className = "stage";
     this.status.className = "status";
     this.status.setAttribute("role", "status");
@@ -181,11 +182,21 @@ export class GamePlayer extends EventTarget {
     const tools = document.createElement("div");
     tools.className = "tools";
     this.closeButton.className = "close";
-    this.closeButton.hidden = !this.options.onClose;
-    if (this.options.onClose) {
-      this.bar.classList.add("compact");
-      this.closeButton.addEventListener("click", this.options.onClose, { signal: this.abort.signal });
-    }
+    this.closeButton.addEventListener(
+      "click",
+      () => {
+        if (!this.preview) {
+          this.preview = this.createPreview();
+          if (this.preview) {
+            this.stage.append(this.preview.root);
+            this.restart();
+            return;
+          }
+        }
+        this.options.onClose?.();
+      },
+      { signal: this.abort.signal },
+    );
     this.shareButton.className = "share";
     this.restartButton.className = "restart";
     this.cameraButton.className = "camera";
@@ -527,7 +538,10 @@ export class GamePlayer extends EventTarget {
       this.iframe.inert = true;
       this.preview.update(metadata.title, metadata.description, m);
     }
-    this.bar.classList.toggle("compact", !!this.options.onClose && !this.preview);
+    const hasPreview =
+      this.options.autoplay !== true && !!(this.options.manifest.cover || this.options.manifest.video);
+    this.closeButton.hidden = !this.options.onClose && (!!this.preview || !hasPreview);
+    this.bar.classList.toggle("compact", !this.closeButton.hidden && !this.preview);
     this.iframe.title = this.title.textContent;
     this.bar.classList.toggle("open", this.userPaused || this.failed);
     this.closeButton.textContent = m.close;
@@ -623,6 +637,44 @@ export class GamePlayer extends EventTarget {
  * @param options - Host container, manifest and game location.
  * @returns A player that owns the embedded frame and toolbar.
  */
-export function createPlayer(options: PlayerOptions): GamePlayer {
-  return new GamePlayer(options);
+export function createPlayer(options: PlayerOptions): GamePlayer;
+/** Fetch game.json and localize the hosting page when no manifest is supplied. */
+export function createPlayer(
+  options: Omit<PlayerOptions, "manifest"> & { manifest?: never },
+): Promise<GamePlayer>;
+/** Mount immediately with a manifest, or resolve it from the game directory first. */
+export function createPlayer(
+  options: PlayerOptions | Omit<PlayerOptions, "manifest">,
+): GamePlayer | Promise<GamePlayer> {
+  return "manifest" in options
+    ? new GamePlayer(options)
+    : loadPlayer(options).catch((cause) => {
+        throw new Error(messagesFor(options.locale ?? navigator.language).error, { cause });
+      });
+}
+
+function gameDirectory(url: string | URL, embedded = false): URL {
+  const base = new URL(url, location.href);
+  if (
+    !base.pathname.endsWith("/") ||
+    base.search ||
+    base.hash ||
+    (!["http:", "https:"].includes(base.protocol) && !(embedded && base.protocol === "file:"))
+  )
+    throw new Error("Invalid game base URL");
+  return base;
+}
+
+async function loadPlayer(options: Omit<PlayerOptions, "manifest">): Promise<GamePlayer> {
+  const base = gameDirectory(options.gameBase);
+  if (base.origin === location.origin && !options.trustedLocal)
+    throw new Error("Same-origin games require explicit trustedLocal opt-in");
+  const response = await fetch(new URL("game.json", base), { redirect: "error" });
+  if (!response.ok) throw new Error("Manifest load failed");
+  const manifest: GameManifest = await response.json();
+  const player = new GamePlayer({ ...options, manifest });
+  const page = localizedGame(manifest, options.locale ?? navigator.language);
+  document.title = page.title;
+  document.querySelector('meta[name="description"]')?.setAttribute("content", page.description);
+  return player;
 }

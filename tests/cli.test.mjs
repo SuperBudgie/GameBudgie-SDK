@@ -138,11 +138,14 @@ test("create, validate and build produce portable static files", async () => {
     run("build", "--platform", "web", "demo", "site");
     const shell = await readFile(join(cwd, "site/index.html"), "utf8");
     assert.ok(shell.includes("<title>Demo</title>"));
+    assert.ok(shell.includes('data-game-base="./game/"'));
+    assert.ok(shell.includes('from "./_sdk/player.js"'));
+    await assert.rejects(stat(join(cwd, "site/player.js")), { code: "ENOENT" });
     assert.ok(shell.includes('<meta name="description" content="Play Demo in your browser."'));
     run("build", "--platform", "gamebudgie", "demo", "package.zip");
     for (const file of [
       "site/index.html",
-      "site/player.js",
+      "site/_sdk/player.js",
       "site/game/game.json",
       "site/game/_sdk/index.js",
       "site/game/_sdk/LICENSE",
@@ -154,7 +157,10 @@ test("create, validate and build produce portable static files", async () => {
     assert.equal(JSON.parse(await readFile(join(cwd, "site/game/game.json"), "utf8")).id, manifest.id);
     assert.equal(JSON.parse(Buffer.from(archive["game.json"]).toString()).id, manifest.id);
     // The site shell comes from the installed CLI. Bare packs retain the game's own entry.
-    assert.deepEqual(await readFile(join(cwd, "site/player.js")), await readFile("cli/site/player.js"));
+    assert.deepEqual(
+      await readFile(join(cwd, "site/_sdk/player.js")),
+      await readFile("dist/cli/site/player.js"),
+    );
     assert.deepEqual(Buffer.from(archive["index.html"]), await readFile(join(cwd, "demo", "index.html")));
     assert.throws(() => run("build", "--platform", "web", "demo", "site"));
     assert.throws(() => run("build", "--platform", "web", "demo", "demo/nested"));

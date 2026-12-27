@@ -94,3 +94,41 @@ test("missing media leaves a playable branded fallback", async ({ page }) => {
   await media.getByRole("button", { name: "Play game" }).click();
   await expect.poll(() => page.evaluate(() => window.starts)).toBe(1);
 });
+
+test("the exported shell can move the runtime to another origin and return to preview", async ({ page }) => {
+  const shell = "http://127.0.0.1:4173/";
+  const game = "http://127.0.0.1:4175/game/";
+  await page.route(shell, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('data-game-base="./game/"', 'data-game-base="' + game + '"');
+    await route.fulfill({ response, body });
+  });
+  await page.route(game + "game.json", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      headers: { "Access-Control-Allow-Origin": new URL(shell).origin },
+      json: { ...(await response.json()), cover: "cover.svg" },
+    });
+  });
+  await page.route(game + "cover.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="45"/>',
+    }),
+  );
+  await page.goto(shell);
+  await expect(page).toHaveTitle("Orbit Match");
+  const play = page.getByRole("button", { name: "Play game", exact: true });
+  await expect(play).toBeVisible();
+  await expect(page.locator("iframe")).toHaveAttribute("src", /^http:\/\/127\.0\.0\.1:4175\/game\//);
+  await page.evaluate(() =>
+    document.querySelector("#player").addEventListener("gameplaystart", () => (window.started = true)),
+  );
+  await play.click();
+  await expect.poll(() => page.evaluate(() => window.started)).toBe(true);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(play).toBeVisible();
+  await expect(page).toHaveURL(shell);
+  await expect(page.locator("iframe")).toHaveCount(1);
+});

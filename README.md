@@ -208,7 +208,7 @@ The player uses BCP 47 locale tags, browser preference by default, per-field fal
 
 ## Deployment and security
 
-The generated same-origin player is for trusted developer-authored games only. For a production platform, use an isolated game origin and never enable trustedLocal for untrusted uploads. The iframe bridge checks source, exact origin, protocol version and per-load session. It is not an authorization boundary for competitive scores. No npm release is published yet.
+The generated same-origin player is for trusted developer-authored games only. For a production platform, use an isolated game origin and never enable trustedLocal for untrusted uploads. The iframe bridge checks source, exact origin, protocol version and per-load session. It is not an authorization boundary for competitive scores.
 
 See [architecture and roadmap](docs/ARCHITECTURE.md) for contracts and remaining validation.
 
@@ -342,3 +342,23 @@ The game preloads paused. **Play game** or `player.play()` releases the preview
 and starts the game. Restarting after play skips the preview. Hosts can pass
 `autoplay: true` to skip it from the outset. Games without preview media retain
 their existing startup behavior. Creator profiles and ratings belong to the host.
+
+## Relocating a web export
+
+Run `gamebudgie build --platform web`. Serve the output unchanged for a trusted local game.
+The generated HTML imports the self-contained `./_sdk/player.js` built during SDK packaging.
+Keep this module on the trusted shell origin. To share it, serve one copy per SDK version
+and update the HTML import path. Keep the SDK license with redistributed copies.
+
+To isolate a game, move only `game/` to its own HTTPS origin and set
+`data-game-base="https://example.game.superbudgie.com/"` on the exported main element.
+Allow the shell origin to fetch game.json via CORS and embed the entry in an iframe.
+Use publisher-controlled URLs only. Never derive the base from query parameters.
+The exporter enables trustedLocal only for matching origins.
+
+Without a manifest, `await createPlayer({ root, gameBase })` fetches game.json and updates
+the document title and description. Same-origin programmatic callers must explicitly set
+trustedLocal. Supplying a manifest retains the synchronous API.
+The exported root emits `gameplaystart` for host history. Close returns a running or paused
+game to its preview. Set `data-home="/"` to also offer navigation from the preview
+or from games without preview media.

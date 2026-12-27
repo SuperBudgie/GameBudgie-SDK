@@ -31,7 +31,7 @@ try {
     if (name === "starter") {
       run(directory, "run", "build", "--", "--platform", "web");
       run(directory, "run", "build", "--", "--platform", "gamebudgie");
-      await stat(join(root, "starter-site/player.js"));
+      await stat(join(root, "starter-site/_sdk/player.js"));
       await stat(join(root, "starter-gamebudgie.zip"));
       await assert.rejects(stat(join(root, "starter-site/game/package.json")), { code: "ENOENT" });
       await assert.rejects(stat(join(root, "starter-site/game/_sdk/cli")), { code: "ENOENT" });
