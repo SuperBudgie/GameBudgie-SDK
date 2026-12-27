@@ -1,5 +1,13 @@
+import { direction } from "./direction.js";
 import stylesheet from "../assets/styles/input.css.js";
-import { ACTION_IDS, validateInput, type ActionId, type InputConfig, type Vector2 } from "../protocol.js";
+import {
+  ACTION_IDS,
+  validateInput,
+  type PadInput,
+  type ActionId,
+  type InputConfig,
+  type Vector2,
+} from "../protocol.js";
 import { messagesFor } from "../i18n.js";
 import { InputState, type InputFrame } from "./state.js";
 
@@ -248,6 +256,15 @@ export class GameInput extends EventTarget {
     this.state.setMovement("keyboard", v);
   }
 
+  /** Apply a player control without interrupting keyboard or touch sources. */
+  applyPad(value: PadInput) {
+    if (this.suspended) return;
+    if ("action" in value) {
+      if (ACTION_IDS.indexOf(value.action) < (this.config.actions?.length ?? 0))
+        this.state.setAction(value.action, "player", value.down, value.cancelled);
+    } else if (this.config.movement) this.state.setMovement("player", value);
+  }
+
   private makeStick(camera: boolean): void {
     const el = document.createElement("div");
     el.className = "stick " + (camera ? "cam" : "move");
@@ -258,7 +275,8 @@ export class GameInput extends EventTarget {
     );
     const knob = document.createElement("div");
     knob.className = "knob";
-    if (!camera && this.config.movement === "dpad") knob.textContent = "✥";
+    const digital = !camera && this.config.movement === "dpad";
+    if (digital) el.classList.add("dpad");
     if (camera) knob.textContent = "◎";
     el.append(knob);
     this.overlay.append(el);
@@ -284,29 +302,8 @@ export class GameInput extends EventTarget {
       );
     }
     const update = (e: PointerEvent) => {
-      const rect = el.getBoundingClientRect();
-      const radius = Math.max(1, rect.width * 0.32);
-      let x = (e.clientX - rect.left - rect.width / 2) / radius;
-      let y = (e.clientY - rect.top - rect.height / 2) / radius;
-      const length = Math.hypot(x, y);
-      // Apply a radial dead zone before snapping the D-pad to its dominant axis.
-      if (length < 0.12) {
-        x = 0;
-        y = 0;
-      } else if (length > 1) {
-        x /= length;
-        y /= length;
-      }
-      if (!camera && this.config.movement === "dpad") {
-        if (Math.abs(x) >= Math.abs(y)) {
-          x = Math.sign(x);
-          y = 0;
-        } else {
-          y = Math.sign(y);
-          x = 0;
-        }
-      }
-      knob.style.transform = "translate(" + x * radius + "px," + y * radius + "px)";
+      const { x, y } = direction(el, e, digital);
+      if (!digital) knob.style.transform = "translate(" + x * 72 + "%," + y * 72 + "%)";
       if (!camera) this.state.setMovement("touch", { x, y });
       else if (this.config.camera?.type === "pan-zoom") this.state.setCameraRate({ x: 0, y: 0 }, { x, y });
       else this.state.setCameraRate({ x: x * 2.5, y: y * 2.5 }, { x: 0, y: 0 });

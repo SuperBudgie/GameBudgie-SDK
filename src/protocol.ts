@@ -298,3 +298,18 @@ export function isGameFailure(value: unknown): value is GameFailure {
     value.message.length <= 512
   );
 }
+
+/** Transient desktop controls use the same slots as in-game touch controls. */
+export type PadInput = Vector2 | { action: ActionId; down: boolean; cancelled: boolean };
+
+/** Validate untrusted input before forwarding it across the adapter boundary. */
+export function isPadInput(v: unknown): v is PadInput {
+  if (!isRecord(v)) return false;
+  if ("action" in v)
+    return (
+      ACTION_IDS.some((id) => id === v.action) &&
+      typeof v.down === "boolean" &&
+      typeof v.cancelled === "boolean"
+    );
+  return typeof v.x === "number" && typeof v.y === "number" && Math.hypot(v.x, v.y) <= 1.000001;
+}

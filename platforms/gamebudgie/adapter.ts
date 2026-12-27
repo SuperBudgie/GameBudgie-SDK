@@ -1,5 +1,11 @@
 import { shareGame, type GameShare, type ShareStatus } from "../../src/share.js";
-import { type GameFailure, isEnvelope, isHostState, PROTOCOL_VERSION } from "../../src/protocol.js";
+import {
+  type GameFailure,
+  isEnvelope,
+  isPadInput,
+  isHostState,
+  PROTOCOL_VERSION,
+} from "../../src/protocol.js";
 import type { GameResult, PlatformAdapter, PlatformEvent } from "../../src/platform.js";
 
 /** First-party iframe bridge, also used by trusted standalone builds. */
@@ -62,6 +68,8 @@ export class GameBudgieAdapter implements PlatformAdapter {
       const receive = (event: MessageEvent) => {
         const session = this.embedded?.session ?? this.host?.session;
         if (!session || !isEnvelope(event.data, session)) return;
+        if (event.data.type === "pad" && isPadInput(event.data.payload))
+          onEvent({ type: "pad", input: event.data.payload });
         if (event.data.type === "state" && isHostState(event.data.payload)) {
           onEvent({ type: "state", state: event.data.payload });
           resolve();

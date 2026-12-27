@@ -1,5 +1,5 @@
 import type { GameShare, ShareStatus } from "./share.js";
-import type { GameFailure, HostState } from "./protocol.js";
+import type { GameFailure, HostState, PadInput } from "./protocol.js";
 
 /** Untrusted game outcome reported to the host. */
 export interface GameResult {
@@ -14,7 +14,8 @@ export interface GameResult {
 }
 
 /** Ordered platform notifications. */
-export type PlatformEvent = { type: "state"; state: HostState } | { type: "dispose" };
+export type PlatformEvent =
+  { type: "pad"; input: PadInput } | { type: "state"; state: HostState } | { type: "dispose" };
 
 /** Runtime boundary between the SDK and its publishing platform. */
 export interface PlatformAdapter {

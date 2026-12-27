@@ -15,7 +15,7 @@ for (const [port, target] of [
         !(await scene.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))),
         "WebGL 2 unavailable",
       );
-    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "Camera joystick" }).click();
     const stick = game.locator(".cam");
     await expect(stick).toBeVisible();

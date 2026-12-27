@@ -33,7 +33,7 @@ for (const failure of ["null context", "context exception", "renderer exception"
         };
       }, failure);
       await page.goto(url);
-      await expect(page.getByRole("button", { name: "Pausar", exact: true })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Menú", exact: true })).toBeEnabled();
       await expect(page.locator(".status")).toBeHidden();
       await expect(page.frameLocator("iframe").locator("#error")).toContainText("requiere WebGL 2");
       expect(errors).toEqual([]);
@@ -69,7 +69,7 @@ test("Starfall collects stars, lights the beacon once and replays", async ({ pag
     };
   });
   await page.goto(url);
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled({ timeout: 15000 });
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled({ timeout: 15000 });
   const game = page.frameLocator("iframe"),
     root = game.locator("main"),
     score = game.locator("output");
@@ -120,7 +120,7 @@ test("Starfall pauses movement, resumes and restarts with an empty score", async
   const game = page.frameLocator("iframe"),
     root = game.locator("main"),
     score = game.locator("output");
-  const pause = page.getByRole("button", { name: "Pause", exact: true });
+  const pause = page.getByRole("button", { name: "Menu", exact: true });
   await expect(pause).toBeEnabled({ timeout: 15000 });
   await requireGraphics(game);
   await page.getByRole("button", { name: "Camera joystick" }).click();

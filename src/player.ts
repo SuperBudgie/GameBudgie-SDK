@@ -1,3 +1,4 @@
+import { Controller } from "./controller.js";
 import { GamePreview } from "./preview.js";
 import stylesheet from "./assets/styles/player.css.js";
 import { isGameShare, prepareShare, executeShare, type SharePlan, type GameShare } from "./share.js";
@@ -13,7 +14,7 @@ import {
   type HostState,
 } from "./protocol.js";
 import { ShareRequests } from "./share-dialog.js";
-import { localizedGame, messagesFor, normalizeLocale, textDirection } from "./i18n.js";
+import { localeChain, localizedGame, messagesFor, normalizeLocale, textDirection } from "./i18n.js";
 
 /** Mount point, game location and initial player preferences. */
 export interface PlayerOptions {
@@ -68,7 +69,13 @@ export class GamePlayer extends EventTarget {
   private readonly status = document.createElement("div");
   private readonly bar = document.createElement("div");
   private readonly closeButton = document.createElement("button");
-  private readonly title = document.createElement("span");
+  private readonly title = document.createElement("h2");
+  private readonly description = document.createElement("p");
+  private readonly language = document.createElement("select");
+  private readonly controller: Controller;
+  private readonly menu = document.createElement("button");
+  private readonly tools = document.createElement("div");
+  private previewMenu = false;
   private readonly pauseButton = document.createElement("button");
   private readonly muteButton = document.createElement("button");
   private readonly restartButton = document.createElement("button");
@@ -127,6 +134,13 @@ export class GamePlayer extends EventTarget {
       });
       if (navigator.canShare({ files: [file] })) this.shareFile = file;
     }
+    this.controller = new Controller(
+      options.manifest.input ?? {},
+      (input) => {
+        if (this.ready && !this.preview && !this.state.paused) this.send("pad", input);
+      },
+      this.abort.signal,
+    );
     this.preview = this.createPreview();
     this.mount();
     this.bindSession(this.abort.signal);
@@ -149,11 +163,23 @@ export class GamePlayer extends EventTarget {
       const path = manifest[key];
       return path ? new URL(path, base).href : undefined;
     };
-    return new GamePreview(media("cover"), media("video"), () => this.play());
+    return new GamePreview(
+      media("cover"),
+      media("video"),
+      () => this.play(),
+      this.state.audio,
+      (value) => this.setAudio(value),
+    );
   }
 
   /** Return to a fresh paused session before delegating a second close to the host. */
   private close(): void {
+    if (document.fullscreenElement === this.host) {
+      void document
+        .exitFullscreen()
+        .catch((error) => this.dispatchEvent(new CustomEvent("error", { detail: error })));
+      return;
+    }
     const preview = this.preview ? undefined : this.createPreview();
     if (!preview) {
       this.options.onClose?.();
@@ -191,27 +217,45 @@ export class GamePlayer extends EventTarget {
     const suffix = document.createElement("b");
     suffix.textContent = "Budgie";
     brand.append("Game", suffix);
-    const tools = document.createElement("div");
+    const tools = this.tools;
     tools.className = "tools";
     this.closeButton.className = "close";
     this.closeButton.addEventListener("click", () => this.close(), { signal: this.abort.signal });
     this.shareButton.className = "share";
     this.restartButton.className = "restart";
     this.cameraButton.className = "camera";
-    tools.append(
-      this.muteButton,
-      this.volume,
-      this.cameraButton,
-      this.fullscreenButton,
-      this.shareButton,
-      this.restartButton,
-    );
+    const audio = document.createElement("div");
+    audio.className = "audio";
+    audio.append(this.muteButton, this.volume);
+    tools.id = "game-menu";
+    tools.append(this.pauseButton, audio, this.restartButton);
+    this.menu.className = "menu";
+    this.menu.setAttribute("aria-controls", tools.id);
+    this.bar.append(brand, this.menu, this.fullscreenButton, this.closeButton, tools);
+    const details = document.createElement("section");
+    details.className = "details";
+    const row = document.createElement("div");
+    row.className = "metadata";
+    for (const tag of new Set([
+      "en",
+      "es",
+      "zh-Hans",
+      ...Object.keys(manifest.translations ?? {}).map(normalizeLocale),
+    ])) {
+      const label = new Intl.DisplayNames([tag], { type: "language" }).of(tag) ?? tag;
+      this.language.add(new Option(label, tag));
+    }
+    this.language.onchange = () => {
+      this.setLocale(this.language.value);
+      if (this.ready && !this.userPaused) this.iframe.focus({ preventScroll: true });
+    };
     this.cameraButton.hidden = !manifest.input?.camera;
-    this.bar.append(brand, this.title, this.pauseButton, tools, this.closeButton);
+    row.append(this.title, this.shareButton, this.language, this.cameraButton);
+    details.append(row, this.description, this.controller.root);
     this.toast.className = "toast";
     this.toast.setAttribute("role", "status");
     this.toast.setAttribute("aria-atomic", "true");
-    this.shell.append(this.bar, stage, this.toast);
+    this.shell.append(this.bar, stage, details, this.toast);
     shadow.append(style, this.shell);
     root.append(this.host);
   }
@@ -305,7 +349,23 @@ export class GamePlayer extends EventTarget {
   }
 
   private bindToolbar(signal: AbortSignal): void {
-    this.pauseButton.addEventListener("click", () => this.setPaused(!this.userPaused), { signal });
+    this.menu.onclick = () => {
+      if (this.preview) {
+        this.previewMenu = !this.previewMenu;
+        this.render();
+      } else this.setPaused(!this.userPaused);
+    };
+    this.pauseButton.onclick = () => this.play();
+    this.shell.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (this.previewMenu && !e.composedPath().includes(this.bar)) {
+          this.previewMenu = false;
+          this.render();
+        }
+      },
+      { signal },
+    );
     this.restartButton.addEventListener("click", () => this.restart(), { signal });
     this.muteButton.addEventListener(
       "click",
@@ -373,6 +433,12 @@ export class GamePlayer extends EventTarget {
     window.addEventListener(
       "keydown",
       (e) => {
+        if (this.previewMenu && e.code === "Escape") {
+          this.previewMenu = false;
+          this.render();
+          this.menu.focus();
+          return;
+        }
         if (this.preview || e.code !== "Escape" || e.repeat || !this.host.matches(":focus-within")) return;
         e.preventDefault();
         this.setPaused(!this.userPaused);
@@ -422,10 +488,11 @@ export class GamePlayer extends EventTarget {
   setPaused(paused: boolean): void {
     if (!paused && this.preview) {
       this.dismissPreview();
-      this.iframe.focus();
     }
+    const restoreFocus = !paused && this.userPaused;
     this.userPaused = paused;
     this.syncPause();
+    if (restoreFocus) this.iframe.focus({ preventScroll: true });
   }
 
   /**
@@ -436,6 +503,7 @@ export class GamePlayer extends EventTarget {
    */
   setAudio(audio: AudioState): void {
     if (!isAudioState(audio)) throw new Error("Invalid audio state");
+    this.preview?.setAudio(audio);
     this.state = { ...this.state, audio: { ...audio } };
     try {
       localStorage.setItem(PREF, JSON.stringify(audio));
@@ -518,10 +586,10 @@ export class GamePlayer extends EventTarget {
   }
 
   private dismissPreview(): void {
+    this.previewMenu = false;
     this.preview?.dispose();
     this.preview = undefined;
     this.iframe.inert = false;
-    this.shell.classList.remove("previewing");
   }
 
   private render(): void {
@@ -531,27 +599,41 @@ export class GamePlayer extends EventTarget {
     this.shell.dir = textDirection(this.state.locale);
     const metadata = localizedGame(this.options.manifest, this.state.locale);
     this.title.textContent = metadata.title;
-    if (this.preview) {
-      this.shell.classList.add("previewing");
-      this.iframe.inert = true;
-      this.preview.update(metadata.title, metadata.description, m);
-    }
-    this.closeButton.hidden = !this.options.onClose && (!!this.preview || !this.hasPreview);
-    this.bar.classList.toggle("compact", !this.closeButton.hidden && !this.preview);
-    this.iframe.title = this.title.textContent;
-    this.bar.classList.toggle("open", this.userPaused || this.failed);
-    this.closeButton.textContent = m.close;
-    this.pauseButton.className = this.userPaused ? "resume" : "pause";
+    this.description.textContent = metadata.description;
+    this.language.setAttribute("aria-label", m.language);
+    this.language.value =
+      localeChain(this.state.locale).find((tag) =>
+        Array.from(this.language.options).some((option) => option.value === tag),
+      ) ?? "en";
+    this.controller.update(
+      metadata.input,
+      m,
+      this.ready && !this.preview && !this.state.paused && document.fullscreenElement !== this.host,
+    );
+
+    this.iframe.inert = !!this.preview || this.userPaused;
+    this.preview?.update(m);
+    const fullscreen = document.fullscreenElement === this.host;
+    this.closeButton.hidden = !fullscreen && !this.options.onClose && (!!this.preview || !this.hasPreview);
+    this.closeButton.textContent = fullscreen ? m.exitFullscreen : m.close;
+    this.fullscreenButton.hidden = fullscreen;
+    this.iframe.title = metadata.title;
+    this.menu.textContent = m.menu;
+    this.menu.disabled = !this.preview && !this.ready;
+    this.tools.hidden = this.preview ? !this.previewMenu : !this.userPaused && !this.failed;
+    this.menu.setAttribute("aria-expanded", String(!this.tools.hidden));
+    this.pauseButton.hidden = !!this.preview || this.failed;
+    this.restartButton.hidden = !!this.preview;
+    this.pauseButton.className = "resume";
     this.muteButton.className = this.state.audio.muted ? "muted" : "sound";
-    this.fullscreenButton.className = document.fullscreenElement === this.host ? "shrink" : "expand";
-    this.pauseButton.textContent = this.userPaused ? m.resume : m.pause;
+    this.fullscreenButton.className = "expand";
+    this.pauseButton.textContent = m.resume;
     this.restartButton.textContent = m.restart;
     this.muteButton.textContent = this.state.audio.muted ? m.unmute : m.mute;
     this.muteButton.setAttribute("aria-pressed", String(this.state.audio.muted));
     this.volume.value = String(Math.round(this.state.audio.volume * 100));
     this.volume.setAttribute("aria-label", m.volume);
-    const fullscreen = document.fullscreenElement === this.host;
-    this.fullscreenButton.textContent = fullscreen ? m.exitFullscreen : m.fullscreen;
+    this.fullscreenButton.textContent = m.fullscreen;
     this.fullscreenButton.setAttribute("aria-pressed", String(fullscreen));
     this.fullscreenButton.disabled = !document.fullscreenEnabled;
     this.shareButton.hidden = location.protocol === "file:" && !this.shareFile;

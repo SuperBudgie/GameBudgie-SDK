@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test("car accelerates, brakes and freezes while paused", async ({ page }) => {
   await page.goto("http://127.0.0.1:4177");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe"),
     canvas = game.locator("canvas");
   await game.locator("main").focus();
@@ -13,7 +13,7 @@ test("car accelerates, brakes and freezes while paused", async ({ page }) => {
   await expect.poll(speed).toBeLessThan(0.08);
   await page.keyboard.up("Space");
   await page.keyboard.up("ArrowUp");
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(game.locator("main")).toHaveAttribute("data-paused", "true");
   const x = await canvas.getAttribute("data-x");
   const y = await canvas.getAttribute("data-y");
@@ -30,7 +30,7 @@ test("car accelerates, brakes and freezes while paused", async ({ page }) => {
 
 test("physics supports simultaneous steering, throttle and boost", async ({ page }) => {
   await page.goto("http://127.0.0.1:4177");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const result = await page
     .frameLocator("iframe")
     .locator("canvas")
@@ -77,7 +77,7 @@ export function stepCar(car,input,dt){
     });
   });
   await page.goto("http://127.0.0.1:4177");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe"),
     root = game.locator("main"),
     canvas = game.locator("canvas");

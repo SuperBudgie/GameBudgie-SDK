@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 async function setup(page, info) {
   await page.goto("http://127.0.0.1:4176");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe");
   const units = game.locator(".unit"),
     pads = game.locator(".pad");

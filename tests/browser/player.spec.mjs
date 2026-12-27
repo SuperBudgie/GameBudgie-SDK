@@ -4,24 +4,26 @@ test("player handshake, volume, pause and restart", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Mute", exact: true }).click();
   await expect(page.getByRole("button", { name: "Unmute", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Restart", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByRole("button", { name: "Unmute", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test("mobile actions use labels and camera stick is optional", async ({ page }, info) => {
   await page.goto("http://127.0.0.1:4174");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe");
   const camera = game.locator(".cam");
   await expect(camera).toBeHidden();
@@ -44,7 +46,7 @@ test("locale follows browser preferences and falls back", async ({ browser }) =>
   const page = await context.newPage();
   try {
     await page.goto("http://127.0.0.1:4173");
-    await expect(page.getByRole("button", { name: "Pausar", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Menú", exact: true })).toBeEnabled();
     await expect(page.getByText("Recolector de estrellas", { exact: true })).toBeVisible();
   } finally {
     await context.close();
@@ -53,7 +55,7 @@ test("locale follows browser preferences and falls back", async ({ browser }) =>
 
 test("held keyboard input requires physical keyup after resume", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const observed = await page
     .frameLocator("iframe")
     .locator("body")
@@ -108,7 +110,7 @@ test("held keyboard input requires physical keyup after resume", async ({ page }
 
 test("focused action button also suppresses repeats through pause and resume", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const result = await page
     .frameLocator("iframe")
     .locator("body")
@@ -149,7 +151,7 @@ test("focused action button also suppresses repeats through pause and resume", a
 
 test("game storage is isolated from player audio preferences", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const observed = await page.evaluate(async () => {
     const { createGame } = await import("./game/_sdk/sdk.js");
     const preference = { volume: 0.4, muted: true };
@@ -204,7 +206,7 @@ test("game storage is isolated from player audio preferences", async ({ page }) 
 
 test("missed keyup outside the iframe does not suppress a fresh keydown", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const observed = await page
     .frameLocator("iframe")
     .locator("body")
@@ -257,7 +259,7 @@ test("missed keyup outside the iframe does not suppress a fresh keydown", async 
 
 test("focused action button recovers when its keyup is missed", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const result = await page
     .frameLocator("iframe")
     .locator("body")
@@ -296,7 +298,7 @@ test("Space released after focus transfers to an action button clears the keyboa
   page,
 }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const observed = await page
     .frameLocator("iframe")
     .locator("body")
@@ -326,7 +328,7 @@ test("Space released after focus transfers to an action button clears the keyboa
 // frames are not consumed by the example game's animation loop.
 async function keyboardFixture(page, config = { movement: "joystick", actions: ["Jump", "Dash"] }) {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe");
   await game.locator("body").evaluate(async (body, config) => {
     const { createGameInput } = await import("./_sdk/input/index.js");
@@ -442,8 +444,8 @@ test("button blur cancels only its owned key and repeats cannot restart it", asy
 
 test("repeating Escape in a focused toolbar only toggles pause once", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
-  await page.getByRole("button", { name: "Mute", exact: true }).focus();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Menu", exact: true }).focus();
   await page.keyboard.down("Escape");
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
   await page.evaluate(() => {
@@ -461,7 +463,7 @@ test("repeating Escape in a focused toolbar only toggles pause once", async ({ p
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
   await page.keyboard.up("Escape");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
 });
 
 test("Camera Lab localizes both modes and fits Spanish labels in landscape", async ({ browser }) => {
@@ -473,7 +475,7 @@ test("Camera Lab localizes both modes and fits Spanish labels in landscape", asy
   try {
     const page = await context.newPage();
     await page.goto("http://127.0.0.1:4174");
-    await expect(page.getByRole("button", { name: "Pausar", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Menú", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "Control de cámara" }).click();
     const game = page.frameLocator("iframe");
     await expect(game.locator("#hint")).toContainText("Arrastra para girar");
@@ -500,7 +502,7 @@ test("Camera Lab localizes both modes and fits Spanish labels in landscape", asy
 test("mouse press on a visible action releases outside the button", async ({ page }, info) => {
   test.skip(info.project.use.hasTouch, "Touch contexts exercise native taps in Camera Lab");
   await page.goto("http://127.0.0.1:4174");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe");
   await game.locator("body").evaluate(async (body) => {
     const { createGameInput } = await import("./_sdk/input/index.js");

@@ -59,8 +59,8 @@ test("preview waits for Play, localizes copy and falls back to the cover", async
   await expect(cover).toBeVisible();
   expect(await page.evaluate(() => window.starts)).toBe(0);
   await page.evaluate(() => window.player.setLocale("es"));
-  await expect(preview.getByRole("heading")).toHaveText("Recolector de estrellas");
-  await expect(preview.locator("p")).toContainText("Recoge estrellas");
+  await expect(page.locator(".title")).toHaveText("Recolector de estrellas");
+  await expect(page.locator(".details p")).toContainText("Recoge estrellas");
   await preview.getByRole("button", { name: "Jugar" }).click();
   await expect(preview).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.starts)).toBe(1);
@@ -83,6 +83,22 @@ test("portrait clip pauses and resumes independently of gameplay", async ({ page
   await page.getByRole("button", { name: "Resume preview" }).click();
   await expect(video).toHaveJSProperty("paused", false);
   expect(await page.evaluate(() => window.starts)).toBe(0);
+  const menu = page.locator(".menu");
+  await menu.click();
+  await expect(page.locator(".restart")).toBeHidden();
+  await page.locator(".audio input").fill("35");
+  await expect(video).toHaveJSProperty("volume", 0.35);
+  await menu.click();
+  await page.locator(".transport button").click();
+  const muted = await video.evaluate((el) => el.muted);
+  const title = await page.locator(".title").boundingBox();
+  await page.getByRole("button", { name: "Play game" }).click();
+  expect(await page.locator(".title").boundingBox()).toEqual(title);
+  await expect(page.locator(".share")).toBeVisible();
+  await expect(page.getByRole("combobox")).toBeVisible();
+  await menu.click();
+  await expect(page.locator(".audio input")).toHaveValue("35");
+  await expect(page.locator(".audio button")).toHaveAttribute("aria-pressed", String(muted));
 });
 
 test("missing media leaves a playable branded fallback", async ({ page }) => {
@@ -150,7 +166,7 @@ test("the exported shell can move the runtime to another origin and return to pr
   );
   await play.click();
   await expect.poll(() => page.evaluate(() => window.started)).toBe(true);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(play).toBeVisible();
   await expect(page).toHaveURL(shell);
