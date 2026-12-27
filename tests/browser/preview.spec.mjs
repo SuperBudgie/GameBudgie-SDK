@@ -95,14 +95,21 @@ test("missing media leaves a playable branded fallback", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.starts)).toBe(1);
 });
 
+// Serve the real page so Chromium retains the loopback network context.
+// The parser finishes before the deferred module reads the deployment URL.
+async function configureGameBase(page, base) {
+  await page.addInitScript((value) => {
+    if (window !== window.top) return;
+    document.addEventListener("readystatechange", () => {
+      if (document.readyState === "interactive") document.querySelector("#player").dataset.gameBase = value;
+    });
+  }, base);
+}
+
 test("the exported shell can move the runtime to another origin and return to preview", async ({ page }) => {
   const shell = "http://127.0.0.1:4173/";
   const game = "http://127.0.0.1:4175/game/";
-  await page.route(shell, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace('data-game-base="./game/"', 'data-game-base="' + game + '"');
-    await route.fulfill({ response, body });
-  });
+  await configureGameBase(page, game);
   await page.route(game + "game.json", async (route) => {
     if (route.request().frame() !== page.mainFrame()) return route.continue();
     const response = await route.fetch();
@@ -165,13 +172,7 @@ test("malformed game base displays an alert without an unhandled rejection", asy
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const url = "http://127.0.0.1:4173/";
-  await page.route(url, async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      body: (await response.text()).replace('data-game-base="./game/"', 'data-game-base="https://["'),
-    });
-  });
+  await configureGameBase(page, "https://[");
   await page.goto(url);
   await expect(page.getByRole("alert")).not.toBeEmpty();
   await expect(page.locator("iframe")).toHaveCount(0);
