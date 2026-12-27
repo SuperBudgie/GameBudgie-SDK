@@ -3,3 +3,6 @@ dist/
 coverage/
 *.tgz
 .playwright/
+test-results/
+playwright-report/
+blob-report/

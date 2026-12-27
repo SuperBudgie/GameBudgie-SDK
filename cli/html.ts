@@ -274,7 +274,7 @@ export async function singleHtml(root: string) {
   if (!script) throw new Error("Missing bundled player script");
   return (
     shell.replace(
-      '<script type="module" src="./player.js"></script>',
+      /<script type="module">[\s\S]*?<\/script>/,
       () => '<script type="module">' + script + "</script>",
     ) +
     "\n<!-- GameBudgie SDK license\n" +

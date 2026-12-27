@@ -94,3 +94,91 @@ test("missing media leaves a playable branded fallback", async ({ page }) => {
   await media.getByRole("button", { name: "Play game" }).click();
   await expect.poll(() => page.evaluate(() => window.starts)).toBe(1);
 });
+
+// Serve the real page so Chromium retains the loopback network context.
+// The parser finishes before the deferred module reads the deployment URL.
+async function configureGameBase(page, base) {
+  await page.addInitScript((value) => {
+    if (window !== window.top) return;
+    document.addEventListener("readystatechange", () => {
+      if (document.readyState === "interactive") document.querySelector("#player").dataset.gameBase = value;
+    });
+  }, base);
+}
+
+test("the exported shell can move the runtime to another origin and return to preview", async ({ page }) => {
+  const shell = "http://127.0.0.1:4173/";
+  const game = "http://127.0.0.1:4175/game/";
+  await configureGameBase(page, game);
+  await page.route(game + "game.json", async (route) => {
+    if (route.request().frame() !== page.mainFrame()) return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({
+      headers: { "Access-Control-Allow-Origin": new URL(shell).origin },
+      json: { ...(await response.json()), cover: "cover.svg" },
+    });
+  });
+  await page.route(game + "cover.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="45"/>',
+    }),
+  );
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("requestfailed", (request) => errors.push(request.url() + " " + request.failure()?.errorText));
+  await page.addInitScript(() => {
+    window.events = [];
+    window.addEventListener("message", (event) => window.events.push(event.data?.type));
+  });
+  await page.goto(shell);
+  await expect
+    .poll(async () => ({ errors, events: await page.evaluate(() => window.events) }))
+    .toMatchObject({ errors: [], events: expect.arrayContaining(["ready"]) });
+  await expect(page).toHaveTitle("Orbit Match");
+  const play = page.getByRole("button", { name: "Play game", exact: true });
+  await expect(play).toBeVisible();
+  const mask = await play.evaluate((button) => getComputedStyle(button, "::before").maskImage);
+  expect(mask).toContain("data:image/svg+xml");
+  const artwork = await page
+    .locator(".preview-media")
+    .evaluate((media) => getComputedStyle(media).backgroundImage);
+  expect(artwork).toContain("data:image/webp");
+  await expect(page.locator("iframe")).toHaveAttribute("src", /^http:\/\/127\.0\.0\.1:4175\/game\//);
+  await page.evaluate(() =>
+    document.querySelector("#player").addEventListener("gameplaystart", () => (window.started = true)),
+  );
+  await play.click();
+  await expect.poll(() => page.evaluate(() => window.started)).toBe(true);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(play).toBeVisible();
+  await expect(page).toHaveURL(shell);
+  await expect(page.locator("iframe")).toHaveCount(1);
+});
+
+test("an explicit undefined manifest loads game.json asynchronously", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/game/index.html");
+  const result = await page.evaluate(async () => {
+    const { createPlayer } = await import("/_sdk/player.js");
+    const root = document.createElement("section");
+    document.body.replaceChildren(root);
+    document.title = "Waiting for metadata";
+    const pending = createPlayer({ root, manifest: undefined, gameBase: "./", trustedLocal: true });
+    const player = await pending;
+    await player.dispose();
+    return { async: pending instanceof Promise, title: document.title };
+  });
+  expect(result).toEqual({ async: true, title: "Star Collector" });
+});
+
+test("malformed game base displays an alert without an unhandled rejection", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const url = "http://127.0.0.1:4173/";
+  await configureGameBase(page, "https://[");
+  await page.goto(url);
+  await expect(page.getByRole("alert")).not.toBeEmpty();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

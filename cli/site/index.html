@@ -17,7 +17,25 @@
     </style>
   </head>
   <body>
-    <main id="player"></main>
-    <script type="module" src="./player.js"></script>
+    <main id="player" data-game-base="./game/"></main>
+    <script type="module">
+      import { createPlayer } from "./_sdk/player.js";
+
+      const root = document.querySelector("#player");
+      try {
+        const gameBase = new URL(root.dataset.gameBase, location.href);
+        const player = await createPlayer({
+          root,
+          gameBase,
+          trustedLocal: gameBase.origin === location.origin,
+          onClose: root.dataset.home ? () => location.assign(root.dataset.home) : undefined,
+        });
+        player.addEventListener("gameplaystart", () => root.dispatchEvent(new Event("gameplaystart")));
+      } catch (error) {
+        root.setAttribute("role", "alert");
+        root.textContent = error.message;
+        console.error(error);
+      }
+    </script>
   </body>
 </html>

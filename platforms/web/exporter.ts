@@ -1,6 +1,6 @@
 import type { GameManifest } from "../../src/protocol.js";
 import type { ExportContext, PlatformExporter } from "../exporter.js";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { copyGame, validateLayout } from "../shared.js";
 
@@ -20,7 +20,8 @@ async function shellFiles({ sdkRoot, manifest }: ExportContext) {
   const site = join(sdkRoot, "dist", "cli", "site");
   return {
     "index.html": await renderShell(join(site, "index.html"), manifest),
-    "player.js": await readFile(join(site, "player.js"), "utf8"),
+    [join("_sdk", "LICENSE")]: await readFile(join(sdkRoot, "LICENSE"), "utf8"),
+    [join("_sdk", "player.js")]: await readFile(join(site, "player.js"), "utf8"),
   };
 }
 
@@ -40,6 +41,7 @@ export const exporter: PlatformExporter = {
   async export(context) {
     const { destination } = context;
     await copyGame(context, join(destination, "game"), this.adapterEntry);
+    await mkdir(join(destination, "_sdk"));
     for (const [file, contents] of Object.entries(await shellFiles(context)))
       await writeFile(join(destination, file), contents);
   },
