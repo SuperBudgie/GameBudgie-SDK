@@ -131,6 +131,8 @@ test("the exported shell can move the runtime to another origin and return to pr
   await expect(page).toHaveTitle("Orbit Match");
   const play = page.getByRole("button", { name: "Play game", exact: true });
   await expect(play).toBeVisible();
+  const mask = await play.evaluate((button) => getComputedStyle(button, "::before").maskImage);
+  expect(mask).toContain("data:image/svg+xml");
   await expect(page.locator("iframe")).toHaveAttribute("src", /^http:\/\/127\.0\.0\.1:4175\/game\//);
   await page.evaluate(() =>
     document.querySelector("#player").addEventListener("gameplaystart", () => (window.started = true)),

@@ -1,5 +1,6 @@
 import { GamePreview } from "./preview.js";
-import { CSS } from "./player-style.js";
+import stylesheet from "./player.css.js";
+import { applyPlayerArtwork } from "./player-artwork.js";
 import { isGameShare, prepareShare, executeShare, type SharePlan, type GameShare } from "./share.js";
 import {
   isGameFailure,
@@ -156,12 +157,13 @@ export class GamePlayer extends EventTarget {
     const { root, manifest } = this.options;
     const shadow = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = CSS;
+    style.textContent = stylesheet;
+    applyPlayerArtwork(this.host);
     this.host.style.height = "100%";
     this.shell.className = "shell";
     this.bar.className = "bar";
     this.title.className = "title";
-    const stage = this.stage;
+    const { stage } = this;
     stage.className = "stage";
     this.status.className = "status";
     this.status.setAttribute("role", "status");
@@ -631,6 +633,8 @@ export class GamePlayer extends EventTarget {
   }
 }
 
+type ManifestLoaderOptions = Omit<PlayerOptions, "manifest"> & { manifest?: undefined };
+
 /**
  * Mount a player and start loading its game.
  *
@@ -639,12 +643,10 @@ export class GamePlayer extends EventTarget {
  */
 export function createPlayer(options: PlayerOptions): GamePlayer;
 /** Fetch game.json and localize the hosting page when no manifest is supplied. */
-export function createPlayer(
-  options: Omit<PlayerOptions, "manifest"> & { manifest?: undefined },
-): Promise<GamePlayer>;
+export function createPlayer(options: ManifestLoaderOptions): Promise<GamePlayer>;
 /** Mount immediately with a manifest, or resolve it from the game directory first. */
 export function createPlayer(
-  options: PlayerOptions | (Omit<PlayerOptions, "manifest"> & { manifest?: undefined }),
+  options: PlayerOptions | ManifestLoaderOptions,
 ): GamePlayer | Promise<GamePlayer> {
   return options.manifest !== undefined
     ? new GamePlayer(options)
@@ -665,7 +667,7 @@ function gameDirectory(url: string | URL, embedded = false): URL {
   return base;
 }
 
-async function loadPlayer(options: Omit<PlayerOptions, "manifest">): Promise<GamePlayer> {
+async function loadPlayer(options: ManifestLoaderOptions): Promise<GamePlayer> {
   const base = gameDirectory(options.gameBase);
   if (base.origin === location.origin && !options.trustedLocal)
     throw new Error("Same-origin games require explicit trustedLocal opt-in");
