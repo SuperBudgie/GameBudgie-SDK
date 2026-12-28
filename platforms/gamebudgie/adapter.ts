@@ -117,21 +117,6 @@ export class GameBudgieAdapter implements PlatformAdapter {
   /** Signal load completion. */
   ready(): void {
     this.send("ready");
-    if ((!this.host && !this.embedded) || typeof ResizeObserver === "undefined") return;
-    const root = document.getElementById("game");
-    if (!root || root.querySelector("#scene") instanceof HTMLCanvasElement) return;
-
-    // Measure the game itself. Document scrollHeight includes the iframe viewport
-    // and would prevent a shorter board from shrinking the frame again.
-    let previous = 0;
-    const observer = new ResizeObserver(() => {
-      const height = Math.ceil(root.getBoundingClientRect().bottom + window.scrollY);
-      if (height === previous) return;
-      previous = height;
-      this.send("content-height", height);
-    });
-    observer.observe(root, { box: "border-box" });
-    this.abort.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
   }
 
   /** Report active play. */

@@ -112,6 +112,10 @@ select:focus-visible {
 input {
   accent-color: var(--accent);
 }
+input[type="range"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 input[type="range"] {
   width: clamp(72px, 10cqw, 132px);
 }
@@ -390,14 +394,6 @@ dialog input {
   aspect-ratio: 16/9;
   max-height: calc(100dvh - 74px);
   background: #120905;
-}
-.stage.fit-content {
-  min-height: var(--content-height, 0px);
-  width: 100%;
-}
-input[type="range"]:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 .preview-media {
   height: 100%;

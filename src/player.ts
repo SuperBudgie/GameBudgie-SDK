@@ -321,13 +321,6 @@ export class GamePlayer extends EventTarget {
       this.dispatchEvent(new CustomEvent("error", { detail: e.data.payload }));
       return;
     }
-    if (e.data.type === "content-height") {
-      const height = e.data.payload;
-      // Bound layout requests from embedded games, including viewport-dependent sizing loops.
-      if (this.ready && typeof height === "number" && Number.isFinite(height) && height > 0)
-        this.stage.style.setProperty("--content-height", Math.min(4096, Math.ceil(height)) + "px");
-      return;
-    }
     // Keep the preload handshake alive without exposing gameplay to the host.
     if (this.preview && e.data.type !== "hello" && e.data.type !== "ready") return;
     if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
@@ -559,7 +552,6 @@ export class GamePlayer extends EventTarget {
     this.session = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("");
-    this.stage.style.removeProperty("--content-height");
     this.ready = false;
     this.failed = false;
     this.menuPaused = false;
@@ -635,7 +627,6 @@ export class GamePlayer extends EventTarget {
     this.iframe.inert = !!this.preview || this.userPaused;
     this.preview?.update(m);
     const fullscreen = document.fullscreenElement === this.host;
-    this.stage.classList.toggle("fit-content", this.ready && !this.preview && !fullscreen);
     this.closeButton.hidden = !fullscreen && !this.options.onClose;
     this.closeButton.textContent = fullscreen ? m.exitFullscreen : m.close;
     this.fullscreenButton.hidden = fullscreen;

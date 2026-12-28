@@ -7,7 +7,7 @@ import { extname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { output, within } from "../platforms/shared.js";
 
-type Snapshot = { root: string; revision: number };
+type Snapshot = { root: string; revision: number; entry: string };
 const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -38,6 +38,7 @@ function reloadScript(revision: number) {
 // The server only reads completed static artifacts, never source files.
 // The development-only reload script is injected into the outer shell response.
 async function serve(port: number, getSnapshot: () => Snapshot, close: () => Promise<void>) {
+  const diagnostics = await readFile(new URL("./site/viewport.js", import.meta.url), "utf8");
   const server = createServer(async (req, res) => {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") {
@@ -45,7 +46,7 @@ async function serve(port: number, getSnapshot: () => Snapshot, close: () => Pro
         return;
       }
       const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
-      const { root, revision } = getSnapshot();
+      const { root, revision, entry } = getSnapshot();
       if (pathname === revisionPath) {
         res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
         res.end(req.method === "HEAD" ? undefined : String(revision));
@@ -78,6 +79,11 @@ async function serve(port: number, getSnapshot: () => Snapshot, close: () => Pro
       }
       if (path === join(root, "index.html")) {
         res.end((await readFile(path, "utf8")).replace("</body>", reloadScript(revision) + "</body>"));
+        return;
+      }
+      if (path === entry) {
+        // Run inside the local game so custom entry paths and nested boards work alike.
+        res.end((await readFile(path, "utf8")) + "<script>" + diagnostics + "</script>");
         return;
       }
       createReadStream(path)
@@ -128,7 +134,8 @@ export async function dev(directory: string, port: number, exporter: PlatformExp
     const root = await output(source, join(temp, String(next)), exporter);
     if (previous) await rm(previous, { recursive: true, force: true });
     previous = snapshot?.root;
-    snapshot = { root, revision: next };
+    const { entry } = JSON.parse(await readFile(join(root, "game/game.json"), "utf8"));
+    snapshot = { root, revision: next, entry: join(root, "game", entry) };
   }
 
   function schedule() {

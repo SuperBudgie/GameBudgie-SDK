@@ -319,9 +319,19 @@ Windowed Close calls `onClose` directly from preview, gameplay and pause. Withou
 handler it stays hidden. Clicking outside the menu resumes a paused game or leaves
 the preview visible. Muting disables the volume sliders and preserves the gain.
 
-For DOM games the player expands to the height of `#game` during windowed play
-(up to 4096 CSS pixels). Use natural document flow so the root can shrink with its
-contents. Canvas scenes retain the standard viewport.
+### Game viewport
+
+The shell owns the iframe size. Keep the game inside the available viewport on
+desktop, in portrait and landscape, and in fullscreen. Use a full-size `#game`
+root and reserve the remaining space for `#scene` after laying out the HUD.
+Use CSS Grid or Flexbox for DOM layouts and resize canvas drawing buffers when
+their display size changes. Keep scrolling, pan and zoom within the board.
+Move instructions and statistics into dialogs when space is limited.
+
+Check at least 640 × 360, 960 × 540, 360 × 640 and 844 × 390. In `gamebudgie dev`,
+the browser console warns about document overflow with `VIEWPORT_OVERFLOW`.
+This diagnostic cannot detect clipped controls inside a fixed-size element.
+It does not resize the frame or affect exported builds.
 
 Fullscreen is opt-in. Its floating Close exits fullscreen without
 reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.

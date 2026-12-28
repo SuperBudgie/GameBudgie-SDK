@@ -106,26 +106,22 @@ for (const movement of ["dpad", "joystick"]) {
   );
 }
 
-test("a DOM scene grows and shrinks without a nested page scrollbar", async ({ page }) => {
-  await page.route("**/game/src/game.js", (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body: `
-      import { createGame } from "../_sdk/index.js";
-      document.body.style.margin = "0";
-      document.body.innerHTML = '<main id="game" style="height:auto"><div id="scene" style="height:1600px"></div></main>';
-      await createGame({
-        manifest: await (await fetch("./game.json")).json(),
-        onLoad() {}, onPlay() {}, onPause() {}, onDispose() {}
-      });
-    `,
-    }),
-  );
+test("dev warns about document overflow without resizing the game frame", async ({ page }) => {
+  const warnings = [];
+  page.on("console", (message) => {
+    if (message.text().includes("VIEWPORT_OVERFLOW")) warnings.push(message.text());
+  });
   await page.goto("http://127.0.0.1:4173/");
+  await expect(page.locator(".menu")).toBeEnabled();
   const frame = page.locator("iframe");
-  const scene = page.frameLocator("iframe").locator("#scene");
-  await expect(frame).toHaveCSS("height", "1600px");
-  await scene.evaluate((el) => (el.style.height = "1200px"));
-  await expect(frame).toHaveCSS("height", "1200px");
-  await expect.poll(() => scene.evaluate(() => document.documentElement.scrollHeight)).toBe(1200);
+  const height = (await frame.boundingBox()).height;
+  const root = page.frameLocator("iframe").locator("#game");
+  await root.evaluate((el) => {
+    document.body.style.overflow = "visible";
+    document.documentElement.style.overflow = "visible";
+    el.style.height = "1600px";
+  });
+  await expect.poll(() => warnings.length).toBe(1);
+  expect(warnings[0]).toContain("1600");
+  expect((await frame.boundingBox()).height).toBe(height);
 });
