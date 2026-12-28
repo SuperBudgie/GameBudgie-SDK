@@ -1,11 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 164">
 <defs>
 <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#fbb477"/><stop offset=".08" stop-color="#914629"/><stop offset=".3" stop-color="#582717"/><stop offset=".8" stop-color="#39160e"/><stop offset="1" stop-color="#9b4f2b"/></linearGradient>
-<filter id="grain"><feTurbulence baseFrequency=".02 .32" numOctaves="3"/></filter>
+<pattern id="grain" width="320" height="24" patternUnits="userSpaceOnUse">
+  <path fill="none" stroke="#ffd59b" stroke-width=".8" d="M0 6Q40 1 80 6T160 6T240 6T320 6M0 16C88 22 117 10 194 16S290 19 320 16"/>
+  <path fill="none" stroke="#210901" d="M0 10Q45 5 90 10T180 10T270 10L320 10M0 22Q80 17 160 22T320 22"/>
+</pattern>
 <path id="case" d="M9 88Q26 -21 116 14Q160 32 204 14Q294 -21 311 88Q328 184 266 154Q160 96 54 154Q-8 184 9 88Z"/>
 <clipPath id="edge"><use href="#case"/></clipPath>
 </defs>
 <use href="#case" fill="url(#wood)" stroke="#d98d48" stroke-width="2"/>
-<g clip-path="url(#edge)"><rect width="320" height="164" filter="url(#grain)" opacity=".13"/></g>
+<g clip-path="url(#edge)"><rect width="320" height="164" fill="url(#grain)" opacity=".085"/></g>
 <g stroke="#f5c990" stroke-width="2" fill="none"><path d="M148 84Q147 65 160 65Q173 65 172 84Q160 96 148 84ZM157 77l3 4 3-4zM153 74h2m10 0h2"/></g>
 </svg>

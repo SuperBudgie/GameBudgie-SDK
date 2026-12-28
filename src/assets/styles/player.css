@@ -14,7 +14,9 @@
     system-ui,
     sans-serif;
   color: var(--ink);
-  background: var(--base);
+  overflow: auto;
+  background: radial-gradient(ellipse at top, #482719, #120907 80%);
+  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
@@ -32,12 +34,16 @@ dialog footer {
   gap: 8px;
 }
 .bar {
-  padding: 8px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 8px 18px;
   background: linear-gradient(110deg, #492415, var(--panel) 45%, #25110b);
   border-bottom: 1px solid var(--border);
 }
 .brand {
-  font-size: 19px;
+  margin-inline-end: auto;
+  font-size: 23px;
   font-weight: 900;
   letter-spacing: -0.7px;
   gap: 0;
@@ -98,7 +104,8 @@ button:not(:disabled):hover {
   background-color: #ffffff20;
 }
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -325,11 +332,6 @@ dialog input {
 .clip-toggle:not(.paused)::before {
   mask: url("../icons/pause.svg") center / contain no-repeat;
 }
-:host {
-  overflow: auto;
-  background: radial-gradient(ellipse at top, #482719, #120907 80%);
-  color-scheme: dark;
-}
 .shell {
   position: relative;
   max-width: clamp(800px, calc(178dvh - 535px), 1100px);
@@ -341,16 +343,6 @@ dialog input {
     repeating-linear-gradient(178deg, #ffaf4705 0 1px, transparent 2px 5px),
     linear-gradient(125deg, #482419, #210f09 65%, #35190f);
   box-shadow: 0 8px 40px #0009;
-}
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  padding: 8px 18px;
-}
-.brand {
-  margin-inline-end: auto;
-  font-size: 23px;
 }
 .bar .menu,
 .bar .restart {
