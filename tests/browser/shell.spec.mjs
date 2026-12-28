@@ -105,23 +105,3 @@ for (const movement of ["dpad", "joystick"]) {
     },
   );
 }
-
-test("dev warns about document overflow without resizing the game frame", async ({ page }) => {
-  const warnings = [];
-  page.on("console", (message) => {
-    if (message.text().includes("VIEWPORT_OVERFLOW")) warnings.push(message.text());
-  });
-  await page.goto("http://127.0.0.1:4173/");
-  await expect(page.locator(".menu")).toBeEnabled();
-  const frame = page.locator("iframe");
-  const height = (await frame.boundingBox()).height;
-  const root = page.frameLocator("iframe").locator("#game");
-  await root.evaluate((el) => {
-    document.body.style.overflow = "visible";
-    document.documentElement.style.overflow = "visible";
-    el.style.height = "1600px";
-  });
-  await expect.poll(() => warnings.length).toBe(1);
-  expect(warnings[0]).toContain("1600");
-  expect((await frame.boundingBox()).height).toBe(height);
-});

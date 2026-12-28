@@ -328,10 +328,7 @@ Use CSS Grid or Flexbox for DOM layouts and resize canvas drawing buffers when
 their display size changes. Keep scrolling, pan and zoom within the board.
 Move instructions and statistics into dialogs when space is limited.
 
-Check at least 640 × 360, 960 × 540, 360 × 640 and 844 × 390. In `gamebudgie dev`,
-the browser console warns about document overflow with `VIEWPORT_OVERFLOW`.
-This diagnostic cannot detect clipped controls inside a fixed-size element.
-It does not resize the frame or affect exported builds.
+Check at least 640 × 360, 960 × 540, 360 × 640 and 844 × 390.
 
 Fullscreen is opt-in. Its floating Close exits fullscreen without
 reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.

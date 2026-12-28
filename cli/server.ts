@@ -38,7 +38,6 @@ function reloadScript(revision: number) {
 // The server only reads completed static artifacts, never source files.
 // The development-only reload script is injected into the outer shell response.
 async function serve(port: number, getSnapshot: () => Snapshot, close: () => Promise<void>) {
-  const diagnostics = await readFile(new URL("./site/viewport.js", import.meta.url), "utf8");
   const server = createServer(async (req, res) => {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") {
@@ -78,12 +77,7 @@ async function serve(port: number, getSnapshot: () => Snapshot, close: () => Pro
         return;
       }
       if (path === join(root, "index.html")) {
-        res.end(
-          (await readFile(path, "utf8")).replace(
-            "</body>",
-            reloadScript(revision) + "<script>" + diagnostics + "</script></body>",
-          ),
-        );
+        res.end((await readFile(path, "utf8")).replace("</body>", reloadScript(revision) + "</body>"));
         return;
       }
       createReadStream(path)
