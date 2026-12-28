@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 async function setup(page) {
   await page.goto("http://127.0.0.1:4175");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe");
   const piece = (i) => game.locator('.piece[data-id="' + i + '"]');
   const slot = (i) => game.locator('.slot[data-id="' + i + '"]');
@@ -68,7 +68,7 @@ test("cancel and pause release selection and restore panning", async ({ page }) 
   await expect(piece(0)).toHaveClass("piece");
   await page.mouse.up();
   await select(1);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await expect(piece(1)).toHaveClass("piece");
   const [x, y] = await center(board);

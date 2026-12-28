@@ -1,8 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("hosted mobile player keeps tools in the pause sheet and restores them at desktop width", async ({
-  page,
-}) => {
+test("menu keeps audio and lifecycle separate from the persistent share action", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("http://127.0.0.1:4173/game/index.html");
   await page.evaluate(async () => {
@@ -21,9 +19,9 @@ test("hosted mobile player keeps tools in the pause sheet and restores them at d
     });
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
-  await expect(button("Pause")).toBeEnabled();
-  await expect(page.getByRole("button")).toHaveCount(2);
-  await button("Pause").click();
+  await expect(button("Menu")).toBeEnabled();
+  await expect(button("Restart")).toBeHidden();
+  await button("Menu").click();
   await expect(page.getByText("Game paused", { exact: true })).toBeVisible();
   await expect(page.locator(".status strong")).toHaveText("Star Collector");
   expect(await page.locator(".status").evaluate((el) => getComputedStyle(el).backgroundColor)).toContain(
@@ -40,17 +38,69 @@ test("hosted mobile player keeps tools in the pause sheet and restores them at d
   });
   await button("Compartir").click();
   await button("Continuar").click();
-  await expect(button("Compartir")).toBeHidden();
+  await expect(button("Compartir")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Enlace copiado" })).toBeInViewport();
   await page.evaluate(() => window.player.setLocale("en"));
-  await button("Pause").click();
+  await button("Menu").click();
   await page.setViewportSize({ width: 740, height: 360 });
   await expect(button("Resume")).toBeInViewport();
   await button("Resume").click();
   await expect(button("Restart")).toBeHidden();
   await page.setViewportSize({ width: 1100, height: 680 });
+  await button("Menu").click();
   await expect(button("Restart")).toBeInViewport();
   await expect(page.locator(".brand")).toHaveText("GameBudgie");
   await button("Close").click();
   expect(await page.evaluate(() => window.closedPlayer)).toBe(true);
 });
+
+for (const movement of ["dpad", "joystick"]) {
+  test(
+    "manifest " + movement + " sends press, movement and release through the game session",
+    async ({ page }, info) => {
+      await page.route("**/game/game.json", async (route) => {
+        const response = await route.fetch();
+        const manifest = await response.json();
+        manifest.input.movement = movement;
+        await route.fulfill({ response, json: manifest });
+      });
+      await page.route("**/game/src/game.js", (route) =>
+        route.fulfill({
+          contentType: "text/javascript",
+          body: `import {createGame} from "../_sdk/index.js";
+ const manifest=await (await fetch("./game.json")).json();
+ window.game=await createGame({manifest,onLoad(){},onPlay(){},onPause(){},onDispose(){}});
+ `,
+        }),
+      );
+      await page.goto("http://127.0.0.1:4173/");
+      await expect(page.locator(".menu")).toBeEnabled();
+      const frame = page.frameLocator("iframe");
+      const mobile = info.project.name === "mobile-chromium";
+      const pad = page.locator(".controller");
+      if (mobile) await expect(pad).toBeHidden();
+      const control = mobile ? frame.locator(".move") : pad.locator("." + movement);
+      await expect(control).toBeVisible();
+      if (mobile) await expect(frame.locator(".move.dpad")).toHaveCount(movement === "dpad" ? 1 : 0);
+      const read = () => frame.locator("body").evaluate(() => window.game.input.readFrame());
+      await control.scrollIntoViewIfNeeded();
+      const rect = await control.boundingBox();
+      await page.mouse.move(rect.x + rect.width * 0.85, rect.y + rect.height * 0.65);
+      await page.mouse.down();
+      await expect.poll(async () => (await read()).movement.x).toBeGreaterThan(0.7);
+      const { y } = (await read()).movement;
+      if (movement === "dpad") expect(y).toBe(0);
+      else expect(y).toBeGreaterThan(0);
+      await page.mouse.up();
+      await expect.poll(async () => (await read()).movement).toEqual({ x: 0, y: 0 });
+      const boost = mobile
+        ? frame.locator("[data-action=action1]")
+        : pad.getByRole("button", { name: "Boost" });
+      await boost.hover();
+      await page.mouse.down();
+      await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+      await page.mouse.up();
+      await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
+    },
+  );
+}

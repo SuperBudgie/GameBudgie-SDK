@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateInput, validateManifest, isAudioState } from "../dist/protocol.js";
+import { isPadInput, validateInput, validateManifest, isAudioState } from "../dist/protocol.js";
 import { InputState } from "../dist/input/state.js";
 import { localizedGame, messagesFor, registerMessages, textDirection } from "../dist/i18n.js";
 
@@ -159,4 +159,17 @@ test("cancellation retains earlier ordered short taps", () => {
     { id: "action2", type: "pressed" },
     { id: "action2", type: "cancelled" },
   ]);
+});
+
+test("the pad channel accepts only finite unit vectors and explicit slot transitions", () => {
+  assert.equal(isPadInput({ x: 0, y: -1 }), true);
+  assert.equal(isPadInput({ action: "action4", down: true, cancelled: false }), true);
+  for (const invalid of [
+    null,
+    { x: NaN, y: 0 },
+    { x: 1, y: 1 },
+    { action: "action5", down: true, cancelled: false },
+    { action: "action1", down: 1, cancelled: false },
+  ])
+    assert.equal(isPadInput(invalid), false);
 });

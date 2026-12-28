@@ -6,7 +6,7 @@ test("Three.js parking moves and orbits independently", async ({ page }) => {
     root = game.locator("main");
   const supported = await root.evaluate(() => !!document.createElement("canvas").getContext("webgl2"));
   test.skip(!supported, "Browser has no WebGL 2 context");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   await expect(game.locator("canvas")).toHaveCount(1);
   await root.focus();
   await page.keyboard.down("ArrowUp");
@@ -21,7 +21,7 @@ test("Three.js parking moves and orbits independently", async ({ page }) => {
   await expect
     .poll(async () => Math.abs(Number(await root.getAttribute("data-yaw")) - yaw))
     .toBeGreaterThan(0.01);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(root).toHaveAttribute("data-paused", "true");
   const z = await root.getAttribute("data-z");
   await page.waitForTimeout(200);
@@ -40,7 +40,7 @@ test("parking shows a localized fallback without leaving the player loading", as
       };
     });
     await page.goto("http://127.0.0.1:4178");
-    await expect(page.getByRole("button", { name: "Pausar", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Menú", exact: true })).toBeEnabled();
     await expect(page.locator(".status")).toBeHidden();
     const game = page.frameLocator("iframe");
     await expect(game.locator("[role=status]")).toHaveText("Gráficos 3D no disponibles");
@@ -54,7 +54,7 @@ test("parking shows a localized fallback without leaving the player loading", as
 test("parking fits the portrait view and only resizes the buffer on viewport changes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("http://127.0.0.1:4178");
-  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe"),
     root = game.locator("main"),
     canvas = game.locator("canvas");

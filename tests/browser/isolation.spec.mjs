@@ -19,11 +19,12 @@ test("isolated frame rejects stale, malformed and misdirected messages", async (
     window.results = [];
     player.addEventListener("result", (e) => window.results.push(e.detail.score));
   });
-  const pause = page.getByRole("button", { name: "Pause", exact: true });
+  const pause = page.getByRole("button", { name: "Menu", exact: true });
   await expect(pause).toBeEnabled();
   const frame = page.locator("iframe");
   const session = async () => new URL(await frame.getAttribute("src")).searchParams.get("gbSession");
   const old = await session();
+  await pause.click();
   await page.getByRole("button", { name: "Restart", exact: true }).click();
   await expect.poll(session).not.toBe(old);
   await expect(pause).toBeEnabled();
@@ -138,6 +139,7 @@ test("failure permits restart, volume preserves mute and stop events are balance
   await page.evaluate(() => window.player.restart());
   await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
   await page.evaluate(() => window.player.setMuted(true));
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("slider").evaluate((el) => {
     el.value = "30";
     el.dispatchEvent(new Event("input"));

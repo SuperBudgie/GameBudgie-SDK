@@ -48,7 +48,7 @@ test("template imports share initialization in dev and require web output", asyn
     },
     async (source, url) => {
       await page.goto(url);
-      await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
       const body = page.frameLocator("iframe").locator("body");
       await body.evaluate((el) => el.append(el.querySelector("#extra").content.cloneNode(true)));
       await expect(body).toHaveAttribute("data-count", "1");
@@ -66,7 +66,7 @@ test("development player reloads after a successful source edit", async ({ page 
     () => {},
     async (source, url) => {
       await page.goto(url);
-      await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
       await checkFullscreen(page);
       const path = join(source, "game.json");
       const manifest = JSON.parse(await readFile(path, "utf8"));
@@ -74,7 +74,7 @@ test("development player reloads after a successful source edit", async ({ page 
       delete manifest.translations;
       await writeFile(path, JSON.stringify(manifest));
       await expect(page).toHaveTitle("Updated Game", { timeout: 10000 });
-      await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
     },
   );
 });
@@ -141,7 +141,7 @@ test("default build plays from a single local file while offline", async ({ page
       "Play Demo in your browser.",
     );
     const game = page.frameLocator("iframe");
-    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    const pause = page.getByRole("button", { name: "Menu", exact: true });
     await expect(pause).toBeEnabled();
     await expect
       .poll(() => game.locator("#scene").evaluate((c) => c.getContext("2d").getImageData(1, 1, 1, 1).data[3]))
@@ -182,6 +182,7 @@ test("default build plays from a single local file while offline", async ({ page
     await expect(game.locator("#game")).toBeVisible();
     await pause.click();
     await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await pause.click();
     await page.getByRole("button", { name: "Mute", exact: true }).click();
     await expect(page.getByRole("button", { name: "Unmute", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Restart", exact: true }).click();
@@ -224,7 +225,7 @@ async function checkFullscreen(page, deny = false) {
   if (["NotAllowedError", "TypeError", "SecurityError"].includes(outcome)) {
     expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
     await expect(button).toHaveAttribute("aria-pressed", "false");
-    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
     return;
   }
   expect(outcome).toBe("entered");
@@ -235,7 +236,7 @@ async function checkFullscreen(page, deny = false) {
 
 test("fullscreen permission rejection keeps the player usable", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173");
-  const pause = page.getByRole("button", { name: "Pause", exact: true });
+  const pause = page.getByRole("button", { name: "Menu", exact: true });
   await expect(pause).toBeEnabled();
   await checkFullscreen(page, true);
   await pause.click();

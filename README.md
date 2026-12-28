@@ -317,8 +317,15 @@ player locale and remain available to assistive technology when controls collaps
 
 Close returns gameplay to its preview when available. Pass `onClose` to `createPlayer`
 to handle navigation from the preview or a game without preview media. Without either
-destination, the player hides Close. At widths up to 850 CSS pixels, reserve the upper
-end corner for the floating More / Close controls. More pauses the game and opens the controls.
+destination, the player hides Close. Fullscreen is opt-in. Its floating Close exits fullscreen without
+reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.
+
+Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
+game and exposes Resume and Restart. Share and language stay with the title. The desktop
+controller follows `input.movement` (`dpad` or `joystick`) and the declared action slots.
+Use the mouse to press a direction, drag the stick or hold an action. Touch devices use
+the game overlay instead. Rebuild the game and player together to enable the new
+`pad` messages on the existing session channel.
 
 ### Optional game preview
 
@@ -331,8 +338,9 @@ Add either or both fields to `game.json`. Paths are relative to the game directo
 }
 ```
 
-The player shows the localized title and description below the media. A muted clip
-loops inline. Use the lower-left control to pause or resume just the clip. Find **Play game** in the lower-right corner. The cover stays visible
+The player shows the localized title and description below the media. The clip loops inline with the game audio preferences. If autoplay requires silence, the
+player retries muted without overwriting the saved preference. Use the center button to
+pause or resume the clip and the bottom strip to seek or adjust sound. Find **Play game** in the lower-right corner. The cover stays visible
 until playback begins and serves as the fallback when playback is blocked or
 the viewer prefers reduced motion. Use PNG, JPEG, WebP or SVG for the cover
 and WebM or MP4 for the clip. Keep clips short because standalone HTML embeds

@@ -100,6 +100,10 @@ export class GameRuntime extends EventTarget {
       adapter
         .initialize((event) => {
           if (this.disposed) return;
+          if (event.type === "pad") {
+            if (!this.paused) for (const input of this.inputs) input.applyPad(event.input);
+            return;
+          }
           if (event.type === "state") {
             if (!isHostState(event.state)) {
               reject(new Error("Invalid platform state"));
