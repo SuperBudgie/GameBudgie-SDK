@@ -1,0 +1,8 @@
+/* The wordmark needs only the Latin subset, even in localized shells. */
+@font-face {
+  font-family: "GameBudgie Nunito";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url("@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2") format("woff2");
+}

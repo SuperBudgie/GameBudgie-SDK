@@ -1,3 +1,5 @@
+import { createWordmark } from "./brand.js";
+import wordmark from "./assets/styles/wordmark.css.js";
 import { Controller } from "./controller.js";
 import { GamePreview } from "./preview.js";
 import stylesheet from "./assets/styles/player.css.js";
@@ -180,6 +182,13 @@ export class GamePlayer extends EventTarget {
 
   private mount(): void {
     const { root, manifest } = this.options;
+    // Font faces need document scope to resolve inside the player's shadow root.
+    if (!document.head.querySelector("style[data-gamebudgie-wordmark]")) {
+      const font = document.createElement("style");
+      font.dataset.gamebudgieWordmark = "";
+      font.textContent = wordmark;
+      document.head.append(font);
+    }
     const shadow = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = stylesheet;
@@ -200,11 +209,7 @@ export class GamePlayer extends EventTarget {
     this.volume.min = "0";
     this.volume.max = "100";
     this.volume.step = "1";
-    const brand = document.createElement("span");
-    brand.className = "brand";
-    const suffix = document.createElement("b");
-    suffix.textContent = "Budgie";
-    brand.append("Game", suffix);
+    const brand = createWordmark();
     const tools = this.tools;
     tools.className = "tools";
     this.closeButton.className = "close";

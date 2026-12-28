@@ -1,3 +1,4 @@
+import { createWordmark } from "./brand.js";
 import type { AudioState } from "./protocol.js";
 import type { Messages } from "./i18n.js";
 
@@ -25,6 +26,9 @@ export class GamePreview {
     this.root.className = "preview";
     const media = document.createElement("div");
     media.className = "preview-media";
+    const fallback = createWordmark();
+    fallback.setAttribute("aria-hidden", "true");
+    media.append(fallback);
     if (cover) {
       const image = document.createElement("img");
       image.alt = "";

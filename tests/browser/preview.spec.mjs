@@ -110,7 +110,7 @@ test("missing media leaves a playable branded fallback", async ({ page }) => {
   await openPreview(page, undefined, true);
   const media = page.locator(".preview-media");
   await expect(media.locator("img")).toHaveCount(0);
-  await expect(media).toHaveCSS("background-image", /url\\?\(/);
+  await expect(media.locator(".brand")).toHaveText("GameBudgie");
   await media.getByRole("button", { name: "Play game" }).click();
   await expect.poll(() => page.evaluate(() => window.starts)).toBe(1);
 });

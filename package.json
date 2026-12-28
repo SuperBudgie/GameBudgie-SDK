@@ -53,6 +53,7 @@
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
+    "@fontsource-variable/nunito": "6.0.0",
     "@microsoft/tsdoc": "0.17.1",
     "@playwright/test": "1.56.1",
     "@types/css-tree": "3.2.0",

@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { chmod, cp, rm, mkdir, writeFile, glob } from "node:fs/promises";
+import { chmod, readFile, cp, rm, mkdir, writeFile, glob } from "node:fs/promises";
 import { dirname, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 
@@ -45,11 +45,20 @@ async function buildStyles() {
     entryPoints: ["src/assets/styles/*.css"],
     outdir,
     bundle: true,
-    loader: { ".svg": "dataurl", ".webp": "dataurl" },
+    loader: { ".svg": "dataurl", ".webp": "dataurl", ".woff2": "dataurl" },
     write: false,
   });
   await mkdir(outdir, { recursive: true });
   for (const file of outputFiles) {
-    await writeFile(file.path + ".js", "export default " + JSON.stringify(file.text) + ";\n");
+    // Keep the font's redistribution license with the embedded face in every export.
+    let css = file.text;
+    if (file.path.endsWith("wordmark.css")) {
+      const license = await readFile(
+        new URL(import.meta.resolve("@fontsource-variable/nunito/LICENSE")),
+        "utf8",
+      );
+      css = "/* " + license + " */\n" + css;
+    }
+    await writeFile(file.path + ".js", "export default " + JSON.stringify(css) + ";\n");
   }
 }

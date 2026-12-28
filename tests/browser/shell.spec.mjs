@@ -138,3 +138,39 @@ for (const movement of ["dpad", "joystick"]) {
     },
   );
 }
+
+test("the header loads its bundled wordmark and the pad shows only declared actions", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "mobile-chromium");
+  let count = 1;
+  await page.route("**/game/game.json", async (route) => {
+    const response = await route.fetch();
+    const manifest = await response.json();
+    delete manifest.translations;
+    manifest.input.actions = ["Boost", "Jump", "Grab", "Fire"].slice(0, count);
+    await route.fulfill({ response, json: manifest });
+  });
+  for (; count <= 4; count++) {
+    await page.goto("http://127.0.0.1:4173/");
+    const pad = page.locator(".pad-actions");
+    await expect(pad).toHaveText("ABCD".slice(0, count));
+    const boxes = await pad
+      .locator("b")
+      .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().toJSON()));
+    for (const [index, box] of boxes.entries()) {
+      expect(box.width).toBeGreaterThan(20);
+      for (const other of boxes.slice(index + 1)) {
+        expect(Math.hypot(box.x - other.x, box.y - other.y)).toBeGreaterThanOrEqual(box.width);
+      }
+    }
+  }
+  const brand = page.locator(".brand");
+  await expect(brand).toHaveCSS("font-weight", "1000");
+  expect(
+    await brand.evaluate(async (el) => {
+      const faces = await document.fonts.load('1000 26px "GameBudgie Nunito"');
+      return faces.length > 0 && new DOMMatrix(getComputedStyle(el, "::before").transform).a === -1;
+    }),
+  ).toBe(true);
+});
