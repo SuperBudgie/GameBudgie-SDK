@@ -7,7 +7,7 @@ function confirmShare(
   labels: Messages,
   plan: SharePlan,
   omitted: boolean,
-  decide: (accepted: boolean, block: boolean) => void,
+  decide: (accepted: boolean) => void,
 ): () => void {
   const dialog = document.createElement("dialog");
   dialog.setAttribute("aria-labelledby", "share-heading");
@@ -39,10 +39,6 @@ function confirmShare(
   if (data.url) paragraph(data.url).dir = "ltr";
   if (omitted) paragraph(labels.imageOmitted);
 
-  const label = document.createElement("label");
-  const block = document.createElement("input");
-  block.type = "checkbox";
-  label.append(block, " ", labels.blockSharing);
   const actions = document.createElement("footer");
   const cancel = document.createElement("button");
   cancel.autofocus = true;
@@ -50,7 +46,7 @@ function confirmShare(
   const accept = document.createElement("button");
   accept.textContent = method === "clipboard" ? labels.copyLink : labels.share;
   actions.append(cancel, accept);
-  dialog.append(label, actions);
+  dialog.append(actions);
   root.append(dialog);
 
   let pending = true;
@@ -61,7 +57,7 @@ function confirmShare(
     if (preview) URL.revokeObjectURL(preview);
     dialog.close();
     dialog.remove();
-    decide(accepted, block.checked);
+    decide(accepted);
   };
   const dismiss = () => finish(false);
   const timer = setTimeout(dismiss, 55000);
@@ -80,7 +76,6 @@ function confirmShare(
 export class ShareRequests {
   private dismiss?: () => void;
   private busy = false;
-  private blocked = false;
   private nextAllowed = 0;
 
   /** Cancel only a pending prompt. A confirmed browser operation owns its result. */
@@ -101,7 +96,7 @@ export class ShareRequests {
       port.postMessage(status);
       port.close();
     };
-    if (!plan || this.blocked || this.busy || performance.now() < this.nextAllowed) {
+    if (!plan || this.busy || performance.now() < this.nextAllowed) {
       reply("unavailable");
       return;
     }
@@ -112,9 +107,8 @@ export class ShareRequests {
       reply(status);
     };
     port.postMessage("confirming");
-    this.dismiss = confirmShare(root, labels, plan, omitted, (accepted, block) => {
+    this.dismiss = confirmShare(root, labels, plan, omitted, (accepted) => {
       this.dismiss = undefined;
-      this.blocked = block;
       if (!accepted) return settle("cancelled");
       port.postMessage("sharing");
       void run(plan).then(settle, () => settle("failed"));

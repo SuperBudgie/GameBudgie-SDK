@@ -300,8 +300,7 @@ Keep the rating action dismissible and leave replay available.
 Set `allowGameSharing: false` on `createPlayer` to disable game requests without affecting
 the toolbar. A player admits one game request at a time. Dismissal or expiry triggers a
 30-second cooldown, other outcomes a 3-second cooldown. Blocked requests resolve as
-`unavailable`. Players can suppress future requests for the lifetime of the player instance,
-including restarts, via the confirmation checkbox.
+`unavailable`.
 
 The dialog defaults to Cancel and previews the selected destination and supported content.
 Copy link copies the displayed message and URL. Once confirmed, the dialog closes and the
@@ -334,11 +333,11 @@ Fullscreen is opt-in. Its floating Close exits fullscreen without
 reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.
 
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
-game and exposes Resume and Restart. Share and language stay with the title. The desktop
-controller follows `input.movement` (`dpad` or `joystick`) and the declared action slots.
-Use the mouse to press a direction, drag the stick or hold an action. Touch devices use
-the game overlay instead. Rebuild the game and player together to enable the new
-`pad` messages on the existing session channel.
+game and exposes Resume and Restart. Share and language stay with the title. On desktop, the shell
+keeps the header and game in view and places the controls guide below the game.
+The illustration reflects the declared movement and actions. Use the listed keyboard
+shortcuts or interact directly with the game using the mouse. Touch devices retain
+interactive controls over the game.
 
 ### Optional game preview
 

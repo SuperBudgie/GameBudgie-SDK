@@ -55,9 +55,28 @@ test("menu keeps audio and lifecycle separate from the persistent share action",
   expect(await page.evaluate(() => window.closedPlayer)).toBe(true);
 });
 
+test("desktop shell fits the stage above the fold with square corners", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile-chromium");
+  await page.goto("http://127.0.0.1:4173/");
+  const shell = page.locator(".shell");
+  await expect(shell).toHaveCSS("border-top-left-radius", "0px");
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1920, 1080],
+    [2560, 1440],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const stage = await page.locator(".stage").boundingBox();
+    expect(stage.width).toBeGreaterThanOrEqual(Math.min(width * 0.89, 1596));
+    expect(stage.width / stage.height).toBeCloseTo(16 / 9, 2);
+    expect(stage.y + stage.height).toBeLessThanOrEqual(height);
+  }
+});
+
 for (const movement of ["dpad", "joystick"]) {
   test(
-    "manifest " + movement + " sends press, movement and release through the game session",
+    "manifest " + movement + " maps to desktop shortcuts and mobile touch controls",
     async ({ page }, info) => {
       await page.route("**/game/game.json", async (route) => {
         const response = await route.fetch();
@@ -84,6 +103,22 @@ for (const movement of ["dpad", "joystick"]) {
       await expect(control).toBeVisible();
       if (mobile) await expect(frame.locator(".move.dpad")).toHaveCount(movement === "dpad" ? 1 : 0);
       const read = () => frame.locator("body").evaluate(() => window.game.input.readFrame());
+      if (!mobile) {
+        await expect(pad.locator("button")).toHaveCount(0);
+        await expect(pad).toContainText("WASD");
+        await expect(pad).toContainText("Boost");
+        await expect(pad).toContainText("Space");
+        await frame.locator("#scene").click();
+        await page.keyboard.down("ArrowRight");
+        await expect.poll(async () => (await read()).movement.x).toBe(1);
+        await page.keyboard.up("ArrowRight");
+        await expect.poll(async () => (await read()).movement.x).toBe(0);
+        await page.keyboard.down("Space");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+        await page.keyboard.up("Space");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
+        return;
+      }
       await control.scrollIntoViewIfNeeded();
       const rect = await control.boundingBox();
       await page.mouse.move(rect.x + rect.width * 0.85, rect.y + rect.height * 0.65);
@@ -94,9 +129,7 @@ for (const movement of ["dpad", "joystick"]) {
       else expect(y).toBeGreaterThan(0);
       await page.mouse.up();
       await expect.poll(async () => (await read()).movement).toEqual({ x: 0, y: 0 });
-      const boost = mobile
-        ? frame.locator("[data-action=action1]")
-        : pad.getByRole("button", { name: "Boost" });
+      const boost = frame.locator("[data-action=action1]");
       await boost.hover();
       await page.mouse.down();
       await expect.poll(async () => (await read()).actions.action1.held).toBe(true);

@@ -257,17 +257,6 @@ dialog footer {
   gap: 12px;
   margin-top: 12px;
 }
-dialog label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-dialog input {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
 
 .preview {
   position: absolute;
@@ -338,15 +327,22 @@ dialog input {
 }
 .shell {
   position: relative;
-  max-width: clamp(800px, calc(178dvh - 535px), 1100px);
+  --stage-limit: calc(100dvh - 74px);
   margin: auto;
   border: 1px solid #b26e31;
-  border-radius: 20px;
   overflow: clip;
   background:
     repeating-linear-gradient(178deg, #ffaf4705 0 1px, transparent 2px 5px),
     linear-gradient(125deg, #482419, #210f09 65%, #35190f);
   box-shadow: 0 8px 40px #0009;
+}
+/* Fit the header and widescreen stage together. The guide can scroll below them. */
+@media (orientation: landscape) and (min-height: 481px) {
+  @container (min-width: 701px) {
+    .shell {
+      max-width: min(96%, 1600px, calc(var(--stage-limit) * 16 / 9));
+    }
+  }
 }
 .bar .menu,
 .bar .restart {
@@ -392,7 +388,7 @@ dialog input {
 .stage {
   position: relative;
   aspect-ratio: 16/9;
-  max-height: calc(100dvh - 74px);
+  max-height: var(--stage-limit);
   background: #120905;
 }
 .preview-media {
@@ -490,7 +486,6 @@ select {
   width: clamp(260px, 32cqw, 320px);
   aspect-ratio: 320/164;
   filter: drop-shadow(0 5px 6px #130804);
-  touch-action: none;
   user-select: none;
 }
 .pad .dpad,
@@ -501,7 +496,6 @@ select {
   top: 20%;
   width: 28%;
   aspect-ratio: 1;
-  cursor: pointer;
 }
 .pad-actions {
   left: auto;
@@ -515,7 +509,7 @@ select {
 .pad-actions:has(:only-child) {
   grid-template-columns: 1fr;
 }
-.pad-actions button,
+.pad-actions b,
 .legend b {
   display: grid;
   place-items: center;
@@ -530,11 +524,12 @@ select {
     inset 0 2px 2px #fff8;
   padding: 0;
 }
-.pad-actions button {
-  width: 44px;
+.pad-actions b {
+  width: min(100%, 44px);
+  aspect-ratio: 1;
   font-size: 18px;
 }
-.pad-actions button:only-child {
+.pad-actions b:only-child {
   width: 86%;
   aspect-ratio: 1;
   font-size: 30px;
@@ -542,10 +537,6 @@ select {
 .pad .dpad {
   background: url("../icons/dpad.svg") center/contain no-repeat;
   filter: drop-shadow(0 3px 2px #100703);
-}
-.pad .held {
-  translate: 0 2px;
-  filter: brightness(1.3);
 }
 .joystick {
   border-radius: 50%;

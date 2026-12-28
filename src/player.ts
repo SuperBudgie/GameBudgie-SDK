@@ -135,13 +135,7 @@ export class GamePlayer extends EventTarget {
       });
       if (navigator.canShare({ files: [file] })) this.shareFile = file;
     }
-    this.controller = new Controller(
-      options.manifest.input ?? {},
-      (input) => {
-        if (this.ready && !this.preview && !this.state.paused) this.send("pad", input);
-      },
-      this.abort.signal,
-    );
+    this.controller = new Controller(options.manifest.input ?? {});
     this.preview = this.createPreview();
     this.mount();
     this.bindSession(this.abort.signal);
@@ -618,11 +612,7 @@ export class GamePlayer extends EventTarget {
       localeChain(this.state.locale).find((tag) =>
         Array.from(this.language.options).some((option) => option.value === tag),
       ) ?? "en";
-    this.controller.update(
-      metadata.input,
-      m,
-      this.ready && !this.preview && !this.state.paused && document.fullscreenElement !== this.host,
-    );
+    this.controller.update(metadata.input, m);
 
     this.iframe.inert = !!this.preview || this.userPaused;
     this.preview?.update(m);

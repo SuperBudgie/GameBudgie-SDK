@@ -136,9 +136,7 @@ for (const clipboard of [false, true]) {
   });
 }
 
-test("keyboard cancellation throttles new prompts and session blocking survives cooldown", async ({
-  page,
-}) => {
+test("keyboard cancellation throttles prompts only until the cooldown expires", async ({ page }) => {
   await page.clock.install();
   const frame = await setup(page);
   await request(frame);
@@ -150,11 +148,9 @@ test("keyboard cancellation throttles new prompts and session blocking survives 
   expect(await frame.evaluate(() => window.game.share())).toBe("unavailable");
   await page.clock.fastForward(31000);
   await request(frame);
-  await dialog.getByRole("checkbox").check();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await dialog.getByText("Cancel").click();
   expect(await frame.evaluate(() => window.request)).toBe("cancelled");
-  await page.clock.fastForward(31000);
-  expect(await frame.evaluate(() => window.game.share())).toBe("unavailable");
 });
 
 test("host can disable requests without disabling its toolbar", async ({ page }) => {
