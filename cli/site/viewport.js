@@ -3,7 +3,10 @@
 (() => {
   let warned = false;
   setInterval(() => {
-    const root = document.documentElement;
+    // The local shell hosts a same-origin game. Leave exported game HTML untouched.
+    const frame = document.querySelector("#player")?.firstElementChild?.shadowRoot?.querySelector("iframe");
+    const root = frame?.contentDocument?.documentElement;
+    if (!root) return;
     const { clientWidth, clientHeight, scrollWidth, scrollHeight } = root;
     if (!clientWidth || !clientHeight) return;
     const overflow = scrollWidth > clientWidth + 1 || scrollHeight > clientHeight + 1;

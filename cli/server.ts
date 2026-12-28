@@ -7,7 +7,7 @@ import { extname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { output, within } from "../platforms/shared.js";
 
-type Snapshot = { root: string; revision: number; entry: string };
+type Snapshot = { root: string; revision: number };
 const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -46,7 +46,7 @@ async function serve(port: number, getSnapshot: () => Snapshot, close: () => Pro
         return;
       }
       const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
-      const { root, revision, entry } = getSnapshot();
+      const { root, revision } = getSnapshot();
       if (pathname === revisionPath) {
         res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
         res.end(req.method === "HEAD" ? undefined : String(revision));
@@ -78,12 +78,12 @@ async function serve(port: number, getSnapshot: () => Snapshot, close: () => Pro
         return;
       }
       if (path === join(root, "index.html")) {
-        res.end((await readFile(path, "utf8")).replace("</body>", reloadScript(revision) + "</body>"));
-        return;
-      }
-      if (path === entry) {
-        // Run inside the local game so custom entry paths and nested boards work alike.
-        res.end((await readFile(path, "utf8")) + "<script>" + diagnostics + "</script>");
+        res.end(
+          (await readFile(path, "utf8")).replace(
+            "</body>",
+            reloadScript(revision) + "<script>" + diagnostics + "</script></body>",
+          ),
+        );
         return;
       }
       createReadStream(path)
@@ -134,8 +134,7 @@ export async function dev(directory: string, port: number, exporter: PlatformExp
     const root = await output(source, join(temp, String(next)), exporter);
     if (previous) await rm(previous, { recursive: true, force: true });
     previous = snapshot?.root;
-    const { entry } = JSON.parse(await readFile(join(root, "game/game.json"), "utf8"));
-    snapshot = { root, revision: next, entry: join(root, "game", entry) };
+    snapshot = { root, revision: next };
   }
 
   function schedule() {
