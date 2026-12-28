@@ -140,10 +140,9 @@ test("failure permits restart, volume preserves mute and stop events are balance
   await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
   await page.evaluate(() => window.player.setMuted(true));
   await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("slider").evaluate((el) => {
-    el.value = "30";
-    el.dispatchEvent(new Event("input"));
-  });
+  await expect(page.getByRole("slider")).toBeDisabled();
+  await page.evaluate(() => window.player.setVolume(0.3));
+  await expect(page.getByRole("slider")).toHaveValue("30");
   await expect(page.getByRole("button", { name: "Unmute", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",

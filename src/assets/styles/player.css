@@ -112,6 +112,10 @@ select:focus-visible {
 input {
   accent-color: var(--accent);
 }
+input[type="range"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 input[type="range"] {
   width: clamp(72px, 10cqw, 132px);
 }

@@ -86,6 +86,10 @@ test("portrait clip pauses and resumes independently of gameplay", async ({ page
   const menu = page.locator(".menu");
   await menu.click();
   await expect(page.locator(".restart")).toBeHidden();
+  await page.locator(".audio button").click();
+  await expect(page.locator(".audio input")).toBeDisabled();
+  await expect(page.locator(".transport input[type=range]").first()).toBeDisabled();
+  await page.locator(".audio button").click();
   await page.locator(".audio input").fill("35");
   await expect.poll(() => video.evaluate((clip) => clip.volume)).toBeCloseTo(0.35, 5);
   await menu.click();
@@ -117,14 +121,21 @@ async function configureGameBase(page, base) {
   await page.addInitScript((value) => {
     if (window !== window.top) return;
     document.addEventListener("readystatechange", () => {
-      if (document.readyState === "interactive") document.querySelector("#player").dataset.gameBase = value;
+      const root = document.querySelector("#player");
+      if (document.readyState === "interactive" && root) {
+        root.dataset.gameBase = value;
+        root.dataset.home = "/home";
+      }
     });
   }, base);
 }
 
-test("the exported shell can move the runtime to another origin and return to preview", async ({ page }) => {
+test("the exported shell can move the runtime to another origin and close directly from pause", async ({
+  page,
+}) => {
   const shell = "http://127.0.0.1:4173/";
   const game = "http://127.0.0.1:4175/game/";
+  await page.route(shell + "home", (route) => route.fulfill({ contentType: "text/html", body: "Home" }));
   await configureGameBase(page, game);
   await page.route(game + "game.json", async (route) => {
     if (route.request().frame() !== page.mainFrame()) return route.continue();
@@ -168,9 +179,7 @@ test("the exported shell can move the runtime to another origin and return to pr
   await expect.poll(() => page.evaluate(() => window.started)).toBe(true);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(play).toBeVisible();
-  await expect(page).toHaveURL(shell);
-  await expect(page.locator("iframe")).toHaveCount(1);
+  await expect(page).toHaveURL(shell + "home");
 });
 
 test("an explicit undefined manifest loads game.json asynchronously", async ({ page }) => {

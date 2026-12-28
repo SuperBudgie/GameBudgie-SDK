@@ -37,14 +37,15 @@ test("menu keeps audio and lifecycle separate from the persistent share action",
     window.player.setLocale("es");
   });
   await button("Compartir").click();
-  await button("Continuar").click();
+  await expect(button("Continuar")).toBeHidden();
   await expect(button("Compartir")).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Enlace copiado" })).toBeInViewport();
   await page.evaluate(() => window.player.setLocale("en"));
   await button("Menu").click();
   await page.setViewportSize({ width: 740, height: 360 });
   await expect(button("Resume")).toBeInViewport();
-  await button("Resume").click();
+  await page.locator(".stage").click({ position: { x: 10, y: 20 } });
+  await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
   await expect(button("Restart")).toBeHidden();
   await page.setViewportSize({ width: 1100, height: 680 });
   await button("Menu").click();
