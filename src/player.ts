@@ -20,7 +20,7 @@ import { localeChain, localizedGame, messagesFor, normalizeLocale, textDirection
 export interface PlayerOptions {
   /** True skips the optional media preview. False preloads paused. */
   autoplay?: boolean;
-  /** Leave the host page from preview or when the game has no preview. */
+  /** Handle windowed Close from preview, gameplay or pause. */
   onClose?: () => void;
   /** Set false to disable game prompts while retaining toolbar sharing. */
   allowGameSharing?: boolean;
@@ -76,6 +76,7 @@ export class GamePlayer extends EventTarget {
   private readonly menu = document.createElement("button");
   private readonly tools = document.createElement("div");
   private previewMenu = false;
+  private menuPaused = false;
   private readonly pauseButton = document.createElement("button");
   private readonly muteButton = document.createElement("button");
   private readonly restartButton = document.createElement("button");
@@ -172,7 +173,7 @@ export class GamePlayer extends EventTarget {
     );
   }
 
-  /** Return to a fresh paused session before delegating a second close to the host. */
+  /** Exit fullscreen in place or let the host close the shell. */
   private close(): void {
     if (document.fullscreenElement === this.host) {
       void document
@@ -180,14 +181,7 @@ export class GamePlayer extends EventTarget {
         .catch((error) => this.dispatchEvent(new CustomEvent("error", { detail: error })));
       return;
     }
-    const preview = this.preview ? undefined : this.createPreview();
-    if (!preview) {
-      this.options.onClose?.();
-      return;
-    }
-    this.preview = preview;
-    this.stage.append(preview.root);
-    this.restart();
+    this.options.onClose?.();
   }
 
   private mount(): void {
@@ -327,6 +321,13 @@ export class GamePlayer extends EventTarget {
       this.dispatchEvent(new CustomEvent("error", { detail: e.data.payload }));
       return;
     }
+    if (e.data.type === "content-height") {
+      const height = e.data.payload;
+      // Bound layout requests from embedded games, including viewport-dependent sizing loops.
+      if (this.ready && typeof height === "number" && Number.isFinite(height) && height > 0)
+        this.stage.style.setProperty("--content-height", Math.min(4096, Math.ceil(height)) + "px");
+      return;
+    }
     // Keep the preload handshake alive without exposing gameplay to the host.
     if (this.preview && e.data.type !== "hello" && e.data.type !== "ready") return;
     if (e.data.type === "result" ? !isResult(e.data.payload) : e.data.payload !== undefined) return;
@@ -345,7 +346,13 @@ export class GamePlayer extends EventTarget {
       this.dispatchEvent(new Event("ready"));
     }
     if (e.data.type === "result") this.dispatchEvent(new CustomEvent("result", { detail: e.data.payload }));
-    if (e.data.type === "pause-request") this.setPaused(!this.userPaused);
+    if (e.data.type === "pause-request") this.togglePauseMenu();
+  }
+
+  /** Only a pause initiated by the menu may be dismissed with an outside click. */
+  private togglePauseMenu(): void {
+    this.setPaused(!this.userPaused);
+    this.menuPaused = this.userPaused;
   }
 
   private bindToolbar(signal: AbortSignal): void {
@@ -353,18 +360,29 @@ export class GamePlayer extends EventTarget {
       if (this.preview) {
         this.previewMenu = !this.previewMenu;
         this.render();
-      } else this.setPaused(!this.userPaused);
+      } else this.togglePauseMenu();
     };
     this.pauseButton.onclick = () => this.play();
-    this.shell.addEventListener(
-      "pointerdown",
-      (e) => {
-        if (this.previewMenu && !e.composedPath().includes(this.bar)) {
+    // Wait for click so the gesture that dismisses the overlay cannot hit the game.
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (this.tools.hidden || this.failed) return;
+        const path = event.composedPath();
+        if (
+          path.includes(this.tools) ||
+          path.includes(this.menu) ||
+          path.includes(this.closeButton) ||
+          path.includes(this.fullscreenButton) ||
+          path.some((node) => node instanceof HTMLDialogElement)
+        )
+          return;
+        if (this.preview) {
           this.previewMenu = false;
           this.render();
-        }
+        } else if (this.menuPaused) this.play();
       },
-      { signal },
+      { capture: true, signal },
     );
     this.restartButton.addEventListener("click", () => this.restart(), { signal });
     this.muteButton.addEventListener(
@@ -441,7 +459,7 @@ export class GamePlayer extends EventTarget {
         }
         if (this.preview || e.code !== "Escape" || e.repeat || !this.host.matches(":focus-within")) return;
         e.preventDefault();
-        this.setPaused(!this.userPaused);
+        this.togglePauseMenu();
       },
       { signal },
     );
@@ -490,6 +508,7 @@ export class GamePlayer extends EventTarget {
       this.dismissPreview();
     }
     const restoreFocus = !paused && this.userPaused;
+    this.menuPaused = false;
     this.userPaused = paused;
     this.syncPause();
     if (restoreFocus) this.iframe.focus({ preventScroll: true });
@@ -540,8 +559,10 @@ export class GamePlayer extends EventTarget {
     this.session = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("");
+    this.stage.style.removeProperty("--content-height");
     this.ready = false;
     this.failed = false;
+    this.menuPaused = false;
     this.userPaused = !!this.preview || this.options.autoplay === false;
     this.state = { ...this.state, paused: this.hidden || this.userPaused };
     const url = new URL(this.entry);
@@ -614,7 +635,8 @@ export class GamePlayer extends EventTarget {
     this.iframe.inert = !!this.preview || this.userPaused;
     this.preview?.update(m);
     const fullscreen = document.fullscreenElement === this.host;
-    this.closeButton.hidden = !fullscreen && !this.options.onClose && (!!this.preview || !this.hasPreview);
+    this.stage.classList.toggle("fit-content", this.ready && !this.preview && !fullscreen);
+    this.closeButton.hidden = !fullscreen && !this.options.onClose;
     this.closeButton.textContent = fullscreen ? m.exitFullscreen : m.close;
     this.fullscreenButton.hidden = fullscreen;
     this.iframe.title = metadata.title;
@@ -631,6 +653,7 @@ export class GamePlayer extends EventTarget {
     this.restartButton.textContent = m.restart;
     this.muteButton.textContent = this.state.audio.muted ? m.unmute : m.mute;
     this.muteButton.setAttribute("aria-pressed", String(this.state.audio.muted));
+    this.volume.disabled = this.state.audio.muted;
     this.volume.value = String(Math.round(this.state.audio.volume * 100));
     this.volume.setAttribute("aria-label", m.volume);
     this.fullscreenButton.textContent = m.fullscreen;

@@ -315,9 +315,15 @@ The SDK bundles the mascot and toolbar icons locally. The toolbar sits above the
 share dialog uses the same espresso background, cream text and amber actions. Labels follow the
 player locale and remain available to assistive technology when controls collapse to icons.
 
-Close returns gameplay to its preview when available. Pass `onClose` to `createPlayer`
-to handle navigation from the preview or a game without preview media. Without either
-destination, the player hides Close. Fullscreen is opt-in. Its floating Close exits fullscreen without
+Windowed Close calls `onClose` directly from preview, gameplay and pause. Without a
+handler it stays hidden. Clicking outside the menu resumes a paused game or leaves
+the preview visible. Muting disables the volume sliders and preserves the gain.
+
+For DOM games the player expands to the height of `#game` during windowed play
+(up to 4096 CSS pixels). Use natural document flow so the root can shrink with its
+contents. Canvas scenes retain the standard viewport.
+
+Fullscreen is opt-in. Its floating Close exits fullscreen without
 reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.
 
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
@@ -367,9 +373,8 @@ The exporter enables trustedLocal only for matching origins.
 Without a manifest, `await createPlayer({ root, gameBase })` fetches game.json and updates
 the document title and description. Same-origin programmatic callers must explicitly set
 trustedLocal. Supplying a manifest retains the synchronous API.
-The exported root emits `gameplaystart` for host history. Close returns a running or paused
-game to its preview. Set `data-home="/"` to also offer navigation from the preview
-or from games without preview media.
+The exported root emits `gameplaystart` for host history. Set `data-home="/"`
+to navigate home in one click from any windowed state.
 
 ## Editing player assets
 

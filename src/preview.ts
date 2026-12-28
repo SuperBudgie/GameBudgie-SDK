@@ -120,6 +120,7 @@ export class GamePreview {
   }
   private updateSound() {
     if (!this.video || !this.messages) return;
+    this.volume.disabled = this.video.muted;
     this.volume.value = String(this.video.volume);
     this.sound.className = this.video.muted ? "muted" : "sound";
     this.sound.setAttribute("aria-label", this.video.muted ? this.messages.unmute : this.messages.mute);
