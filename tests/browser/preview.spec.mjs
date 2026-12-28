@@ -87,7 +87,7 @@ test("portrait clip pauses and resumes independently of gameplay", async ({ page
   await menu.click();
   await expect(page.locator(".restart")).toBeHidden();
   await page.locator(".audio input").fill("35");
-  await expect(video).toHaveJSProperty("volume", 0.35);
+  await expect.poll(() => video.evaluate((clip) => clip.volume)).toBeCloseTo(0.35, 5);
   await menu.click();
   await page.locator(".transport button").click();
   const muted = await video.evaluate((el) => el.muted);

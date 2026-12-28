@@ -677,7 +677,7 @@ kbd {
 @media (orientation: portrait) {
   .stage {
     aspect-ratio: auto;
-    height: min(65dvh, 125cqw);
+    height: min(74dvh, 160cqw);
   }
 }
 @media (max-height: 480px) {
