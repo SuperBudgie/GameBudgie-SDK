@@ -595,20 +595,51 @@ kbd {
 }
 :host(:fullscreen) .bar {
   position: absolute;
-  inset-inline-end: max(10px, env(safe-area-inset-right));
+  right: max(10px, env(safe-area-inset-right));
   top: max(10px, env(safe-area-inset-top));
   border-radius: 28px;
-  background: #160c09a6;
+  background: #160f20a6;
   backdrop-filter: blur(6px);
-  border: none;
+  border: 1px solid #fff5e65c;
   padding: 0;
   gap: 0;
+  flex-direction: row;
+  direction: ltr;
 }
 :host(:fullscreen) .menu {
+  position: relative;
+  width: 58px;
   padding: 0;
   font-size: 0;
   border: none;
   gap: 0;
+}
+:host(:fullscreen) .menu::before {
+  --button-icon: url("../icons/more.svg");
+  width: 32px;
+  height: 32px;
+}
+:host(:fullscreen) .menu::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  height: 24px;
+  width: 1px;
+  background: #ffd6aacc;
+}
+:host(:fullscreen) .close {
+  width: 48px;
+}
+:host(:fullscreen) .close::before {
+  width: 28px;
+  height: 28px;
+}
+/* Anchor the panel to the capsule without constraining it to the capsule width. */
+:host(:fullscreen) .tools {
+  inset-inline: auto 0;
+  margin: 0;
+  width: max-content;
+  max-width: calc(100cqw - 24px);
 }
 @container (max-width:700px) {
   .shell {
