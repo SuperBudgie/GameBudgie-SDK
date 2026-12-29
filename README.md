@@ -166,7 +166,7 @@ The example assumes your engine implements the methods shown. Mount a positioned
 }
 ```
 
-Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. Mobile action layout prioritizes the primary action rather than a physical controller diamond.
+Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. The desktop guide and touch overlay share a two-by-two layout. The top row is D and B, and the bottom row is C and A. A is the primary action (action1). Unassigned slots are dimmed in the illustration and omitted from the shortcut list and touch overlay.
 
 ### Standard desktop and mobile input
 

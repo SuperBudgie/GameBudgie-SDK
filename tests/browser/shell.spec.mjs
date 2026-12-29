@@ -139,11 +139,11 @@ for (const movement of ["dpad", "joystick"]) {
   );
 }
 
-test("the header loads its bundled wordmark and the pad shows only declared actions", async ({
+test("the header loads its bundled wordmark and the pad and touch controls share fixed action slots", async ({
   page,
 }, info) => {
-  test.skip(info.project.name === "mobile-chromium");
-  let count = 1;
+  const mobile = info.project.name === "mobile-chromium";
+  let count = 0;
   await page.route("**/game/game.json", async (route) => {
     const response = await route.fetch();
     const manifest = await response.json();
@@ -154,14 +154,23 @@ test("the header loads its bundled wordmark and the pad shows only declared acti
   for (; count <= 4; count++) {
     await page.goto("http://127.0.0.1:4173/");
     const pad = page.locator(".pad-actions");
-    await expect(pad).toHaveText("ABCD".slice(0, count));
+    const slots = mobile ? page.frameLocator("iframe").locator(".actions button") : pad.locator("b");
+    await expect(page.locator(".menu")).toBeEnabled();
+    await expect(slots).toHaveCount(mobile ? count : 4);
+    for (const [i, slot] of (await slots.all()).entries()) {
+      await expect(slot).toHaveCSS("grid-row-start", i % 2 === 0 ? "2" : "1");
+      await expect(slot).toHaveCSS("grid-column-start", i < 2 ? "2" : "1");
+    }
+    if (mobile) continue;
+    await expect(pad).toHaveText("ABCD");
+    await expect(pad.locator("[data-disabled]")).toHaveCount(4 - count);
     const legend = page.locator(".legend");
     await expect(legend.locator("b")).toHaveCount(count);
     await expect(legend.locator("kbd")).toHaveText(
       ["WASD / ↑ ← ↓ →", "Space", "Shift", "J", "E"].slice(0, count + 1),
     );
     if (count === 1) {
-      for (const icon of [pad.locator("b"), legend.locator("b")]) {
+      for (const icon of [pad.locator("b").first(), legend.locator("b")]) {
         expect(await icon.evaluate((el) => getComputedStyle(el, "::before").maskImage)).toContain(
           "data:image/svg+xml",
         );
@@ -173,10 +182,13 @@ test("the header loads its bundled wordmark and the pad shows only declared acti
     for (const [index, box] of boxes.entries()) {
       expect(box.width).toBeGreaterThan(20);
       for (const other of boxes.slice(index + 1)) {
-        expect(Math.hypot(box.x - other.x, box.y - other.y)).toBeGreaterThanOrEqual(box.width);
+        const dx = box.x + box.width / 2 - (other.x + other.width / 2);
+        const dy = box.y + box.height / 2 - (other.y + other.height / 2);
+        expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual((box.width + other.width) / 2);
       }
     }
   }
+  if (mobile) return;
   const brand = page.locator(".brand");
   await expect(brand).toHaveCSS("font-weight", "1000");
   expect(

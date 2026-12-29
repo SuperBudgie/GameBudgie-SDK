@@ -1,4 +1,4 @@
-import type { InputConfig } from "./protocol.js";
+import { ACTION_IDS, type InputConfig } from "./protocol.js";
 import type { Messages } from "./i18n.js";
 
 /** Non-interactive desktop guide for the game’s declared controls. */
@@ -21,6 +21,7 @@ export class Controller {
     legend.className = "legend";
     const actions = document.createElement("div");
     actions.className = "pad-actions";
+    actions.classList.toggle("single", input.actions?.length === 1);
     this.root.append(this.heading, pad, legend);
     if (input.movement) {
       const move = document.createElement("div");
@@ -34,11 +35,16 @@ export class Controller {
       legend.append(row);
     }
     pad.append(actions);
-    input.actions?.forEach((_, i) => {
+    ACTION_IDS.forEach((id, i) => {
       const button = document.createElement("b");
       const symbol = String.fromCharCode(65 + i);
       button.textContent = symbol;
+      button.dataset.action = id;
       actions.append(button);
+      if (!input.actions?.[i]) {
+        button.dataset.disabled = "";
+        return;
+      }
       const row = document.createElement("div");
       const badge = document.createElement("b");
       badge.textContent = symbol;

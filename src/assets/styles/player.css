@@ -1,3 +1,5 @@
+@import "./shared/actions.css";
+
 /* Player theme and layout */
 :host {
   --player-wordmark: url("../images/wordmark.webp");
@@ -514,6 +516,9 @@ select {
 }
 .pad-actions {
   left: 74%;
+  display: grid;
+  grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+  place-items: center;
   container-type: inline-size;
 }
 .pad-actions b,
@@ -532,54 +537,33 @@ select {
     0 5px 6px #150703;
 }
 .pad-actions b {
-  position: absolute;
-  width: 36%;
+  width: 80%;
   aspect-ratio: 1;
-  font-size: 21cqw;
+  font-size: 20cqw;
   line-height: 1;
-  translate: -50% -50%;
-  left: 50%;
-  top: 80%;
 }
-.pad-actions b:nth-child(2) {
-  left: 80%;
-  top: 50%;
+.pad-actions b:first-child {
+  width: 94%;
 }
-.pad-actions b:nth-child(3) {
-  left: 20%;
-  top: 50%;
+.pad-actions b[data-disabled] {
+  background: linear-gradient(#534644, #302726);
+  color: #aa9590;
+  border-color: #211310;
+  box-shadow:
+    inset 0 2px 2px #ffffff28,
+    0 3px 0 #1b0c09,
+    0 4px 5px #150703;
 }
-.pad-actions b:nth-child(4) {
-  top: 20%;
-}
-.pad-actions b:only-child {
-  top: 50%;
-  width: 78%;
-}
-/* A single action uses the same glyph in both the diagram and its key legend. */
-.pad-actions b:only-child,
-.controller:has(.pad-actions b:only-child) .legend b {
+/* Match the lone primary action to its shortcut badge. */
+.controller:has(.pad-actions.single) :is(.pad-actions b:first-child, .legend b) {
   font-size: 0;
 }
-.pad-actions b:only-child::before,
-.controller:has(.pad-actions b:only-child) .legend b::before {
+.controller:has(.pad-actions.single) :is(.pad-actions b:first-child, .legend b)::before {
   content: "";
   width: 68%;
   aspect-ratio: 1;
   background: currentColor;
   mask: url("../icons/action.svg") center / contain no-repeat;
-}
-.pad-actions:has(> :last-child:nth-child(2)) b {
-  width: 44%;
-  left: 29%;
-  top: 61%;
-}
-.pad-actions:has(> :last-child:nth-child(2)) b + b {
-  left: 71%;
-  top: 39%;
-}
-.pad-actions:has(> :last-child:nth-child(3)) {
-  transform: translateY(-12%);
 }
 .pad .dpad {
   background: url("../icons/dpad.svg") center/contain no-repeat;
