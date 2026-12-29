@@ -1,6 +1,11 @@
 import type { Messages } from "./i18n.js";
 import type { SharePlan, ShareStatus } from "./share.js";
 
+// Leave time for the cancellation response before the adapter stops waiting.
+const CONFIRMATION_TIMEOUT_MS = 55_000;
+const REQUEST_COOLDOWN_MS = 3_000;
+const CANCELLATION_COOLDOWN_MS = 30_000;
+
 /** Present the host-controlled confirmation. Its cancellation handle expires on acceptance. */
 function confirmShare(
   root: HTMLElement,
@@ -60,7 +65,7 @@ function confirmShare(
     decide(accepted);
   };
   const dismiss = () => finish(false);
-  const timer = setTimeout(dismiss, 55000);
+  const timer = setTimeout(dismiss, CONFIRMATION_TIMEOUT_MS);
   cancel.onclick = dismiss;
   dialog.oncancel = dismiss;
   dialog.onkeydown = (event) => {
@@ -103,7 +108,8 @@ export class ShareRequests {
     this.busy = true;
     const settle = (status: ShareStatus) => {
       this.busy = false;
-      this.nextAllowed = performance.now() + (status === "cancelled" ? 30000 : 3000);
+      this.nextAllowed =
+        performance.now() + (status === "cancelled" ? CANCELLATION_COOLDOWN_MS : REQUEST_COOLDOWN_MS);
       reply(status);
     };
     port.postMessage("confirming");

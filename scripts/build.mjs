@@ -51,7 +51,8 @@ async function buildStyles() {
   });
   await mkdir(outdir, { recursive: true });
   for (const file of outputFiles) {
-    // Shadow styles stay private. Only font faces need document-wide registration.
+    // Browsers can ignore @font-face inside a shadow root. Register fonts in the
+    // document while keeping all player selectors scoped to the shadow tree.
     const sheet = parse(file.text);
     const faces = [];
     sheet.children.forEach((node, item, list) => {
@@ -67,10 +68,10 @@ async function buildStyles() {
       );
       faces.unshift("/* " + license + " */");
     }
-    const exports = [
+    const moduleLines = [
       "export const fontFaces = " + JSON.stringify(faces.join("\n")) + ";",
       "export default " + JSON.stringify(generate(sheet)) + ";",
     ];
-    await writeFile(file.path + ".js", exports.join("\n") + "\n");
+    await writeFile(file.path + ".js", moduleLines.join("\n") + "\n");
   }
 }

@@ -211,9 +211,11 @@ export class GameInput extends EventTarget {
 
   private keyDown(event: KeyboardEvent): void {
     const movement = this.config.movement && Object.hasOwn(movementKeys, event.code);
+    // Normalize only the lookup. Each Shift key must release its own physical press.
     const code = event.code === "ShiftRight" ? "ShiftLeft" : event.code;
-    const index = ACTION_BINDINGS.findIndex((binding) => binding.code === code);
-    const action = index >= 0 && index < (this.config.actions?.length ?? 0) ? ACTION_IDS[index] : undefined;
+    const action = ACTION_IDS.find(
+      (id, index) => this.config.actions?.[index] && ACTION_BINDINGS[id].code === code,
+    );
     if (!movement && !action) return;
     if (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
     this.pressKey(event, { action });
@@ -344,12 +346,13 @@ export class GameInput extends EventTarget {
     const panel = document.createElement("div");
     panel.className = "actions";
     this.actionsPanel = panel;
-    this.config.actions?.forEach((label, index) => {
-      const id = ACTION_IDS[index]!;
+    ACTION_IDS.forEach((id, index) => {
+      const label = this.config.actions?.[index];
+      if (!label) return;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "action";
-      button.textContent = ACTION_BINDINGS[index]!.symbol;
+      button.textContent = ACTION_BINDINGS[id].symbol;
       button.setAttribute("aria-label", label);
       button.dataset.action = id;
       panel.append(button);

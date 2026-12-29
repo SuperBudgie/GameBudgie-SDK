@@ -563,6 +563,18 @@ test("platform key slots match virtual actions and movement aliases", async ({ p
   expect((await read()).movement).toEqual({ x: 0, y: 0 });
 });
 
+test("the fourth action stays held until both Shift keys are released", async ({ page }) => {
+  const { root, read } = await keyboardFixture(page, { actions: ["Jump", "Dash", "Use", "Run"] });
+  await root.focus();
+  await page.keyboard.down("ShiftLeft");
+  await page.keyboard.down("ShiftRight");
+  await read();
+  await page.keyboard.up("ShiftLeft");
+  expect((await read()).actions.action4).toEqual({ held: true, pressed: false, released: false });
+  await page.keyboard.up("ShiftRight");
+  expect((await read()).actions.action4).toEqual({ held: false, pressed: false, released: true });
+});
+
 test("keyboard D-pad uses cardinal directions and ignores undeclared action slots", async ({ page }) => {
   const { root, read } = await keyboardFixture(page, { movement: "dpad", actions: ["A"] });
   await root.focus();
