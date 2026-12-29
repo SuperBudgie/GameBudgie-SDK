@@ -123,8 +123,6 @@ test("Starfall pauses movement, resumes and restarts with an empty score", async
   const pause = page.getByRole("button", { name: "Menu", exact: true });
   await expect(pause).toBeEnabled({ timeout: 15000 });
   await requireGraphics(game);
-  await page.getByRole("button", { name: "Camera joystick" }).click();
-  await expect(game.locator(".cam")).toBeVisible();
   await pause.click();
   await expect(root).toHaveAttribute("data-paused", "true");
   await expect(score).toHaveText("★ 0 / 3");

@@ -16,7 +16,7 @@ The first release uses one npm package with independent ESM subpath exports to s
 
 ## Player contract
 
-The host sends a versioned state snapshot containing pause, audio, locale and optional camera joystick override. The game sends hello, ready and untrusted results. The host checks origin/source/session. Local visibility and host pause are combined. Restart reloads the frame. Storage is local, not cloud-backed. Standalone direct entry has no host toolbar; CLI build --platform web wraps it in the same player.
+The host sends a versioned state snapshot containing pause, audio and locale. The game sends hello, ready and untrusted results. The host checks origin/source/session. Local visibility and host pause are combined. Restart reloads the frame. Storage is local, not cloud-backed. Standalone direct entry has no host toolbar; CLI build --platform web wraps it in the same player.
 
 ## Simplified publishing architecture
 
@@ -54,7 +54,7 @@ interface PlatformAdapter {
 }
 ```
 
-Optional storage and ad methods extend this same interface. The first event is a complete snapshot (host pause, audio, locale and camera joystick override); subsequent events are ordered snapshots or updates. The adapter registers upstream listeners before obtaining initial state, buffers/reconciles concurrent updates and never emits an older snapshot after a newer update. Initialization resolves only after the initial snapshot is delivered. The SDK registers its receiver before initialization, starts suspended, and accepts no input or effective gameplay until initialization succeeds. Failure rejects initialization, aborts listeners and disposes the adapter; no silent standalone fallback for a requested platform. Disposal during initialization aborts the signal, rejects pending initialization, ignores subsequent callbacks and releases resources exactly once, including resources acquired after cancellation. Preserve validated iframe snapshots, Escape pause requests, disposal and result reporting when extracting the existing bridge.
+Optional storage and ad methods extend this same interface. The first event is a complete snapshot (host pause, audio and locale); subsequent events are ordered snapshots or updates. The adapter registers upstream listeners before obtaining initial state, buffers/reconciles concurrent updates and never emits an older snapshot after a newer update. Initialization resolves only after the initial snapshot is delivered. The SDK registers its receiver before initialization, starts suspended, and accepts no input or effective gameplay until initialization succeeds. Failure rejects initialization, aborts listeners and disposes the adapter; no silent standalone fallback for a requested platform. Disposal during initialization aborts the signal, rejects pending initialization, ignores subsequent callbacks and releases resources exactly once, including resources acquired after cancellation. Preserve validated iframe snapshots, Escape pause requests, disposal and result reporting when extracting the existing bridge.
 
 The public entry point is createGame(GameOptions). After platform initialization, onLoad receives the same Game object returned to the caller. Its stable input handle binds after loading. Only the internal runtime calls ready, start and stop. The player uses createPlayer and consumes gameplay-start and gameplay-stop messages. Gameplay represents permission to run, including menus, so it cannot measure exact per-level engagement.
 

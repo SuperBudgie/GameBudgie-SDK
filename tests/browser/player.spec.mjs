@@ -21,24 +21,16 @@ test("player handshake, volume, pause and restart", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("mobile actions use labels and camera stick is optional", async ({ page }, info) => {
+test("camera gestures leave the shell and mobile actions unobstructed", async ({ page }, info) => {
   await page.goto("http://127.0.0.1:4174");
   await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
   const game = page.frameLocator("iframe");
-  const camera = game.locator(".cam");
-  await expect(camera).toBeHidden();
-  await page.getByRole("button", { name: "Camera joystick", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Camera joystick", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(camera).toBeVisible();
   if (info.project.name === "mobile-chromium") {
     await expect(game.getByRole("button", { name: "Lock", exact: true })).toBeVisible();
     await expect(game.locator("[data-action]")).toHaveCount(4);
   }
-  await page.getByRole("button", { name: "Camera joystick", exact: true }).click();
-  await expect(camera).toBeHidden();
+  await expect(page.locator(".metadata button")).toHaveCount(1);
+  await expect(game.locator(".cam")).toHaveCount(0);
 });
 
 test("locale follows browser preferences and falls back", async ({ browser }) => {
@@ -476,10 +468,8 @@ test("Camera Lab localizes both modes and fits Spanish labels in landscape", asy
     const page = await context.newPage();
     await page.goto("http://127.0.0.1:4174");
     await expect(page.getByRole("button", { name: "Menú", exact: true })).toBeEnabled();
-    await page.getByRole("button", { name: "Control de cámara" }).click();
     const game = page.frameLocator("iframe");
     await expect(game.locator("#hint")).toContainText("Arrastra para girar");
-    await expect(game.locator(".cam")).toBeVisible();
     const buttons = game.locator("[data-action]");
     await expect(buttons).toHaveCount(4);
     for (const button of await buttons.all()) {

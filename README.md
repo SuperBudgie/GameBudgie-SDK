@@ -101,7 +101,7 @@ Guide the puffin to three stars, jump to reach the floating star, then approach 
 | Action | Desktop | Touch |
 | --- | --- | --- |
 | Move relative to camera | WASD or arrow keys | Left stick |
-| Orbit | Drag the scene | Drag or enable the camera joystick |
+| Orbit | Drag the scene | Drag the scene |
 | Zoom | Mouse wheel | Pinch |
 | Jump | Space | Jump |
 | Light the beacon | J | Light |
@@ -166,7 +166,7 @@ The example assumes your engine implements the methods shown. Mount a positioned
 }
 ```
 
-Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. The desktop controller shows four equal buttons in a diamond. On touch screens, X, Y and B form an arc around the larger A button. Unused slots are dimmed on desktop and omitted from the shortcut list and touch controls.
+Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. Camera gestures start on the scene and leave the movement and action controls available. The desktop controller shows four equal buttons in a diamond. On touch screens, X, Y and B form an arc around the larger A button. Unused slots are dimmed on desktop and omitted from the shortcut list and touch controls.
 
 ### Standard desktop and mobile input
 
@@ -179,15 +179,17 @@ Game code reads `game.input.readFrame()` once per simulation update. Keyboard an
 | action2 (X, left) | J | Second action |
 | action3 (Y, top) | K | Third action |
 | action4 (B, right) | Left or right Shift | Fourth action |
-| Camera | Mouse drag / wheel | Scene gestures or optional camera stick |
+| Camera | Mouse drag / wheel | Drag / pinch |
 
 Only declared movement and action slots are bound. Joystick movement is normalized; D-pad movement is cardinal, with horizontal priority for equal input. Direction aliases do not increase movement strength. Multiple physical sources holding one action do not generate duplicate press edges. Keyboard input is game-focused and is cancelled on pause or focus loss. Focused on-screen buttons also support Space/Enter for accessibility. Escape is a player pause shortcut, not a game action.
 
 Use native pointer events for direct object selection, drag or puzzle taps. Do not register independent gameplay WASD, arrow, or action-key handling for the same logical controls.
 
-### Camera joystick direction
+### Camera gestures and continuous input
 
-Push right to look or pan right and up to look or pan up.
+Declare `"camera": { "type": "orbit" }` in `input`. Drag to rotate in `orbit` and `free-look`, or to pan in `pan-zoom`. Pinch or scroll to zoom except in `free-look`. Use `game.input.camera.setEnabled(false)` during object manipulation and re-enable it when finished.
+
+When upgrading from 0.5, remove `camera.showJoystick` from manifests, `cameraJoystick` from host snapshots and calls to `setCameraJoystickVisible()`. The SDK no longer renders a camera stick. Pointer gestures produce deltas. Continuous rates remain available for future devices and default to zero. Physical gamepads are not yet connected.
 
 Positive `rotateRate` and `panRate` components steer the view right and down. Multiply rates by elapsed seconds. When translating a board, subtract the camera movement from its screen position. Drag deltas follow the pointer.
 
@@ -200,7 +202,7 @@ Existing synchronous functions declared with a void return type can be passed di
 
 Set loadTimeoutMs on createPlayer to a positive integer in milliseconds (default 20000). Timeout removes the frame immediately and emits an error with detail.code LOAD_TIMEOUT. Call player.restart() for a fresh session. Restart and await player.dispose() allow connected games up to 500 ms to acknowledge synchronous cleanup. Frames without a connection are removed immediately. Forced teardown, abrupt navigation and browser termination cannot guarantee onDispose.
 
-Import `createPlayer` from `@gamebudgie/sdk/player`. Set `autoplay: false` to preload. Use play(), pause(), setVolume(), setMuted(), setLocale(), setCameraJoystickVisible(), restart() and dispose(). Restart loads a fresh session.
+Import `createPlayer` from `@gamebudgie/sdk/player`. Set `autoplay: false` to preload. Use play(), pause(), setVolume(), setMuted(), setLocale(), restart() and dispose(). Restart loads a fresh session.
 
 ## Internationalization
 

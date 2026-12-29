@@ -172,9 +172,6 @@ dialog button:last-child,
 .muted::before {
   --button-icon: url("../icons/muted.svg");
 }
-.bar .camera::before {
-  --button-icon: url("../icons/camera.svg");
-}
 .bar .expand::before {
   --button-icon: url("../icons/expand.svg");
 }

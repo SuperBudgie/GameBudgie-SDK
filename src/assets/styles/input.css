@@ -12,15 +12,8 @@
   pointer-events: none;
   display: none;
 }
-.controls.always,
-.controls.auto.with-camera {
+.controls.always {
   display: block;
-}
-@media not all and (any-pointer: coarse) {
-  .controls.auto .move,
-  .controls.auto .actions {
-    display: none;
-  }
 }
 @media (any-pointer: coarse) {
   .controls.auto {
@@ -50,10 +43,6 @@
 }
 .move {
   left: calc(12px + env(safe-area-inset-left));
-}
-.cam {
-  right: calc(12px + env(safe-area-inset-right));
-  width: clamp(64px, 17vmin, 96px);
 }
 .knob {
   width: 44%;
@@ -112,15 +101,6 @@
 .action[data-held] {
   background: #ffcf69;
   color: #210e08;
-}
-.with-camera .cam {
-  bottom: calc(16px + env(safe-area-inset-bottom));
-}
-.with-camera .actions {
-  bottom: calc(clamp(64px, 17vmin, 96px) + 28px + env(safe-area-inset-bottom));
-}
-.stick[aria-disabled="true"] {
-  opacity: 0.45;
 }
 .stick.dpad {
   background: url("../icons/dpad.svg") center/contain no-repeat;

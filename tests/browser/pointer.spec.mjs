@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 
-test("sticks and scene recover when capture fails and release lands elsewhere", async ({ page }) => {
+test("movement, action and scene gestures stay independent when capture fails and release lands elsewhere", async ({
+  page,
+}) => {
   await page.goto("http://127.0.0.1:4173");
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -18,16 +20,15 @@ test("sticks and scene recover when capture fails and release lands elsewhere", 
       config: {
         movement: "joystick",
         actions: ["Jump"],
-        camera: { type: "orbit", showJoystick: true },
+        camera: { type: "orbit" },
       },
     });
     try {
       const shadow = root.lastElementChild.shadowRoot;
-      const move = shadow.querySelector(".move"),
-        cam = shadow.querySelector(".cam");
+      const move = shadow.querySelector(".move");
       const jump = shadow.querySelector("button");
       // Force the window-level fallback even in browsers that support pointer capture.
-      for (const el of [scene, move, cam, jump]) {
+      for (const el of [scene, move, jump]) {
         el.setPointerCapture = () => {
           throw new DOMException("Capture unavailable", "NotFoundError");
         };
@@ -47,13 +48,16 @@ test("sticks and scene recover when capture fails and release lands elsewhere", 
         );
       };
       emit(move, "pointerdown", 1);
-      emit(cam, "pointerdown", 2);
+      emit(scene, "pointerdown", 2);
       emit(jump, "pointerdown", 3);
+      emit(scene, "pointermove", 2, 60);
       const active = input.readFrame();
       emit(root, "pointerup", 1);
+      emit(scene, "pointermove", 2, 100);
       const partial = input.readFrame();
       emit(root, "pointercancel", 2);
       emit(root, "pointercancel", 3);
+      emit(scene, "pointermove", 2, 140);
       const stopped = input.readFrame();
       let taps = 0;
       input.addEventListener("tap", () => taps++);
@@ -79,11 +83,11 @@ test("sticks and scene recover when capture fails and release lands elsewhere", 
   expect(errors).toEqual([]);
   expect(result.active.movement.x).toBeGreaterThan(0);
   expect(result.active.actions.action1.held).toBe(true);
-  expect(result.active.camera.rotateRate.x).toBeGreaterThan(0);
+  expect(result.active.camera.rotateDelta.x).toBeGreaterThan(0);
   expect(result.partial.movement.x).toBe(0);
-  expect(result.partial.camera.rotateRate.x).toBeGreaterThan(0);
+  expect(result.partial.camera.rotateDelta.x).toBeGreaterThan(0);
   expect(result.partial.actions.action1.held).toBe(true);
-  expect(result.stopped.camera.rotateRate.x).toBe(0);
+  expect(result.stopped.camera.rotateDelta.x).toBe(0);
   expect(result.stopped.edges).toEqual([{ id: "action1", type: "cancelled" }]);
   expect(result.stray.camera.rotateDelta.x).toBe(0);
   expect(result.locked.camera.rotateDelta.x).toBe(0);

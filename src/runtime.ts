@@ -160,7 +160,6 @@ export class GameRuntime extends EventTarget {
     });
     this.inputs.add(input);
     input.setSuspended(this.paused);
-    if (this.state.cameraJoystick !== undefined) input.setCameraJoystickVisible(this.state.cameraJoystick);
     return input;
   }
 
@@ -241,11 +240,6 @@ export class GameRuntime extends EventTarget {
       for (const input of this.inputs) input.setLocale(this.locale, labels);
       this.dispatchEvent(new Event("localechange"));
     }
-    if (old.cameraJoystick !== next.cameraJoystick)
-      for (const input of this.inputs)
-        input.setCameraJoystickVisible(
-          next.cameraJoystick ?? this.options.manifest.input?.camera?.showJoystick ?? false,
-        );
     this.updatePause();
     if (!this.disposed && (old.audio.volume !== next.audio.volume || old.audio.muted !== next.audio.muted))
       this.dispatchEvent(new Event("audiochange"));
