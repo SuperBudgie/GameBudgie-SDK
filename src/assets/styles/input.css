@@ -82,12 +82,12 @@
   background: #17152280;
   text-shadow: 0 1px 3px #000;
   box-shadow: 0 2px 5px #0003;
-  font: 700 clamp(11px, 2.8vmin, 14px)/1.1 system-ui;
+  font: 700 clamp(11px, 2.8vmin, 14px)/1.25 system-ui;
   padding: 0;
 }
 .action span {
   pointer-events: none;
-  max-width: 90%;
+  width: 92%;
   overflow-wrap: anywhere;
   text-wrap: balance;
   display: -webkit-box;

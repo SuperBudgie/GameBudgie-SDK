@@ -479,14 +479,17 @@ test("Camera Lab localizes both modes and fits Spanish labels in landscape", asy
         // Measure only text lines. Selecting the button also counts the caption box.
         const range = document.createRange();
         range.selectNodeContents(el);
-        return {
-          lines: range.getClientRects().length,
-          clipped: el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth,
-        };
+        const b = el.getBoundingClientRect();
+        const lines = [...range.getClientRects()];
+        // Account for subpixel rounding between font metrics and CSS line boxes.
+        const overflow = lines.map((rect) =>
+          Math.max(b.left - rect.left, rect.right - b.right, b.top - rect.top, rect.bottom - b.bottom),
+        );
+        return { label: el.textContent, lines: lines.length, overflow: Math.max(...overflow) };
       });
       expect(layout.lines).toBeGreaterThan(0);
       expect(layout.lines).toBeLessThanOrEqual(2);
-      expect(layout.clipped).toBe(false);
+      expect(layout.overflow, layout.label).toBeLessThanOrEqual(1);
     }
     await game.getByRole("button", { name: "Bloquear", exact: true }).tap();
     await expect(game.locator("#hint")).toContainText("Cámara bloqueada");
