@@ -9,7 +9,6 @@
 
 /* Player theme and layout */
 :host {
-  --player-wordmark: url("../images/wordmark.webp");
   --ink: #fff5e6;
   --panel: #361b12;
   --base: #190d09;
@@ -59,17 +58,16 @@ dialog footer {
   gap: 0;
 }
 .brand b {
-  color: #ffc042;
+  color: #0d63f3;
   font-weight: inherit;
 }
 .brand::before,
 .status::before {
-  transform: scaleX(-1);
   content: "";
-  width: 32px;
+  width: 42px;
   height: 42px;
   margin-inline-end: 6px;
-  background: var(--player-wordmark) left center / auto 100% no-repeat;
+  background: url("../images/mascot.webp") center / contain no-repeat;
 }
 iframe,
 .status {
@@ -91,7 +89,7 @@ iframe,
   font-weight: 800;
 }
 .status::before {
-  width: 64px;
+  width: 84px;
   height: 84px;
   margin: 0;
 }
@@ -682,7 +680,7 @@ select {
     font-size: 17px;
   }
   .brand::before {
-    width: 26px;
+    width: 34px;
     height: 34px;
   }
   .bar .menu,

@@ -203,10 +203,11 @@ test("the header loads its bundled wordmark and the diamond and touch arc share 
   if (mobile) return;
   const brand = page.locator(".brand");
   await expect(brand).toHaveCSS("font-weight", "1000");
+  await expect(brand.locator("b")).toHaveCSS("color", "rgb(13, 99, 243)");
   expect(
     await brand.evaluate(async (el) => {
       const faces = await document.fonts.load('1000 26px "GameBudgie Nunito"');
-      return faces.length > 0 && new DOMMatrix(getComputedStyle(el, "::before").transform).a === -1;
+      return faces.length > 0 && getComputedStyle(el, "::before").transform === "none";
     }),
   ).toBe(true);
 });
