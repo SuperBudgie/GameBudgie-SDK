@@ -21,8 +21,6 @@ export interface InputConfig {
   movement?: "joystick" | "dpad";
   /** Labels ordered from `action1` through `action4`. */
   actions?: ActionLabels;
-  /** Map scene mouse buttons to declared X and Y actions. Defaults to false. */
-  mouseActions?: boolean;
   /** Camera gesture mode and initial joystick visibility. */
   camera?: { type: CameraType; showJoystick?: boolean };
 }
@@ -107,12 +105,10 @@ export function validateActions(value: unknown): asserts value is ActionLabels {
  */
 export function validateInput(value: unknown): asserts value is InputConfig {
   if (!isRecord(value)) throw new Error("input must be an object");
-  assertKeys(value, ["movement", "actions", "camera", "mouseActions"]);
+  assertKeys(value, ["movement", "actions", "camera"]);
   if (value.movement !== undefined && value.movement !== "joystick" && value.movement !== "dpad")
     throw new Error("Invalid movement");
   if (value.actions !== undefined) validateActions(value.actions);
-  if (value.mouseActions !== undefined && typeof value.mouseActions !== "boolean")
-    throw new Error("Invalid mouseActions");
   if (value.camera !== undefined) {
     if (!isRecord(value.camera)) throw new Error("Invalid camera");
     assertKeys(value.camera, ["type", "showJoystick"]);

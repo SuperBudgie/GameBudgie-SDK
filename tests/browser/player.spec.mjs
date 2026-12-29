@@ -577,26 +577,18 @@ test("keyboard D-pad uses cardinal directions and ignores undeclared action slot
   expect((await read()).edges).toEqual([]);
 });
 
-test("scene mouse actions are opt-in and release independently of keyboard input", async ({ page }) => {
-  for (const enabled of [false, true]) {
-    const { root, read } = await keyboardFixture(page, {
-      actions: ["Jump", "Attack", "Skill"],
-      mouseActions: enabled,
+test("scene clicks reach the game without triggering virtual actions", async ({ page }) => {
+  const { root, read } = await keyboardFixture(page, { actions: ["Jump", "Attack", "Skill", "Dash"] });
+  const scene = root.locator(":scope > div").first();
+  await scene.evaluate((el) => {
+    el.style.cssText = "width:100px;height:100px";
+    el.addEventListener("pointerdown", (event) => {
+      el.dataset.button = String(event.button);
     });
-    const scene = root.locator(":scope > div").first();
-    await scene.evaluate((el) => (el.style.cssText = "width:100px;height:100px"));
-    await scene.hover();
-    await page.mouse.down();
-    expect((await read()).actions.action2.held).toBe(enabled);
-    await page.keyboard.down("j");
-    await page.mouse.down({ button: "right" });
-    expect((await read()).actions.action3.held).toBe(enabled);
-    await page.mouse.up({ button: "right" });
-    expect((await read()).actions.action3.held).toBe(false);
-    await page.mouse.move(180, 180);
-    await page.mouse.up();
-    expect((await read()).actions.action2.held).toBe(true);
-    await page.keyboard.up("j");
-    expect((await read()).actions.action2.held).toBe(false);
+  });
+  for (const button of ["left", "right"]) {
+    await scene.click({ button });
+    await expect(scene).toHaveAttribute("data-button", button === "left" ? "0" : "2");
+    expect((await read()).edges).toEqual([]);
   }
 });

@@ -183,8 +183,6 @@ Game code reads `game.input.readFrame()` once per simulation update. Keyboard an
 
 Only declared movement and action slots are bound. Joystick movement is normalized; D-pad movement is cardinal, with horizontal priority for equal input. Direction aliases do not increase movement strength. Multiple physical sources holding one action do not generate duplicate press edges. Keyboard input is game-focused and is cancelled on pause or focus loss. Focused on-screen buttons also support Space/Enter for accessibility. Escape is a player pause shortcut, not a game action.
 
-Set `input.mouseActions` to `true` to bind left click to X and right click to Y on the scene. Only declared actions are mapped. This replaces left-button camera dragging for mouse users. Leave it off for object picking or mouse camera gestures. Touch gestures and keyboard controls remain available.
-
 Use native pointer events for direct object selection, drag or puzzle taps. Do not register independent gameplay WASD, arrow, or action-key handling for the same logical controls.
 
 ### Camera joystick direction
