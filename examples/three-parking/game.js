@@ -140,7 +140,7 @@ await createGame({
         if (f.actions.action2.pressed) {
           center();
         } else {
-          // A rightward drag moves the scene. Looking right with the stick decreases orbit yaw.
+          // A rightward drag moves the scene. A positive view rate decreases orbit yaw.
           yaw += c.rotateDelta.x - c.rotateRate.x * dt;
           pitch = Math.max(0.25, Math.min(1.45, pitch + c.rotateDelta.y + c.rotateRate.y * dt));
           distance = Math.max(10, Math.min(24, distance * Math.exp(-c.zoomDelta)));

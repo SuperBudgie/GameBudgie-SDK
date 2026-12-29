@@ -53,10 +53,9 @@ output {
   font-variant-numeric: tabular-nums;
   color: #a8eadc;
 }
-/* Leave the SDK camera joystick clear even when the hint wraps. */
 footer {
   bottom: 0;
-  padding-right: calc(24px + clamp(64px, 17vmin, 96px) + env(safe-area-inset-right));
+  padding-right: calc(24px + env(safe-area-inset-right));
   min-height: 58px;
   color: #c9d6f5;
 }

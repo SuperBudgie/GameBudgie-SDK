@@ -3,7 +3,7 @@
   "id": "743cb080-75b9-466e-b6fa-a38830d47c5b",
   "name": "camera-lab",
   "title": "Camera Lab",
-  "description": "Explore camera controls with gestures and a virtual joystick.",
+  "description": "Drag to orbit, pinch or scroll to zoom, and lock the camera to move objects.",
   "version": "0.1.0",
   "entry": "index.html",
   "input": {

@@ -100,7 +100,6 @@ export class GamePlayer extends EventTarget {
   private readonly restartButton = document.createElement("button");
   private readonly shareButton = document.createElement("button");
   private readonly fullscreenButton = document.createElement("button");
-  private readonly cameraButton = document.createElement("button");
   private readonly volume = document.createElement("input");
   private readonly entry: URL;
   private readonly shares = new ShareRequests();
@@ -240,7 +239,6 @@ export class GamePlayer extends EventTarget {
     this.closeButton.addEventListener("click", () => this.close(), { signal: this.abort.signal });
     this.shareButton.className = "share";
     this.restartButton.className = "restart";
-    this.cameraButton.className = "camera";
     const audio = document.createElement("div");
     audio.className = "audio";
     audio.append(this.muteButton, this.volume);
@@ -266,8 +264,7 @@ export class GamePlayer extends EventTarget {
       this.setLocale(this.language.value);
       if (this.ready && !this.userPaused) this.iframe.focus({ preventScroll: true });
     };
-    this.cameraButton.hidden = !manifest.input?.camera;
-    row.append(this.title, this.shareButton, this.language, this.cameraButton);
+    row.append(this.title, this.shareButton, this.language);
     details.append(row, this.description, this.controller.root);
     this.toast.className = "toast";
     this.toast.setAttribute("role", "status");
@@ -405,14 +402,6 @@ export class GamePlayer extends EventTarget {
       { signal },
     );
     this.volume.addEventListener("input", () => this.setVolume(Number(this.volume.value) / 100), { signal });
-    this.cameraButton.addEventListener(
-      "click",
-      () =>
-        this.setCameraJoystickVisible(
-          !(this.state.cameraJoystick ?? this.options.manifest.input?.camera?.showJoystick ?? false),
-        ),
-      { signal },
-    );
     document.addEventListener("fullscreenchange", () => this.render(), { signal });
     this.fullscreenButton.addEventListener(
       "click",
@@ -554,13 +543,6 @@ export class GamePlayer extends EventTarget {
     this.sendState();
   }
 
-  /** Override the game's default camera stick visibility for this player. */
-  setCameraJoystickVisible(visible: boolean): void {
-    this.state = { ...this.state, cameraJoystick: visible };
-    this.render();
-    this.sendState();
-  }
-
   /** Load a new session and clear user pause. Messages from earlier sessions are ignored. */
   restart(): void {
     if (this.abort.signal.aborted) return;
@@ -680,11 +662,6 @@ export class GamePlayer extends EventTarget {
     this.fullscreenButton.disabled = !document.fullscreenEnabled;
     this.shareButton.hidden = location.protocol === "file:" && !this.shareFile;
     this.shareButton.textContent = messages.share;
-    this.cameraButton.textContent = messages.cameraJoystick;
-    this.cameraButton.setAttribute(
-      "aria-pressed",
-      String(this.state.cameraJoystick ?? this.options.manifest.input?.camera?.showJoystick ?? false),
-    );
     this.pauseButton.disabled = !this.ready;
     for (const button of this.bar.querySelectorAll("button")) button.title = button.textContent ?? "";
   }

@@ -24,7 +24,7 @@ export interface CameraFrame {
   enabled: boolean;
   /** Accumulated pointer rotation in radians. */
   rotateDelta: Vector2;
-  /** Stick rotation in radians per second. Multiply by elapsed seconds once. */
+  /** Continuous rotation in radians per second. Multiply by elapsed seconds once. */
   rotateRate: Vector2;
   /** Pointer displacement divided by scene width and height. */
   panDelta: Vector2;
@@ -42,7 +42,7 @@ export interface InputFrame {
   actions: Record<ActionId, ActionState>;
   /** Ordered transitions, including repeated taps and cancellations. */
   edges: readonly ActionEdge[];
-  /** Accumulated gestures and current stick rates. */
+  /** Accumulated gestures and continuous camera rates. */
   camera: CameraFrame;
 }
 
@@ -114,7 +114,7 @@ export class InputState {
     this.zoom += delta.zoom ?? 0;
   }
 
-  /** Replace continuous stick rates. Pass zero vectors when the stick returns to center. */
+  /** Replace continuous rates independently of pointer deltas. Zero vectors stop motion. */
   setCameraRate(rotate: Vector2, pan: Vector2): void {
     if (this.enabled) {
       this.rate = { ...rotate };

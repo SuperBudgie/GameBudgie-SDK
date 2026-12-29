@@ -10,7 +10,7 @@ test("action labels are contiguous and limited to four", () => {
   for (const actions of [Array(2), [""], ["a", null], ["a", "b", "c", "d", "e"], { 1: "Jump" }])
     assert.throws(() => validateInput({ actions }));
   assert.throws(() => validateInput({ movement: { type: "joystick", axis: "horizontal" } }));
-  assert.throws(() => validateInput({ camera: { type: "orbit", showJoystick: "false" } }));
+  assert.throws(() => validateInput({ camera: { type: "orbit", showJoystick: true } }));
 });
 
 test("manifest entry rejects traversal and external URLs", () => {
@@ -92,13 +92,15 @@ test("cancel never emits a normal release", () => {
 test("camera deltas consume, rates persist, lock clears both", () => {
   const state = new InputState();
   state.addCamera({ rotate: { x: 1, y: 2 }, zoom: 0.5 });
-  state.setCameraRate({ x: 2, y: 3 }, { x: 0, y: 0 });
+  state.setCameraRate({ x: 2, y: 3 }, { x: 0.5, y: -1 });
   assert.equal(state.readFrame().camera.zoomDelta, 0.5);
+  assert.deepEqual(state.readFrame().camera.panRate, { x: 0.5, y: -1 });
   assert.deepEqual(state.readFrame().camera.rotateRate, { x: 2, y: 3 });
   state.setCameraEnabled(false);
   state.addCamera({ zoom: 10 });
   assert.equal(state.readFrame().camera.zoomDelta, 0);
   assert.deepEqual(state.readFrame().camera.rotateRate, { x: 0, y: 0 });
+  assert.deepEqual(state.readFrame().camera.panRate, { x: 0, y: 0 });
 });
 
 test("localization falls back per field and preserves action slots", () => {

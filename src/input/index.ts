@@ -80,9 +80,7 @@ export class GameInput extends EventTarget {
   private readonly pointers = new Map<number, Point>();
   private readonly ignored = new Set<number>();
   private readonly cleanControls: (() => void)[] = [];
-  private cameraStick?: HTMLDivElement;
   private stopSceneReleases?: () => void;
-  private resetCameraStick?: () => void;
   private actionsPanel?: HTMLDivElement;
   private suspended = false;
   private multi = false;
@@ -91,7 +89,7 @@ export class GameInput extends EventTarget {
   private locale: string;
   /** Temporarily disable camera input while the game handles a scene gesture. */
   readonly camera = {
-    /** Changing ownership clears pending gestures and stick motion. */
+    /** Changing ownership clears pending gestures and continuous camera motion. */
     setEnabled: (enabled: boolean) => this.setCameraEnabled(enabled),
     /** Read the current camera input state. */
     getEnabled: () => this.state.cameraEnabled,
@@ -115,10 +113,8 @@ export class GameInput extends EventTarget {
     this.overlay.className = "controls " + (options.controls ?? "auto");
     shadow.append(style, this.overlay);
     options.root.append(this.host);
-    if (this.config.movement) this.makeStick(false);
+    if (this.config.movement) this.makeMovementControl();
     if (this.config.camera) {
-      this.makeStick(true);
-      this.setCameraJoystickVisible(this.config.camera.showJoystick ?? false);
       options.scene.style.touchAction = "none";
       this.bindCamera();
     } else this.state.setCameraEnabled(false);
@@ -192,21 +188,11 @@ export class GameInput extends EventTarget {
     this.locale = locale;
     const m = messagesFor(locale);
     this.overlay.querySelector(".move")?.setAttribute("aria-label", m.movement);
-    this.cameraStick?.setAttribute("aria-label", m.camera);
     if (labels && labels.length === this.config.actions?.length) {
       this.actionsPanel?.querySelectorAll("button").forEach((button, i) => {
         button.setAttribute("aria-label", labels[i] ?? "");
       });
     }
-  }
-
-  /** Show or hide the configured stick. Hiding it stops continuous camera motion. */
-  setCameraJoystickVisible(visible: boolean): void {
-    if (!this.cameraStick) return;
-    if (!visible) this.resetCameraStick?.();
-    this.cameraStick.hidden = !visible;
-    this.cameraStick.style.display = visible ? "" : "none";
-    this.overlay.classList.toggle("with-camera", visible);
   }
 
   private keyDown(event: KeyboardEvent): void {
@@ -269,33 +255,26 @@ export class GameInput extends EventTarget {
     } else if (this.config.movement) this.state.setMovement("player", value);
   }
 
-  private makeStick(camera: boolean): void {
+  private makeMovementControl(): void {
     const el = document.createElement("div");
-    el.className = "stick " + (camera ? "cam" : "move");
+    el.className = "stick move";
     el.setAttribute("role", "group");
-    el.setAttribute(
-      "aria-label",
-      camera ? messagesFor(this.locale).camera : messagesFor(this.locale).movement,
-    );
+    el.setAttribute("aria-label", messagesFor(this.locale).movement);
     const knob = document.createElement("div");
     knob.className = "knob";
-    const digital = !camera && this.config.movement === "dpad";
+    const digital = this.config.movement === "dpad";
     if (digital) el.classList.add("dpad");
-    if (camera) knob.textContent = "◎";
     el.append(knob);
     this.overlay.append(el);
-    if (camera) this.cameraStick = el;
     let active: number | undefined;
     const reset = () => {
       const previous = active;
       active = undefined;
       if (previous !== undefined && el.hasPointerCapture(previous)) el.releasePointerCapture(previous);
       knob.style.transform = "";
-      if (camera) this.state.setCameraRate({ x: 0, y: 0 }, { x: 0, y: 0 });
-      else this.state.setMovement("touch", { x: 0, y: 0 });
+      this.state.setMovement("touch", { x: 0, y: 0 });
     };
     this.cleanControls.push(reset);
-    if (camera) this.resetCameraStick = reset;
     for (const type of ["pointerup", "pointercancel"] as const) {
       window.addEventListener(
         type,
@@ -308,16 +287,13 @@ export class GameInput extends EventTarget {
     const update = (e: PointerEvent) => {
       const { x, y } = direction(el, e, digital);
       if (!digital) knob.style.transform = "translate(" + x * 72 + "%," + y * 72 + "%)";
-      if (!camera) this.state.setMovement("touch", { x, y });
-      else if (this.config.camera?.type === "pan-zoom") this.state.setCameraRate({ x: 0, y: 0 }, { x, y });
-      else this.state.setCameraRate({ x: x * 2.5, y: y * 2.5 }, { x: 0, y: 0 });
+      this.state.setMovement("touch", { x, y });
     };
     const signal = this.abort.signal;
     el.addEventListener(
       "pointerdown",
       (e) => {
-        if (this.suspended || active !== undefined || e.button !== 0 || (camera && !this.state.cameraEnabled))
-          return;
+        if (this.suspended || active !== undefined || e.button !== 0) return;
         e.preventDefault();
         active = e.pointerId;
         capturePointer(el, e.pointerId);
@@ -572,14 +548,12 @@ export class GameInput extends EventTarget {
   private setCameraEnabled(enabled: boolean): void {
     if (!this.config.camera || enabled === this.state.cameraEnabled) return;
     this.state.setCameraEnabled(enabled);
-    this.cameraStick?.setAttribute("aria-disabled", String(!enabled));
     if (!enabled) {
       for (const id of this.pointers.keys()) this.ignored.add(id);
       this.pointers.clear();
       this.multi = false;
       // Do not transfer ownership of an already captured gesture.
       this.stopSceneReleases?.();
-      this.resetCameraStick?.();
     }
   }
 

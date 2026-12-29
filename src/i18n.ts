@@ -26,8 +26,6 @@ const en = {
   loading: "Loading game",
   error: "Game could not load",
   movement: "Movement",
-  camera: "Camera",
-  cameraJoystick: "Camera joystick",
   language: "Language",
 };
 
@@ -63,8 +61,6 @@ const catalogs = new Map<string, Partial<Messages>>([
       loading: "Cargando juego",
       error: "No se pudo cargar el juego",
       movement: "Movimiento",
-      camera: "Cámara",
-      cameraJoystick: "Control de cámara",
       language: "Idioma",
     },
   ],
@@ -96,8 +92,6 @@ const catalogs = new Map<string, Partial<Messages>>([
       loading: "正在加载游戏",
       error: "游戏加载失败",
       movement: "移动",
-      camera: "镜头",
-      cameraJoystick: "镜头摇杆",
       language: "语言",
     },
   ],

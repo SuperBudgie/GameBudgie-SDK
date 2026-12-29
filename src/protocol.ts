@@ -29,8 +29,8 @@ export interface InputConfig {
   movement?: "joystick" | "dpad";
   /** Labels ordered from `action1` through `action4`. */
   actions?: ActionLabels;
-  /** Camera gesture mode and initial joystick visibility. */
-  camera?: { type: CameraType; showJoystick?: boolean };
+  /** Camera gesture mode for scene input. */
+  camera?: { type: CameraType };
 }
 
 /** A pair of components whose units depend on the input channel. */
@@ -119,14 +119,12 @@ export function validateInput(value: unknown): asserts value is InputConfig {
   if (value.actions !== undefined) validateActions(value.actions);
   if (value.camera !== undefined) {
     if (!isRecord(value.camera)) throw new Error("Invalid camera");
-    assertKeys(value.camera, ["type", "showJoystick"]);
+    assertKeys(value.camera, ["type"]);
     if (
       !["pan-zoom", "orbit", "free-look"].includes(String(value.camera.type)) ||
       typeof value.camera.type !== "string"
     )
       throw new Error("Invalid camera type");
-    if (value.camera.showJoystick !== undefined && typeof value.camera.showJoystick !== "boolean")
-      throw new Error("Invalid showJoystick");
   }
 }
 
@@ -234,8 +232,6 @@ export interface HostState {
   audio: AudioState;
   /** Requested UI language. */
   locale: string;
-  /** Override the manifest's initial stick visibility. */
-  cameraJoystick?: boolean;
 }
 
 /** Check the fields of a player state message before applying it. */
@@ -244,8 +240,7 @@ export function isHostState(value: unknown): value is HostState {
     isRecord(value) &&
     typeof value.paused === "boolean" &&
     isAudioState(value.audio) &&
-    typeof value.locale === "string" &&
-    (value.cameraJoystick === undefined || typeof value.cameraJoystick === "boolean")
+    typeof value.locale === "string"
   );
 }
 
