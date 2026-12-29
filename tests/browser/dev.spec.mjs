@@ -232,7 +232,7 @@ async function checkFullscreen(page, deny = false) {
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   const icon = () =>
     menu.evaluate((el) => getComputedStyle(el, "::before").getPropertyValue("--button-icon"));
-  const dots = await icon();
+  const fullscreenIcon = await icon();
   await expect(menu).toHaveCSS("font-size", "0px");
   await expect(page.locator(".bar > button:visible")).toHaveCount(2);
   await menu.click();
@@ -240,7 +240,7 @@ async function checkFullscreen(page, deny = false) {
   await menu.click();
   await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
   await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
-  await expect.poll(icon).not.toBe(dots);
+  await expect.poll(icon).toBe(fullscreenIcon);
   await expect(button).toHaveAttribute("aria-pressed", "false");
 }
 
