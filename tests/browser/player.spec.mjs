@@ -539,9 +539,9 @@ test("platform key slots match virtual actions and movement aliases", async ({ p
   await root.focus();
   for (const [key, id] of [
     ["Space", "action1"],
-    ["Shift", "action2"],
-    ["j", "action3"],
-    ["e", "action4"],
+    ["j", "action2"],
+    ["k", "action3"],
+    ["Shift", "action4"],
   ]) {
     await page.keyboard.down(key);
     expect((await read()).actions[id]).toEqual({ held: true, pressed: true, released: false });
@@ -563,6 +563,18 @@ test("platform key slots match virtual actions and movement aliases", async ({ p
   expect((await read()).movement).toEqual({ x: 0, y: 0 });
 });
 
+test("the fourth action stays held until both Shift keys are released", async ({ page }) => {
+  const { root, read } = await keyboardFixture(page, { actions: ["Jump", "Dash", "Use", "Run"] });
+  await root.focus();
+  await page.keyboard.down("ShiftLeft");
+  await page.keyboard.down("ShiftRight");
+  await read();
+  await page.keyboard.up("ShiftLeft");
+  expect((await read()).actions.action4).toEqual({ held: true, pressed: false, released: false });
+  await page.keyboard.up("ShiftRight");
+  expect((await read()).actions.action4).toEqual({ held: false, pressed: false, released: true });
+});
+
 test("keyboard D-pad uses cardinal directions and ignores undeclared action slots", async ({ page }) => {
   const { root, read } = await keyboardFixture(page, { movement: "dpad", actions: ["A"] });
   await root.focus();
@@ -575,4 +587,20 @@ test("keyboard D-pad uses cardinal directions and ignores undeclared action slot
   await page.keyboard.up("ArrowUp");
   await page.keyboard.press("j");
   expect((await read()).edges).toEqual([]);
+});
+
+test("scene clicks reach the game without triggering virtual actions", async ({ page }) => {
+  const { root, read } = await keyboardFixture(page, { actions: ["Jump", "Attack", "Skill", "Dash"] });
+  const scene = root.locator(":scope > div").first();
+  await scene.evaluate((el) => {
+    el.style.cssText = "width:100px;height:100px";
+    el.addEventListener("pointerdown", (event) => {
+      el.dataset.button = String(event.button);
+    });
+  });
+  for (const button of ["left", "right"]) {
+    await scene.click({ button });
+    await expect(scene).toHaveAttribute("data-button", button === "left" ? "0" : "2");
+    expect((await read()).edges).toEqual([]);
+  }
 });

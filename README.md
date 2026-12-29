@@ -104,7 +104,7 @@ Guide the puffin to three stars, jump to reach the floating star, then approach 
 | Orbit | Drag the scene | Drag or enable the camera joystick |
 | Zoom | Mouse wheel | Pinch |
 | Jump | Space | Jump |
-| Light the beacon | Shift | Light |
+| Light the beacon | J | Light |
 
 Starfall Cay and 3D Parking Challenge share the pinned Three.js development dependency. The preparation script copies the browser modules and MIT license into each example. Starfall generates its meshes locally, so the built game needs no CDN and the SDK has no runtime dependency on Three.js.
 
@@ -166,7 +166,7 @@ The example assumes your engine implements the methods shown. Mount a positioned
 }
 ```
 
-Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. Mobile action layout prioritizes the primary action rather than a physical controller diamond.
+Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. The desktop controller shows four equal buttons in a diamond. On touch screens, X, Y and B form an arc around the larger A button. Unused slots are dimmed on desktop and omitted from the shortcut list and touch controls.
 
 ### Standard desktop and mobile input
 
@@ -175,10 +175,10 @@ Game code reads `game.input.readFrame()` once per simulation update. Keyboard an
 | Logical control | Desktop keyboard | Mobile |
 | --- | --- | --- |
 | Move | WASD or arrow keys | Left joystick or D-pad |
-| action1 | Space | Primary action |
-| action2 | Left or right Shift | Second action |
-| action3 | J | Third action |
-| action4 | E | Fourth action |
+| action1 (A, bottom) | Space | Primary action |
+| action2 (X, left) | J | Second action |
+| action3 (Y, top) | K | Third action |
+| action4 (B, right) | Left or right Shift | Fourth action |
 | Camera | Mouse drag / wheel | Scene gestures or optional camera stick |
 
 Only declared movement and action slots are bound. Joystick movement is normalized; D-pad movement is cardinal, with horizontal priority for equal input. Direction aliases do not increase movement strength. Multiple physical sources holding one action do not generate duplicate press edges. Keyboard input is game-focused and is cancelled on pause or focus loss. Focused on-screen buttons also support Space/Enter for accessibility. Escape is a player pause shortcut, not a game action.
@@ -300,8 +300,7 @@ Keep the rating action dismissible and leave replay available.
 Set `allowGameSharing: false` on `createPlayer` to disable game requests without affecting
 the toolbar. A player admits one game request at a time. Dismissal or expiry triggers a
 30-second cooldown, other outcomes a 3-second cooldown. Blocked requests resolve as
-`unavailable`. Players can suppress future requests for the lifetime of the player instance,
-including restarts, via the confirmation checkbox.
+`unavailable`.
 
 The dialog defaults to Cancel and previews the selected destination and supported content.
 Copy link copies the displayed message and URL. Once confirmed, the dialog closes and the
@@ -334,11 +333,12 @@ Fullscreen is opt-in. Its floating Close exits fullscreen without
 reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.
 
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
-game and exposes Resume and Restart. Share and language stay with the title. The desktop
-controller follows `input.movement` (`dpad` or `joystick`) and the declared action slots.
-Use the mouse to press a direction, drag the stick or hold an action. Touch devices use
-the game overlay instead. Rebuild the game and player together to enable the new
-`pad` messages on the existing session channel.
+game and exposes Resume and Restart. Share and language stay with the title. On desktop, the shell
+keeps the header and game in view and places an interactive controller below the game.
+Drag the D-pad or joystick to move, or hold an enabled face button to perform its action.
+Select toggles the player menu. Start launches the game from preview or toggles pause during play.
+These two buttons belong to the player and never consume manifest action slots.
+Touch devices retain their in-game controls.
 
 ### Optional game preview
 

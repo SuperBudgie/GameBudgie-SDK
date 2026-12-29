@@ -143,6 +143,10 @@ test("default build plays from a single local file while offline", async ({ page
     const game = page.frameLocator("iframe");
     const pause = page.getByRole("button", { name: "Menu", exact: true });
     await expect(pause).toBeEnabled();
+    const faces = await page.evaluate(
+      async () => (await document.fonts.load('1000 26px "GameBudgie Nunito"')).length,
+    );
+    expect(faces).toBeGreaterThan(0);
     await expect
       .poll(() => game.locator("#scene").evaluate((c) => c.getContext("2d").getImageData(1, 1, 1, 1).data[3]))
       .toBe(255);
@@ -229,8 +233,18 @@ async function checkFullscreen(page, deny = false) {
     return;
   }
   expect(outcome).toBe("entered");
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const icon = () =>
+    menu.evaluate((el) => getComputedStyle(el, "::before").getPropertyValue("--button-icon"));
+  const fullscreenIcon = await icon();
+  await expect(menu).toHaveCSS("font-size", "0px");
+  await expect(page.locator(".bar > button:visible")).toHaveCount(2);
+  await menu.click();
+  await expect(page.locator(".tools")).toBeInViewport({ ratio: 0.99 });
+  await menu.click();
   await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
   await expect.poll(() => page.evaluate(() => !document.fullscreenElement)).toBe(true);
+  await expect.poll(icon).toBe(fullscreenIcon);
   await expect(button).toHaveAttribute("aria-pressed", "false");
 }
 

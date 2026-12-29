@@ -1,6 +1,7 @@
 import { direction } from "./direction.js";
 import stylesheet from "../assets/styles/input.css.js";
 import {
+  ACTION_BINDINGS,
   ACTION_IDS,
   validateInput,
   type PadInput,
@@ -38,7 +39,7 @@ const movementKeys: Record<string, Vector2> = {
   KeyD: { x: 1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
 };
-const actionKeys = ["Space", "ShiftLeft", "KeyJ", "KeyE"];
+
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof Element &&
   !!target.closest("input,textarea,select,button,[contenteditable]:not([contenteditable=false])");
@@ -194,7 +195,7 @@ export class GameInput extends EventTarget {
     this.cameraStick?.setAttribute("aria-label", m.camera);
     if (labels && labels.length === this.config.actions?.length) {
       this.actionsPanel?.querySelectorAll("button").forEach((button, i) => {
-        button.textContent = labels[i] ?? "";
+        button.setAttribute("aria-label", labels[i] ?? "");
       });
     }
   }
@@ -210,8 +211,11 @@ export class GameInput extends EventTarget {
 
   private keyDown(event: KeyboardEvent): void {
     const movement = this.config.movement && Object.hasOwn(movementKeys, event.code);
-    const index = actionKeys.indexOf(event.code === "ShiftRight" ? "ShiftLeft" : event.code);
-    const action = index >= 0 && index < (this.config.actions?.length ?? 0) ? ACTION_IDS[index] : undefined;
+    // Normalize only the lookup. Each Shift key must release its own physical press.
+    const code = event.code === "ShiftRight" ? "ShiftLeft" : event.code;
+    const action = ACTION_IDS.find(
+      (id, index) => this.config.actions?.[index] && ACTION_BINDINGS[id].code === code,
+    );
     if (!movement && !action) return;
     if (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
     this.pressKey(event, { action });
@@ -342,12 +346,14 @@ export class GameInput extends EventTarget {
     const panel = document.createElement("div");
     panel.className = "actions";
     this.actionsPanel = panel;
-    this.config.actions?.forEach((label, index) => {
-      const id = ACTION_IDS[index]!;
+    ACTION_IDS.forEach((id, index) => {
+      const label = this.config.actions?.[index];
+      if (!label) return;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "action";
-      button.textContent = label;
+      button.textContent = ACTION_BINDINGS[id].symbol;
+      button.setAttribute("aria-label", label);
       button.dataset.action = id;
       panel.append(button);
       const active = new Set<number>();

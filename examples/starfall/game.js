@@ -40,10 +40,10 @@ await createGame({
       const goal = objective(state);
       status.textContent = m[goal];
       key.hidden = goal !== "jump" && goal !== "light";
-      key.textContent = goal === "jump" ? m.space : m.shift;
+      key.textContent = goal === "jump" ? m.space : "J";
       output.textContent = "★ " + state.collected.size + " / " + stars.length;
       const [jump, light] = game.input.actions;
-      guide.textContent = "WASD / ↑↓←→   ·   " + m.space + " " + jump + "   ·   " + m.shift + " " + light;
+      guide.textContent = "WASD / ↑↓←→   ·   " + m.space + " " + jump + "   ·   J " + light;
       replay.textContent = m.replay;
       dialog.querySelector("h1").textContent = m.won;
     }

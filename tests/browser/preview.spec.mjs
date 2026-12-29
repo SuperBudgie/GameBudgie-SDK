@@ -110,7 +110,7 @@ test("missing media leaves a playable branded fallback", async ({ page }) => {
   await openPreview(page, undefined, true);
   const media = page.locator(".preview-media");
   await expect(media.locator("img")).toHaveCount(0);
-  await expect(media).toHaveCSS("background-image", /url\\?\(/);
+  await expect(media.locator(".brand")).toHaveText("GameBudgie");
   await media.getByRole("button", { name: "Play game" }).click();
   await expect.poll(() => page.evaluate(() => window.starts)).toBe(1);
 });
@@ -168,8 +168,8 @@ test("the exported shell can move the runtime to another origin and close direct
   const mask = await play.evaluate((button) => getComputedStyle(button, "::before").maskImage);
   expect(mask).toContain("data:image/svg+xml");
   const artwork = await page
-    .locator(".preview-media")
-    .evaluate((media) => getComputedStyle(media).backgroundImage);
+    .locator(".preview-media .brand")
+    .evaluate((media) => getComputedStyle(media, "::before").backgroundImage);
   expect(artwork).toContain("data:image/webp");
   await expect(page.locator("iframe")).toHaveAttribute("src", /^http:\/\/127\.0\.0\.1:4175\/game\//);
   await page.evaluate(() =>

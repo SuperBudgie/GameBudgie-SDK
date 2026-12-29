@@ -1,14 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 164">
-<defs>
-<linearGradient id="wood" x2="0" y2="1"><stop stop-color="#fbb477"/><stop offset=".08" stop-color="#914629"/><stop offset=".3" stop-color="#582717"/><stop offset=".8" stop-color="#39160e"/><stop offset="1" stop-color="#9b4f2b"/></linearGradient>
-<pattern id="grain" width="320" height="24" patternUnits="userSpaceOnUse">
-  <path fill="none" stroke="#ffd59b" stroke-width=".8" d="M0 6Q40 1 80 6T160 6T240 6T320 6M0 16C88 22 117 10 194 16S290 19 320 16"/>
-  <path fill="none" stroke="#210901" d="M0 10Q45 5 90 10T180 10T270 10L320 10M0 22Q80 17 160 22T320 22"/>
-</pattern>
-<path id="case" d="M9 88Q26 -21 116 14Q160 32 204 14Q294 -21 311 88Q328 184 266 154Q160 96 54 154Q-8 184 9 88Z"/>
-<clipPath id="edge"><use href="#case"/></clipPath>
-</defs>
-<use href="#case" fill="url(#wood)" stroke="#d98d48" stroke-width="2"/>
-<g clip-path="url(#edge)"><rect width="320" height="164" fill="url(#grain)" opacity=".085"/></g>
-<g stroke="#f5c990" stroke-width="2" fill="none"><path d="M148 84Q147 65 160 65Q173 65 172 84Q160 96 148 84ZM157 77l3 4 3-4zM153 74h2m10 0h2"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320">
+  <defs>
+    <path id="body" d="M154 11C213 3 247 20 320 20S427 3 486 11C573 22 630 162 633 247C636 308 575 336 530 293C463 228 408 218 320 218S177 228 110 293C65 336 4 308 7 247C10 162 67 22 154 11Z"/>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#dc8752"/>
+      <stop offset=".06" stop-color="#a85532"/>
+      <stop offset=".32" stop-color="#874023"/>
+      <stop offset=".62" stop-color="#733218"/>
+      <stop offset="1" stop-color="#341509"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#ffe1a1"/>
+      <stop offset=".5" stop-color="#df7933"/>
+      <stop offset="1" stop-color="#9c481e"/>
+    </linearGradient>
+    <radialGradient id="grip">
+      <stop stop-color="#351105" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#401704" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="highlight">
+      <stop stop-color="#ffd5a5" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#ed9355" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#ffc78b" stop-opacity=".6"/>
+      <stop offset=".4" stop-color="#ff9233" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#260b04" stop-opacity=".65"/>
+    </linearGradient>
+    <pattern id="grain" width="9" height="8" patternUnits="userSpaceOnUse">
+      <path stroke="#ffe0bb" d="M1 1h1M5 4h1M2 7h1M8 2h1"/>
+      <path stroke="#250901" d="M1 2h1M5 5h1M2 8h1M8 3h1"/>
+    </pattern>
+    <clipPath id="outline"><use href="#body"/></clipPath>
+  </defs>
+  <use href="#body" fill="url(#shell)" stroke="url(#edge)" stroke-width="3"/>
+  <g clip-path="url(#outline)">
+    <ellipse cx="320" cy="226" rx="246" ry="65" fill="url(#grip)"/>
+    <ellipse cx="65" cy="303" rx="100" ry="84" fill="url(#grip)"/>
+    <ellipse cx="575" cy="303" rx="100" ry="84" fill="url(#grip)"/>
+    <ellipse cx="135" cy="29" rx="136" ry="50" fill="url(#highlight)"/>
+    <ellipse cx="505" cy="29" rx="136" ry="50" fill="url(#highlight)"/>
+    <use href="#body" fill="url(#grain)" opacity=".115"/>
+    <use href="#body" fill="none" stroke="url(#rim)" stroke-width="20" opacity=".35"/>
+    <use href="#body" fill="none" stroke="url(#rim)" stroke-width="8"/>
+  </g>
+  <g fill="none" stroke="#ffda99" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M292 95Q302 89 309 70C317 49 346 52 347 74L344 82L336 75L347 74M337 83Q334 112 308 99L292 95ZM329 102L326 94"/>
+    <circle cx="334" cy="68" r="1.5"/>
+  </g>
 </svg>

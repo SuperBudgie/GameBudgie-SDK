@@ -1,121 +1,199 @@
-import { ACTION_IDS, type InputConfig, type PadInput } from "./protocol.js";
 import { direction } from "./input/direction.js";
+import { ACTION_BINDINGS, ACTION_IDS, type InputConfig, type PadInput } from "./protocol.js";
 import type { Messages } from "./i18n.js";
 
-/** Desktop input surface. Pointer capture keeps release paired with the owning control. */
+interface PadHost {
+  send(input: PadInput): void;
+  menu(): void;
+  togglePlayback(): void;
+  signal: AbortSignal;
+}
+
+function button(text: string): HTMLButtonElement {
+  const key = document.createElement("button");
+  key.type = "button";
+  key.textContent = text;
+  return key;
+}
+
+/** Desktop controls for the current game session and its keyboard legend. */
 export class Controller {
   /** Persistent controls section below the game. */
   readonly root = document.createElement("section");
   private readonly heading = document.createElement("h3");
-  private readonly move = document.createElement("div");
-  private readonly labels: HTMLElement[] = [];
-  private readonly buttons: HTMLButtonElement[] = [];
-  private readonly releases = new Set<() => void>();
+  private readonly movement = document.createElement("span");
+  private readonly select = button("Select");
+  private readonly start = button("Start");
+  private readonly controls = document.createElement("div");
+  private readonly labels: { face: HTMLButtonElement; label: HTMLElement }[] = [];
+  private readonly held = new Map<HTMLElement, () => void>();
 
-  /** Bind controls once so locale and audio changes preserve pointer ownership. */
-  constructor(input: InputConfig, send: (value: PadInput) => void, signal: AbortSignal) {
+  /**
+   * Build the pad once so changing language preserves any held controls.
+   * @param input - Validated movement mode and contiguous action slots.
+   * @param host - Session commands and the lifetime of the owning player.
+   */
+  constructor(
+    input: InputConfig,
+    private readonly host: PadHost,
+  ) {
     this.root.className = "controller";
     this.root.hidden = !input.movement && !input.actions?.length;
     const pad = document.createElement("div");
     pad.className = "pad";
+    // Physical positions stay fixed when the legend reads right to left.
     pad.dir = "ltr";
+    const system = document.createElement("div");
+    system.className = "pad-system";
+    system.append(this.select, this.start);
+    this.select.onclick = host.menu;
+    this.start.onclick = host.togglePlayback;
+    pad.append(system, this.controls);
     const legend = document.createElement("div");
     legend.className = "legend";
+    this.root.append(this.heading, pad, legend);
+
+    if (input.movement) {
+      this.addMovement(input.movement);
+      const row = document.createElement("div");
+      const keys = document.createElement("kbd");
+      keys.textContent = "WASD / ↑ ← ↓ →";
+      row.append(this.movement, keys);
+      legend.append(row);
+    }
+
     const actions = document.createElement("div");
     actions.className = "pad-actions";
-    this.root.append(this.heading, pad, legend);
-    pad.append(this.move, actions);
-    if (input.movement) {
-      const digital = input.movement === "dpad";
-      this.move.className = digital ? "dpad" : "joystick";
-      this.move.setAttribute("role", "group");
-      const knob = document.createElement("span");
-      if (!digital) this.move.append(knob);
-      this.bind(
-        this.move,
-        (e) => {
-          const value = e ? direction(this.move, e, digital) : { x: 0, y: 0 };
-          knob.style.transform = "translate(" + value.x * 66 + "%," + value.y * 66 + "%)";
-          send(value);
-        },
-        true,
+    this.controls.append(actions);
+    // Empty slots keep the diamond intact without advertising unavailable shortcuts.
+    ACTION_IDS.forEach((id, index) => {
+      const { symbol, key } = ACTION_BINDINGS[id];
+      const face = button(symbol);
+      face.dataset.action = id;
+      actions.append(face);
+      if (!input.actions?.[index]) {
+        face.disabled = true;
+        return;
+      }
+      this.bindPress(
+        face,
+        () => host.send({ action: id, down: true, cancelled: false }),
+        (cancelled) => host.send({ action: id, down: false, cancelled }),
       );
-    }
-    input.actions?.forEach((_, i) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      const symbol = String.fromCharCode(65 + i);
-      button.textContent = symbol;
-      actions.append(button);
-      this.buttons.push(button);
-      this.bind(button, (e, cancelled) => send({ action: ACTION_IDS[i]!, down: !!e, cancelled }), false);
+      // Keyboard and assistive activation produce a click without a pointer sequence.
+      face.onclick = (event) => {
+        if (event.detail || this.held.has(face) || this.controls.inert) return;
+        host.send({ action: id, down: true, cancelled: false });
+        host.send({ action: id, down: false, cancelled: false });
+      };
       const row = document.createElement("div");
       const badge = document.createElement("b");
+      badge.dataset.action = id;
       badge.textContent = symbol;
       const label = document.createElement("span");
-      this.labels.push(label);
-      const key = document.createElement("kbd");
-      key.textContent = ["Space", "Shift", "J", "E"][i]!;
-      row.append(badge, label, key);
+      this.labels.push({ face, label });
+      const shortcut = document.createElement("kbd");
+      shortcut.textContent = key;
+      row.append(badge, label, shortcut);
       legend.append(row);
     });
-    window.addEventListener("blur", () => this.reset(), { signal });
-    signal.addEventListener("abort", () => this.reset(), { once: true });
+    window.addEventListener("blur", () => this.reset(), { signal: host.signal });
+    host.signal.addEventListener("abort", () => this.reset(), { once: true });
   }
-  private bind(
-    el: HTMLElement,
-    update: (e: PointerEvent | undefined, cancelled: boolean) => void,
-    drag: boolean,
-  ) {
-    let owner: number | undefined;
-    const release = (cancelled: boolean) => {
-      if (owner === undefined) return;
-      const id = owner;
-      owner = undefined;
-      if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
-      el.classList.remove("held");
-      update(undefined, cancelled);
+
+  private addMovement(mode: NonNullable<InputConfig["movement"]>): void {
+    const move = document.createElement("div");
+    move.className = mode;
+    const knob = document.createElement("span");
+    if (mode === "joystick") move.append(knob);
+    this.controls.append(move);
+    const steer = (event: PointerEvent) => {
+      const vector = direction(move, event, mode === "dpad");
+      knob.style.translate = vector.x * 40 + "% " + vector.y * 40 + "%";
+      this.host.send(vector);
     };
-    this.releases.add(() => release(true));
-    el.onpointerdown = (e) => {
-      if (owner !== undefined || e.button !== 0) return;
-      e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      owner = e.pointerId;
-      el.classList.add("held");
-      update(e, false);
-    };
-    el.onpointermove = (e) => {
-      if (drag && e.pointerId === owner) update(e, false);
-    };
-    el.onpointerup = (e) => {
-      if (e.pointerId === owner) release(false);
-    };
-    el.onlostpointercapture = el.onpointercancel = (e) => {
-      if (e.pointerId === owner) release(true);
-    };
-    if (el instanceof HTMLButtonElement)
-      el.onclick = (e) => {
-        // Keyboard and assistive activation generate a click without a pointer press.
-        if (!e.detail && owner === undefined) {
-          update(e as PointerEvent, false);
-          update(undefined, false);
-        }
+    this.bindPress(
+      move,
+      steer,
+      () => {
+        knob.style.translate = "";
+        this.host.send({ x: 0, y: 0 });
+      },
+      steer,
+    );
+  }
+
+  private bindPress(
+    element: HTMLElement,
+    press: (event: PointerEvent) => void,
+    release: (cancelled: boolean) => void,
+    drag?: (event: PointerEvent) => void,
+  ): void {
+    element.onpointerdown = (event) => {
+      if (event.button !== 0 || this.held.has(element) || this.controls.inert) return;
+      // Keep keyboard focus in the game and receive release even outside the pad.
+      event.preventDefault();
+      const { pointerId } = event;
+      element.setPointerCapture(pointerId);
+      element.classList.add("pressed");
+      // Each press owns its listeners. Abort them together before releasing capture,
+      // which may itself dispatch lostpointercapture.
+      const gesture = new AbortController();
+      const { signal } = gesture;
+      const finish = (cancelled: boolean) => {
+        gesture.abort();
+        this.held.delete(element);
+        if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+        element.classList.remove("pressed");
+        release(cancelled);
       };
+      this.held.set(element, () => finish(true));
+      if (drag) {
+        element.addEventListener(
+          "pointermove",
+          (move) => {
+            if (move.pointerId === pointerId) drag(move);
+          },
+          { signal },
+        );
+      }
+      const end = (event: PointerEvent) => {
+        if (event.pointerId === pointerId) finish(event.type !== "pointerup");
+      };
+      element.addEventListener("pointerup", end, { signal });
+      element.addEventListener("pointercancel", end, { signal });
+      element.addEventListener("lostpointercapture", end, { signal });
+      press(event);
+    };
   }
-  /** Discard held controls before a session or visibility change. */
-  reset() {
-    for (const release of this.releases) release();
+
+  /** Cancel held input before the player disconnects the current frame. */
+  reset(): void {
+    for (const cancel of this.held.values()) cancel();
   }
-  /** Update localized labels without rebuilding controls. */
-  update(input: InputConfig, m: Messages, enabled: boolean) {
-    this.heading.textContent = m.controls;
-    this.move.setAttribute("aria-label", m.movement);
-    this.root.inert = !enabled;
-    if (!enabled) this.reset();
-    input.actions?.forEach((name, i) => {
-      this.labels[i]!.textContent = name;
-      this.buttons[i]!.setAttribute("aria-label", name);
+
+  /**
+   * Suspend gameplay controls independently of the player commands.
+   * @param state - Current frame readiness, playback and preview flags.
+   * @param messages - Localized descriptions of the system buttons.
+   */
+  setState(state: { ready: boolean; paused: boolean; preview: boolean }, messages: Messages): void {
+    const { ready, paused, preview } = state;
+    this.controls.inert = !ready || paused || preview;
+    if (this.controls.inert) this.reset();
+    this.start.disabled = this.select.disabled = !ready && !preview;
+    this.start.title = preview ? messages.playGame : paused ? messages.resume : messages.pause;
+    this.select.title = messages.menu;
+  }
+
+  /** Refresh localized names without changing the physical button symbols. */
+  update(input: InputConfig, messages: Messages): void {
+    this.heading.textContent = messages.controls;
+    this.movement.textContent = messages.movement;
+    this.labels.forEach(({ face, label }, index) => {
+      const name = input.actions?.[index] ?? "";
+      label.textContent = name;
+      face.setAttribute("aria-label", name);
     });
   }
 }

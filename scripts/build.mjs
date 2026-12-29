@@ -1,5 +1,6 @@
+import { generate, parse } from "css-tree";
 import { build } from "esbuild";
-import { chmod, cp, rm, mkdir, writeFile, glob } from "node:fs/promises";
+import { chmod, readFile, cp, rm, mkdir, writeFile, glob } from "node:fs/promises";
 import { dirname, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 
@@ -45,11 +46,32 @@ async function buildStyles() {
     entryPoints: ["src/assets/styles/*.css"],
     outdir,
     bundle: true,
-    loader: { ".svg": "dataurl", ".webp": "dataurl" },
+    loader: { ".svg": "dataurl", ".webp": "dataurl", ".woff2": "dataurl" },
     write: false,
   });
   await mkdir(outdir, { recursive: true });
   for (const file of outputFiles) {
-    await writeFile(file.path + ".js", "export default " + JSON.stringify(file.text) + ";\n");
+    // Browsers can ignore @font-face inside a shadow root. Register fonts in the
+    // document while keeping all player selectors scoped to the shadow tree.
+    const sheet = parse(file.text);
+    const faces = [];
+    sheet.children.forEach((node, item, list) => {
+      if (node.type === "Atrule" && node.name === "font-face") {
+        faces.push(generate(node));
+        list.remove(item);
+      }
+    });
+    if (faces.length) {
+      const license = await readFile(
+        new URL(import.meta.resolve("@fontsource-variable/nunito/LICENSE")),
+        "utf8",
+      );
+      faces.unshift("/* " + license + " */");
+    }
+    const moduleLines = [
+      "export const fontFaces = " + JSON.stringify(faces.join("\n")) + ";",
+      "export default " + JSON.stringify(generate(sheet)) + ";",
+    ];
+    await writeFile(file.path + ".js", moduleLines.join("\n") + "\n");
   }
 }

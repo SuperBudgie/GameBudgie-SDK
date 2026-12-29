@@ -55,9 +55,32 @@ test("menu keeps audio and lifecycle separate from the persistent share action",
   expect(await page.evaluate(() => window.closedPlayer)).toBe(true);
 });
 
+test("desktop shell fits the stage above the fold with square corners", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile-chromium");
+  await page.goto("http://127.0.0.1:4173/");
+  const shell = page.locator(".shell");
+  await expect(shell).toHaveCSS("border-top-left-radius", "0px");
+  await expect(page.locator(".title")).toHaveCSS("color", "rgb(255, 255, 255)");
+  const language = page.getByRole("combobox");
+  await expect(language).toHaveCSS("background-image", /data:image\/svg/);
+  await expect(language).toHaveCSS("border-top-width", "2px");
+  for (const [width, height] of [
+    [1280, 720],
+    [1440, 900],
+    [1920, 1080],
+    [2560, 1440],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const stage = await page.locator(".stage").boundingBox();
+    expect(stage.width).toBeGreaterThanOrEqual(Math.min(width * 0.89, 1596));
+    expect(stage.width / stage.height).toBeCloseTo(16 / 9, 2);
+    expect(stage.y + stage.height).toBeLessThanOrEqual(height);
+  }
+});
+
 for (const movement of ["dpad", "joystick"]) {
   test(
-    "manifest " + movement + " sends press, movement and release through the game session",
+    "manifest " + movement + " maps to desktop shortcuts and mobile touch controls",
     async ({ page }, info) => {
       await page.route("**/game/game.json", async (route) => {
         const response = await route.fetch();
@@ -84,6 +107,26 @@ for (const movement of ["dpad", "joystick"]) {
       await expect(control).toBeVisible();
       if (mobile) await expect(frame.locator(".move.dpad")).toHaveCount(movement === "dpad" ? 1 : 0);
       const read = () => frame.locator("body").evaluate(() => window.game.input.readFrame());
+      if (!mobile) {
+        await expect(pad.locator(".pad-actions button")).toHaveCount(4);
+        const start = pad.getByRole("button", { name: "Start" });
+        await pad.getByRole("button", { name: "Select" }).click();
+        await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "true");
+        await start.click();
+        await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "false");
+        await expect(pad).toContainText("WASD");
+        await expect(pad).toContainText("Boost");
+        await expect(pad).toContainText("Space");
+        await frame.locator("#scene").click();
+        await page.keyboard.down("ArrowRight");
+        await expect.poll(async () => (await read()).movement.x).toBe(1);
+        await page.keyboard.up("ArrowRight");
+        await expect.poll(async () => (await read()).movement.x).toBe(0);
+        await page.keyboard.down("Space");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+        await page.keyboard.up("Space");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
+      }
       await control.scrollIntoViewIfNeeded();
       const rect = await control.boundingBox();
       await page.mouse.move(rect.x + rect.width * 0.85, rect.y + rect.height * 0.65);
@@ -96,12 +139,104 @@ for (const movement of ["dpad", "joystick"]) {
       await expect.poll(async () => (await read()).movement).toEqual({ x: 0, y: 0 });
       const boost = mobile
         ? frame.locator("[data-action=action1]")
-        : pad.getByRole("button", { name: "Boost" });
+        : pad.locator("button[data-action=action1]");
       await boost.hover();
       await page.mouse.down();
       await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+      if (!mobile) await expect(boost).toHaveClass(/pressed/);
+      await page.mouse.move(5, 5);
       await page.mouse.up();
       await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
+      if (mobile) return;
+
+      // A lost window or paused session can swallow the matching pointerup.
+      for (const interrupt of ["blur", "pause"]) {
+        await boost.hover();
+        await page.mouse.down();
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+        const start = pad.getByRole("button", { name: "Start" });
+        if (interrupt === "blur") await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+        else await start.evaluate((key) => key.click());
+        await expect(boost).not.toHaveClass(/pressed/);
+        await page.mouse.up();
+        if (interrupt === "pause") await start.click();
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
+      }
     },
   );
 }
+
+test("the header loads its bundled wordmark and the diamond and touch arc share action symbols", async ({
+  page,
+}, info) => {
+  const mobile = info.project.name === "mobile-chromium";
+  let count = 0;
+  await page.route("**/game/game.json", async (route) => {
+    const response = await route.fetch();
+    const manifest = await response.json();
+    delete manifest.translations;
+    manifest.input.actions = ["Boost", "Jump", "Grab", "Fire"].slice(0, count);
+    await route.fulfill({ response, json: manifest });
+  });
+  for (; count <= 4; count++) {
+    await page.goto("http://127.0.0.1:4173/");
+    const pad = page.locator(".pad-actions");
+    const slots = mobile ? page.frameLocator("iframe").locator(".actions button") : pad.locator("button");
+    await expect(page.locator(".menu")).toBeEnabled();
+    await expect(slots).toHaveCount(mobile ? count : 4);
+    await expect(slots).toHaveText(["A", "X", "Y", "B"].slice(0, mobile ? count : 4));
+    const centers = await slots.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2, width };
+      }),
+    );
+    if (centers.length === 4) {
+      const [a, x, y, b] = centers;
+      expect(x.x).toBeLessThan(a.x);
+      expect(y.y).toBeLessThan(a.y);
+      if (mobile) {
+        expect(a.width).toBeGreaterThan(x.width);
+        expect(x.y).toBeCloseTo(a.y, 0);
+        expect(y.x).toBeLessThan(a.x);
+        expect(b.x).toBeCloseTo(a.x, 0);
+        expect(b.y).toBeLessThan(y.y);
+      } else {
+        // Firefox can round fractional edges differently across the diamond.
+        const widths = centers.map((button) => button.width);
+        expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.5);
+        expect(y.x).toBeCloseTo(a.x, 0);
+        expect(x.y).toBeCloseTo(b.y, 0);
+        expect(b.x).toBeGreaterThan(a.x);
+      }
+    }
+    if (mobile) continue;
+    await expect(pad.locator("button:disabled")).toHaveCount(4 - count);
+    const legend = page.locator(".legend");
+    await expect(legend.locator("b")).toHaveCount(count);
+    await expect(legend.locator("kbd")).toHaveText(
+      ["WASD / ↑ ← ↓ →", "Space", "J", "K", "Shift"].slice(0, count + 1),
+    );
+    const boxes = await pad
+      .locator("button")
+      .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().toJSON()));
+    for (const [index, box] of boxes.entries()) {
+      expect(box.width).toBeGreaterThan(20);
+      for (const other of boxes.slice(index + 1)) {
+        const dx = box.x + box.width / 2 - (other.x + other.width / 2);
+        const dy = box.y + box.height / 2 - (other.y + other.height / 2);
+        expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual((box.width + other.width) / 2);
+      }
+    }
+  }
+  if (mobile) return;
+  const brand = page.locator(".brand");
+  await expect(brand).toHaveCSS("font-weight", "1000");
+  await expect(brand.locator("b")).toHaveCSS("color", "rgb(54, 186, 255)");
+  expect(
+    await brand.evaluate(async (el) => {
+      const faces = await document.fonts.load('1000 26px "GameBudgie Nunito"');
+      return faces.length > 0 && getComputedStyle(el, "::before").transform === "none";
+    }),
+  ).toBe(true);
+});

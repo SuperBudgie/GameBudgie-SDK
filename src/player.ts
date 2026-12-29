@@ -1,6 +1,6 @@
 import { Controller } from "./controller.js";
 import { GamePreview } from "./preview.js";
-import stylesheet from "./assets/styles/player.css.js";
+import stylesheet, { fontFaces } from "./assets/styles/player.css.js";
 import { isGameShare, prepareShare, executeShare, type SharePlan, type GameShare } from "./share.js";
 import {
   isGameFailure,
@@ -14,7 +14,25 @@ import {
   type HostState,
 } from "./protocol.js";
 import { ShareRequests } from "./share-dialog.js";
-import { localeChain, localizedGame, messagesFor, normalizeLocale, textDirection } from "./i18n.js";
+import {
+  type Messages,
+  localeChain,
+  localizedGame,
+  messagesFor,
+  normalizeLocale,
+  textDirection,
+} from "./i18n.js";
+
+/** Build the same left-to-right wordmark for the toolbar and missing-media fallback. */
+function createWordmark(): HTMLSpanElement {
+  const brand = document.createElement("span");
+  brand.className = "brand";
+  brand.dir = "ltr";
+  const suffix = document.createElement("b");
+  suffix.textContent = "Budgie";
+  brand.append("Game", suffix);
+  return brand;
+}
 
 /** Mount point, game location and initial player preferences. */
 export interface PlayerOptions {
@@ -98,16 +116,18 @@ export class GamePlayer extends EventTarget {
   private hidden = document.hidden;
   private ready = false;
   private active = false;
+  private failed = false;
+  private timer?: ReturnType<typeof setTimeout>;
+
   /** Last reported effective play state. */
   get playing() {
     return this.active;
   }
-  private failed = false;
-  private timer?: ReturnType<typeof setTimeout>;
 
   /**
    * Mount the player and begin the first game session.
    *
+   * @param options - Host element, manifest, game location and initial preferences.
    * @throws An error for invalid metadata, an unsupported base URL or a same-origin game without explicit trust.
    */
   constructor(private readonly options: PlayerOptions) {
@@ -135,13 +155,12 @@ export class GamePlayer extends EventTarget {
       });
       if (navigator.canShare({ files: [file] })) this.shareFile = file;
     }
-    this.controller = new Controller(
-      options.manifest.input ?? {},
-      (input) => {
-        if (this.ready && !this.preview && !this.state.paused) this.send("pad", input);
-      },
-      this.abort.signal,
-    );
+    this.controller = new Controller(options.manifest.input ?? {}, {
+      signal: this.abort.signal,
+      send: (input) => this.send("pad", input),
+      menu: () => this.toggleMenu(),
+      togglePlayback: () => (this.preview ? this.play() : this.togglePauseMenu()),
+    });
     this.preview = this.createPreview();
     this.mount();
     this.bindSession(this.abort.signal);
@@ -164,13 +183,14 @@ export class GamePlayer extends EventTarget {
       const path = manifest[key];
       return path ? new URL(path, base).href : undefined;
     };
-    return new GamePreview(
-      media("cover"),
-      media("video"),
-      () => this.play(),
-      this.state.audio,
-      (value) => this.setAudio(value),
-    );
+    return new GamePreview({
+      fallback: createWordmark(),
+      cover: media("cover"),
+      clip: media("video"),
+      onPlay: () => this.play(),
+      audio: this.state.audio,
+      setAudio: (value) => this.setAudio(value),
+    });
   }
 
   /** Exit fullscreen in place or let the host close the shell. */
@@ -186,6 +206,13 @@ export class GamePlayer extends EventTarget {
 
   private mount(): void {
     const { root, manifest } = this.options;
+    // Font faces need document scope to resolve inside the player's shadow root.
+    if (!document.head.querySelector("style[data-gamebudgie-wordmark]")) {
+      const font = document.createElement("style");
+      font.dataset.gamebudgieWordmark = "";
+      font.textContent = fontFaces;
+      document.head.append(font);
+    }
     const shadow = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = stylesheet;
@@ -206,11 +233,7 @@ export class GamePlayer extends EventTarget {
     this.volume.min = "0";
     this.volume.max = "100";
     this.volume.step = "1";
-    const brand = document.createElement("span");
-    brand.className = "brand";
-    const suffix = document.createElement("b");
-    suffix.textContent = "Budgie";
-    brand.append("Game", suffix);
+    const brand = createWordmark();
     const tools = this.tools;
     tools.className = "tools";
     this.closeButton.className = "close";
@@ -277,6 +300,22 @@ export class GamePlayer extends EventTarget {
     );
   }
 
+  private handleShareRequest(port: MessagePort | undefined, payload: unknown): void {
+    if (!port) return;
+    if (!this.ready || this.preview || this.options.allowGameSharing === false || !isGameShare(payload)) {
+      port.postMessage("unavailable");
+      port.close();
+      return;
+    }
+
+    // The host may fall back to a link. Preview only what the selected method can send.
+    const plan = this.prepare(payload);
+    const imageOmitted = !!payload.image && !plan?.data.files?.[0]?.type.startsWith("image/");
+    this.shares.request(port, this.shell, messagesFor(this.state.locale), plan, imageOmitted, (selected) =>
+      this.share(selected),
+    );
+  }
+
   private receive(e: MessageEvent) {
     if (!isEnvelope(e.data, this.session)) return;
     if (this.failed || this.abort.signal.aborted) return;
@@ -286,28 +325,7 @@ export class GamePlayer extends EventTarget {
       return;
     }
     if (e.data.type === "share") {
-      const port = e.ports[0];
-      if (!port) return;
-      if (
-        !this.ready ||
-        this.preview ||
-        this.options.allowGameSharing === false ||
-        !isGameShare(e.data.payload)
-      ) {
-        port.postMessage("unavailable");
-        port.close();
-      } else {
-        const content = e.data.payload;
-        const plan = this.prepare(content);
-        this.shares.request(
-          port,
-          this.shell,
-          messagesFor(this.state.locale),
-          plan,
-          !!content.image && !plan?.data.files?.[0]?.type.startsWith("image/"),
-          (selected) => this.share(selected),
-        );
-      }
+      this.handleShareRequest(e.ports[0], e.data.payload);
       return;
     }
     if (e.data.type === "failure") {
@@ -348,13 +366,15 @@ export class GamePlayer extends EventTarget {
     this.menuPaused = this.userPaused;
   }
 
+  private toggleMenu(): void {
+    if (this.preview) {
+      this.previewMenu = !this.previewMenu;
+      this.render();
+    } else this.togglePauseMenu();
+  }
+
   private bindToolbar(signal: AbortSignal): void {
-    this.menu.onclick = () => {
-      if (this.preview) {
-        this.previewMenu = !this.previewMenu;
-        this.render();
-      } else this.togglePauseMenu();
-    };
+    this.menu.onclick = () => this.toggleMenu();
     this.pauseButton.onclick = () => this.play();
     // Wait for click so the gesture that dismisses the overlay cannot hit the game.
     document.addEventListener(
@@ -364,6 +384,7 @@ export class GamePlayer extends EventTarget {
         const path = event.composedPath();
         if (
           path.includes(this.tools) ||
+          path.includes(this.controller.root) ||
           path.includes(this.menu) ||
           path.includes(this.closeButton) ||
           path.includes(this.fullscreenButton) ||
@@ -545,6 +566,7 @@ export class GamePlayer extends EventTarget {
     if (this.abort.signal.aborted) return;
     this.clearToast();
     this.shares.cancel();
+    this.controller.reset();
     const closing = this.closeFrame();
     this.connected = false;
     this.setPlaying(false);
@@ -607,31 +629,37 @@ export class GamePlayer extends EventTarget {
 
   private render(): void {
     if (this.failed && this.preview) this.dismissPreview();
-    const m = messagesFor(this.state.locale);
+    const messages = messagesFor(this.state.locale);
     this.shell.lang = this.state.locale;
     this.shell.dir = textDirection(this.state.locale);
     const metadata = localizedGame(this.options.manifest, this.state.locale);
     this.title.textContent = metadata.title;
     this.description.textContent = metadata.description;
-    this.language.setAttribute("aria-label", m.language);
+    this.language.setAttribute("aria-label", messages.language);
     this.language.value =
       localeChain(this.state.locale).find((tag) =>
         Array.from(this.language.options).some((option) => option.value === tag),
       ) ?? "en";
-    this.controller.update(
-      metadata.input,
-      m,
-      this.ready && !this.preview && !this.state.paused && document.fullscreenElement !== this.host,
+    this.controller.update(metadata.input, messages);
+    this.controller.setState(
+      { ready: this.ready, paused: this.state.paused, preview: !!this.preview },
+      messages,
     );
 
+    // The preloaded frame must not capture input behind the preview or pause menu.
+    this.iframe.title = metadata.title;
     this.iframe.inert = !!this.preview || this.userPaused;
-    this.preview?.update(m);
+    this.preview?.update(messages);
+    this.renderToolbar(messages);
+    this.renderStatus(messages);
+  }
+
+  private renderToolbar(messages: Messages): void {
     const fullscreen = document.fullscreenElement === this.host;
     this.closeButton.hidden = !fullscreen && !this.options.onClose;
-    this.closeButton.textContent = fullscreen ? m.exitFullscreen : m.close;
+    this.closeButton.textContent = fullscreen ? messages.exitFullscreen : messages.close;
     this.fullscreenButton.hidden = fullscreen;
-    this.iframe.title = metadata.title;
-    this.menu.textContent = m.menu;
+    this.menu.textContent = messages.menu;
     this.menu.disabled = !this.preview && !this.ready;
     this.tools.hidden = this.preview ? !this.previewMenu : !this.userPaused && !this.failed;
     this.menu.setAttribute("aria-expanded", String(!this.tools.hidden));
@@ -640,23 +668,28 @@ export class GamePlayer extends EventTarget {
     this.pauseButton.className = "resume";
     this.muteButton.className = this.state.audio.muted ? "muted" : "sound";
     this.fullscreenButton.className = "expand";
-    this.pauseButton.textContent = m.resume;
-    this.restartButton.textContent = m.restart;
-    this.muteButton.textContent = this.state.audio.muted ? m.unmute : m.mute;
+    this.pauseButton.textContent = messages.resume;
+    this.restartButton.textContent = messages.restart;
+    this.muteButton.textContent = this.state.audio.muted ? messages.unmute : messages.mute;
     this.muteButton.setAttribute("aria-pressed", String(this.state.audio.muted));
     this.volume.disabled = this.state.audio.muted;
     this.volume.value = String(Math.round(this.state.audio.volume * 100));
-    this.volume.setAttribute("aria-label", m.volume);
-    this.fullscreenButton.textContent = m.fullscreen;
+    this.volume.setAttribute("aria-label", messages.volume);
+    this.fullscreenButton.textContent = messages.fullscreen;
     this.fullscreenButton.setAttribute("aria-pressed", String(fullscreen));
     this.fullscreenButton.disabled = !document.fullscreenEnabled;
     this.shareButton.hidden = location.protocol === "file:" && !this.shareFile;
-    this.shareButton.textContent = m.share;
-    this.cameraButton.textContent = m.cameraJoystick;
+    this.shareButton.textContent = messages.share;
+    this.cameraButton.textContent = messages.cameraJoystick;
     this.cameraButton.setAttribute(
       "aria-pressed",
       String(this.state.cameraJoystick ?? this.options.manifest.input?.camera?.showJoystick ?? false),
     );
+    this.pauseButton.disabled = !this.ready;
+    for (const button of this.bar.querySelectorAll("button")) button.title = button.textContent ?? "";
+  }
+
+  private renderStatus(messages: Messages): void {
     this.status.hidden = !!this.preview || (this.ready && !this.userPaused);
     const paused = !this.preview && this.ready && this.userPaused && !this.failed;
     this.status.classList.toggle("paused", paused);
@@ -665,13 +698,11 @@ export class GamePlayer extends EventTarget {
       const name = document.createElement("strong");
       name.textContent = this.title.textContent;
       const state = document.createElement("span");
-      state.textContent = m.paused;
+      state.textContent = messages.paused;
       this.status.replaceChildren(name, state);
     } else {
-      this.status.textContent = this.failed ? m.error : m.loading;
+      this.status.textContent = this.failed ? messages.error : messages.loading;
     }
-    this.pauseButton.disabled = !this.ready;
-    for (const button of this.bar.querySelectorAll("button")) button.title = button.textContent ?? "";
   }
 
   private closeFrame(): Promise<void> | undefined {
@@ -686,6 +717,7 @@ export class GamePlayer extends EventTarget {
       return;
     }
     const session = this.session;
+    // Let the frame run onDispose before removal. An unresponsive game must not block restart.
     this.closing = new Promise<void>((resolve) => {
       const { port1, port2 } = new MessageChannel();
       const finish = () => {
