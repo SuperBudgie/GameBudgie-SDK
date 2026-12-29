@@ -1,3 +1,4 @@
+import { actionBindings } from "./action-bindings.js";
 import { ACTION_IDS, type InputConfig } from "./protocol.js";
 import type { Messages } from "./i18n.js";
 
@@ -21,7 +22,6 @@ export class Controller {
     legend.className = "legend";
     const actions = document.createElement("div");
     actions.className = "pad-actions";
-    actions.classList.toggle("single", input.actions?.length === 1);
     this.root.append(this.heading, pad, legend);
     if (input.movement) {
       const move = document.createElement("div");
@@ -37,7 +37,7 @@ export class Controller {
     pad.append(actions);
     ACTION_IDS.forEach((id, i) => {
       const button = document.createElement("b");
-      const symbol = String.fromCharCode(65 + i);
+      const symbol = actionBindings[i]!.symbol;
       button.textContent = symbol;
       button.dataset.action = id;
       actions.append(button);
@@ -48,10 +48,11 @@ export class Controller {
       const row = document.createElement("div");
       const badge = document.createElement("b");
       badge.textContent = symbol;
+      badge.dataset.action = id;
       const label = document.createElement("span");
       this.labels.push(label);
       const key = document.createElement("kbd");
-      key.textContent = ["Space", "Shift", "J", "E"][i]!;
+      key.textContent = actionBindings[i]!.key;
       row.append(badge, label, key);
       legend.append(row);
     });

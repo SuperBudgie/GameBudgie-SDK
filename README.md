@@ -104,7 +104,7 @@ Guide the puffin to three stars, jump to reach the floating star, then approach 
 | Orbit | Drag the scene | Drag or enable the camera joystick |
 | Zoom | Mouse wheel | Pinch |
 | Jump | Space | Jump |
-| Light the beacon | Shift | Light |
+| Light the beacon | J | Light |
 
 Starfall Cay and 3D Parking Challenge share the pinned Three.js development dependency. The preparation script copies the browser modules and MIT license into each example. Starfall generates its meshes locally, so the built game needs no CDN and the SDK has no runtime dependency on Three.js.
 
@@ -166,7 +166,7 @@ The example assumes your engine implements the methods shown. Mount a positioned
 }
 ```
 
-Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. The desktop guide and touch overlay share a two-by-two layout. The top row is D and B, and the bottom row is C and A. A is the primary action (action1). Unassigned slots are dimmed in the illustration and omitted from the shortcut list and touch overlay.
+Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. The desktop guide shows four equal buttons in a diamond. On touch screens, X, Y and B form an arc around the larger A button. Unused slots are dimmed on desktop and omitted from the shortcut list and touch controls.
 
 ### Standard desktop and mobile input
 
@@ -175,13 +175,15 @@ Game code reads `game.input.readFrame()` once per simulation update. Keyboard an
 | Logical control | Desktop keyboard | Mobile |
 | --- | --- | --- |
 | Move | WASD or arrow keys | Left joystick or D-pad |
-| action1 | Space | Primary action |
-| action2 | Left or right Shift | Second action |
-| action3 | J | Third action |
-| action4 | E | Fourth action |
+| action1 (A, bottom) | Space | Primary action |
+| action2 (X, left) | J | Second action |
+| action3 (Y, top) | K | Third action |
+| action4 (B, right) | Left or right Shift | Fourth action |
 | Camera | Mouse drag / wheel | Scene gestures or optional camera stick |
 
 Only declared movement and action slots are bound. Joystick movement is normalized; D-pad movement is cardinal, with horizontal priority for equal input. Direction aliases do not increase movement strength. Multiple physical sources holding one action do not generate duplicate press edges. Keyboard input is game-focused and is cancelled on pause or focus loss. Focused on-screen buttons also support Space/Enter for accessibility. Escape is a player pause shortcut, not a game action.
+
+Set `input.mouseActions` to `true` to bind left click to X and right click to Y on the scene. Only declared actions are mapped. This replaces left-button camera dragging for mouse users. Leave it off for object picking or mouse camera gestures. Touch gestures and keyboard controls remain available.
 
 Use native pointer events for direct object selection, drag or puzzle taps. Do not register independent gameplay WASD, arrow, or action-key handling for the same logical controls.
 

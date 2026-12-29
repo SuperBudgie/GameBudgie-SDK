@@ -8,7 +8,6 @@ export const messages = {
     won: "Beacon lit!",
     replay: "Play again",
     space: "Space",
-    shift: "Shift",
     unavailable: "Starfall Cay requires WebGL 2. Enable hardware acceleration or try another browser.",
   },
   es: {
@@ -19,7 +18,6 @@ export const messages = {
     won: "¡Faro encendido!",
     replay: "Jugar de nuevo",
     space: "Espacio",
-    shift: "Mayús",
     unavailable: "Cayo Estelar requiere WebGL 2. Activa la aceleración gráfica o prueba otro navegador.",
   },
   "zh-Hans": {
@@ -30,7 +28,6 @@ export const messages = {
     won: "灯塔已点亮！",
     replay: "再玩一次",
     space: "空格键",
-    shift: "Shift",
     unavailable: "星落岛需要 WebGL 2。请启用硬件加速或换用其他浏览器。",
   },
 };

@@ -4,6 +4,11 @@ import { isPadInput, validateInput, validateManifest, isAudioState } from "../di
 import { InputState } from "../dist/input/state.js";
 import { localizedGame, messagesFor, registerMessages, textDirection } from "../dist/i18n.js";
 
+test("mouse actions require explicit boolean configuration", () => {
+  assert.doesNotThrow(() => validateInput({ mouseActions: true, actions: ["Jump", "Fire"] }));
+  assert.throws(() => validateInput({ mouseActions: "false" }), /mouseActions/);
+});
+
 test("action labels are contiguous and limited to four", () => {
   for (const actions of [[], ["Jump"], ["Jump", "Dash", "Fire", "Use"]])
     assert.doesNotThrow(() => validateInput({ actions }));

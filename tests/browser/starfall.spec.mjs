@@ -102,7 +102,7 @@ test("Starfall collects stars, lights the beacon once and replays", async ({ pag
   await expect(score).toHaveText("★ 3 / 3");
   await hold("ArrowLeft", 7);
   await hold("ArrowUp", 8);
-  await hold("Shift", 2);
+  await hold("j", 2);
   await expect(game.locator("dialog")).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => window.wins))

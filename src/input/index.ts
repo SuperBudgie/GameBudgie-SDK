@@ -1,3 +1,4 @@
+import { actionBindings } from "../action-bindings.js";
 import { direction } from "./direction.js";
 import stylesheet from "../assets/styles/input.css.js";
 import {
@@ -38,7 +39,7 @@ const movementKeys: Record<string, Vector2> = {
   KeyD: { x: 1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
 };
-const actionKeys = ["Space", "ShiftLeft", "KeyJ", "KeyE"];
+
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof Element &&
   !!target.closest("input,textarea,select,button,[contenteditable]:not([contenteditable=false])");
@@ -122,7 +123,64 @@ export class GameInput extends EventTarget {
       this.bindCamera();
     } else this.state.setCameraEnabled(false);
     if (this.config.actions?.length) this.makeActions();
+    if (this.config.mouseActions && (this.config.actions?.length ?? 0) >= 2)
+      this.bindMouseActions(options.scene);
     this.bindFocusAndKeyboard(options.root, this.abort.signal);
+  }
+
+  /** A chorded mouse changes buttons via pointermove until the final release. */
+  private bindMouseActions(scene: HTMLElement): void {
+    const signal = this.abort.signal;
+    const secondary = (this.config.actions?.length ?? 0) >= 3;
+    let owner: number | undefined;
+    const update = (buttons: number, cancelled = false) => {
+      this.state.setAction("action2", "mouse:left", !!(buttons & 1), cancelled);
+      if (secondary) this.state.setAction("action3", "mouse:right", !!(buttons & 2), cancelled);
+    };
+    scene.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (
+          this.suspended ||
+          event.pointerType !== "mouse" ||
+          isEditable(event.target) ||
+          !(event.button === 0 || (secondary && event.button === 2))
+        )
+          return;
+        owner = event.pointerId;
+        capturePointer(scene, owner);
+        update(event.buttons);
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        if (owner === event.pointerId) update(event.buttons);
+      },
+      { signal, capture: true },
+    );
+    const release = (event: PointerEvent) => {
+      if (owner !== event.pointerId) return;
+      owner = undefined;
+      update(0, event.type !== "pointerup");
+    };
+    window.addEventListener("pointerup", release, { signal, capture: true });
+    window.addEventListener("pointercancel", release, { signal, capture: true });
+    scene.addEventListener("lostpointercapture", release, { signal });
+    if (secondary)
+      scene.addEventListener(
+        "contextmenu",
+        (event) => {
+          if (!this.suspended && event.button === 2 && !isEditable(event.target)) event.preventDefault();
+        },
+        { signal },
+      );
+    this.cleanControls.push(() => {
+      const id = owner;
+      owner = undefined;
+      if (id !== undefined && scene.hasPointerCapture(id)) scene.releasePointerCapture(id);
+    });
   }
 
   private bindFocusAndKeyboard(root: HTMLElement, signal: AbortSignal): void {
@@ -194,7 +252,7 @@ export class GameInput extends EventTarget {
     this.cameraStick?.setAttribute("aria-label", m.camera);
     if (labels && labels.length === this.config.actions?.length) {
       this.actionsPanel?.querySelectorAll("button").forEach((button, i) => {
-        button.textContent = labels[i] ?? "";
+        button.setAttribute("aria-label", labels[i] ?? "");
       });
     }
   }
@@ -210,7 +268,8 @@ export class GameInput extends EventTarget {
 
   private keyDown(event: KeyboardEvent): void {
     const movement = this.config.movement && Object.hasOwn(movementKeys, event.code);
-    const index = actionKeys.indexOf(event.code === "ShiftRight" ? "ShiftLeft" : event.code);
+    const code = event.code === "ShiftRight" ? "ShiftLeft" : event.code;
+    const index = actionBindings.findIndex((binding) => binding.code === code);
     const action = index >= 0 && index < (this.config.actions?.length ?? 0) ? ACTION_IDS[index] : undefined;
     if (!movement && !action) return;
     if (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -347,7 +406,8 @@ export class GameInput extends EventTarget {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "action";
-      button.textContent = label;
+      button.textContent = actionBindings[index]!.symbol;
+      button.setAttribute("aria-label", label);
       button.dataset.action = id;
       panel.append(button);
       const active = new Set<number>();
@@ -429,6 +489,8 @@ export class GameInput extends EventTarget {
       (e) => {
         // A new press may reuse an ID whose release was lost on blur.
         this.ignored.delete(e.pointerId);
+        if (e.pointerType === "mouse" && this.config.mouseActions && (this.config.actions?.length ?? 0) >= 2)
+          return;
         if (this.suspended || !this.state.cameraEnabled || e.button !== 0 || isEditable(e.target)) return;
         if (!this.pointers.size) watchReleases();
         this.pointers.set(e.pointerId, {

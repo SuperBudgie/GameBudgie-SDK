@@ -1,5 +1,3 @@
-@import "./shared/actions.css";
-
 /* Player theme and layout */
 :host {
   --player-wordmark: url("../images/wordmark.webp");
@@ -500,7 +498,7 @@ select {
   background: url("../images/pad.webp") center/contain no-repeat;
   position: relative;
   width: 100%;
-  aspect-ratio: 2;
+  aspect-ratio: 16/9;
   filter: drop-shadow(0 7px 5px #130804aa);
   user-select: none;
 }
@@ -509,16 +507,14 @@ select {
 .pad-actions {
   position: absolute;
   left: 26%;
-  top: 46%;
-  width: 30%;
+  top: 38%;
+  width: 21%;
   aspect-ratio: 1;
   translate: -50% -50%;
 }
 .pad-actions {
   left: 74%;
-  display: grid;
-  grid-template: repeat(2, 1fr) / repeat(2, 1fr);
-  place-items: center;
+  width: 24%;
   container-type: inline-size;
 }
 .pad-actions b,
@@ -527,6 +523,16 @@ select {
   place-items: center;
   border-radius: 50%;
   font-weight: 1000;
+  color: #fff7e9;
+  background: linear-gradient(#4b4749, #211e20);
+  border: 1px solid #aba4a1;
+  box-shadow:
+    inset 0 2px 2px #fff2,
+    0 3px 0 #110f12,
+    0 4px 5px #000a;
+}
+.pad-actions b:first-child,
+.legend b[data-action="action1"] {
   color: #411b08;
   background: linear-gradient(#ffe64c, #ffaf00);
   border: 1px solid #ffec80;
@@ -537,33 +543,32 @@ select {
     0 5px 6px #150703;
 }
 .pad-actions b {
-  width: 80%;
+  position: absolute;
+  width: 36%;
   aspect-ratio: 1;
-  font-size: 20cqw;
+  font-size: 21cqw;
   line-height: 1;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
 }
-.pad-actions b:first-child {
-  width: 94%;
+.pad-actions [data-action="action1"] {
+  top: 81%;
+}
+.pad-actions [data-action="action2"] {
+  left: 19%;
+}
+.pad-actions [data-action="action3"] {
+  top: 19%;
+}
+.pad-actions [data-action="action4"] {
+  left: 81%;
 }
 .pad-actions b[data-disabled] {
-  background: linear-gradient(#534644, #302726);
-  color: #aa9590;
-  border-color: #211310;
-  box-shadow:
-    inset 0 2px 2px #ffffff28,
-    0 3px 0 #1b0c09,
-    0 4px 5px #150703;
-}
-/* Match the lone primary action to its shortcut badge. */
-.controller:has(.pad-actions.single) :is(.pad-actions b:first-child, .legend b) {
-  font-size: 0;
-}
-.controller:has(.pad-actions.single) :is(.pad-actions b:first-child, .legend b)::before {
-  content: "";
-  width: 68%;
-  aspect-ratio: 1;
-  background: currentColor;
-  mask: url("../icons/action.svg") center / contain no-repeat;
+  background: #201e20;
+  color: #827e80;
+  border-color: #393739;
+  box-shadow: inset 0 2px 3px #090809;
 }
 .pad .dpad {
   background: url("../icons/dpad.svg") center/contain no-repeat;

@@ -139,7 +139,7 @@ for (const movement of ["dpad", "joystick"]) {
   );
 }
 
-test("the header loads its bundled wordmark and the pad and touch controls share fixed action slots", async ({
+test("the header loads its bundled wordmark and the diamond and touch arc share action symbols", async ({
   page,
 }, info) => {
   const mobile = info.project.name === "mobile-chromium";
@@ -157,25 +157,37 @@ test("the header loads its bundled wordmark and the pad and touch controls share
     const slots = mobile ? page.frameLocator("iframe").locator(".actions button") : pad.locator("b");
     await expect(page.locator(".menu")).toBeEnabled();
     await expect(slots).toHaveCount(mobile ? count : 4);
-    for (const [i, slot] of (await slots.all()).entries()) {
-      await expect(slot).toHaveCSS("grid-row-start", i % 2 === 0 ? "2" : "1");
-      await expect(slot).toHaveCSS("grid-column-start", i < 2 ? "2" : "1");
+    await expect(slots).toHaveText(["A", "X", "Y", "B"].slice(0, mobile ? count : 4));
+    const centers = await slots.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2, width };
+      }),
+    );
+    if (centers.length === 4) {
+      const [a, x, y, b] = centers;
+      expect(x.x).toBeLessThan(a.x);
+      expect(y.y).toBeLessThan(a.y);
+      if (mobile) {
+        expect(a.width).toBeGreaterThan(x.width);
+        expect(x.y).toBeCloseTo(a.y, 0);
+        expect(y.x).toBeLessThan(a.x);
+        expect(b.x).toBeCloseTo(a.x, 0);
+        expect(b.y).toBeLessThan(y.y);
+      } else {
+        expect(centers.every((c) => c.width === a.width)).toBe(true);
+        expect(y.x).toBeCloseTo(a.x, 0);
+        expect(x.y).toBeCloseTo(b.y, 0);
+        expect(b.x).toBeGreaterThan(a.x);
+      }
     }
     if (mobile) continue;
-    await expect(pad).toHaveText("ABCD");
     await expect(pad.locator("[data-disabled]")).toHaveCount(4 - count);
     const legend = page.locator(".legend");
     await expect(legend.locator("b")).toHaveCount(count);
     await expect(legend.locator("kbd")).toHaveText(
-      ["WASD / ↑ ← ↓ →", "Space", "Shift", "J", "E"].slice(0, count + 1),
+      ["WASD / ↑ ← ↓ →", "Space", "J", "K", "Shift"].slice(0, count + 1),
     );
-    if (count === 1) {
-      for (const icon of [pad.locator("b").first(), legend.locator("b")]) {
-        expect(await icon.evaluate((el) => getComputedStyle(el, "::before").maskImage)).toContain(
-          "data:image/svg+xml",
-        );
-      }
-    }
     const boxes = await pad
       .locator("b")
       .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().toJSON()));

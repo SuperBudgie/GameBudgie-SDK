@@ -7,7 +7,8 @@ The first release uses one npm package with independent ESM subpath exports to s
 ## Input contract
 
 - Movement: joystick or D-pad, X right and Y down, normalized vector magnitude at most one. Keyboard WASD/arrows. No axis declaration.
-- Actions: action1–action4, mapped to Space, Shift, J, E. The future standard Gamepad API mapping is buttons 0–3 (bottom, right, left, top); left stick axes 0–1, right stick axes 2–3, D-pad buttons 12–15. Physical gamepad support is not implemented.
+- Actions keep their manifest order. Slots 1–4 use A, X, Y, B and Space, J, K, Shift respectively. The desktop guide places them at bottom, left, top and right. Touch controls place X, Y and B in an arc around A. Optional `input.mouseActions` maps left and right mouse presses on the scene to X and Y.
+- Physical controllers remain outside the current SDK. A future standard gamepad adapter would map the four slots to button indices 0, 2, 3 and 1 respectively.
 - Action pressed/released are consumed edges, held is persistent. Ordered edges include cancellation; cancellation is never a normal release. One readFrame consumer per game loop.
 - Camera: pan-zoom, orbit, free-look. Drag deltas in normalized scene units for pan and radians for rotate. Rates are per second; zoom is logarithmic, positive zooms in. Free-look does not zoom. Mouse wheel and two-pointer pinch zoom where supported.
 - When camera is enabled, use the SDK tap event for scene selection and ignore raw drag events for manipulation. When the game enters a precise manipulation state, disable camera input; new gestures belong to the game. Existing captured gestures must finish before ownership changes. The game must stop camera inertia/follow itself.
