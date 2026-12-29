@@ -202,7 +202,9 @@ test("the header loads its bundled wordmark and the diamond and touch arc share 
         expect(b.x).toBeCloseTo(a.x, 0);
         expect(b.y).toBeLessThan(y.y);
       } else {
-        expect(centers.every((c) => c.width === a.width)).toBe(true);
+        // Firefox can round fractional edges differently across the diamond.
+        const widths = centers.map((button) => button.width);
+        expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.5);
         expect(y.x).toBeCloseTo(a.x, 0);
         expect(x.y).toBeCloseTo(b.y, 0);
         expect(b.x).toBeGreaterThan(a.x);
