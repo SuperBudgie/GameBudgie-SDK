@@ -471,16 +471,22 @@ test("Camera Lab localizes both modes and fits Spanish labels in landscape", asy
     const game = page.frameLocator("iframe");
     await expect(game.locator("#hint")).toContainText("Arrastra para girar");
     const buttons = game.locator("[data-action]");
-    await expect(buttons).toHaveCount(4);
+    await expect(buttons).toHaveText(["Bloquear", "Reiniciar", "Acercar", "Alejar"]);
     for (const button of await buttons.all()) {
-      await expect(button).toBeVisible();
-      expect(
-        await button.evaluate((el) => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return range.getClientRects().length;
-        }),
-      ).toBe(1);
+      const caption = button.locator("span");
+      await expect(caption).toBeVisible();
+      const layout = await caption.evaluate((el) => {
+        // Measure only text lines. Selecting the button also counts the caption box.
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return {
+          lines: range.getClientRects().length,
+          clipped: el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth,
+        };
+      });
+      expect(layout.lines).toBeGreaterThan(0);
+      expect(layout.lines).toBeLessThanOrEqual(2);
+      expect(layout.clipped).toBe(false);
     }
     await game.getByRole("button", { name: "Bloquear", exact: true }).tap();
     await expect(game.locator("#hint")).toContainText("Cámara bloqueada");

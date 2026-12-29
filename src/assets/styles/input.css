@@ -89,6 +89,7 @@
   pointer-events: none;
   max-width: 90%;
   overflow-wrap: anywhere;
+  text-wrap: balance;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
