@@ -471,16 +471,25 @@ test("Camera Lab localizes both modes and fits Spanish labels in landscape", asy
     const game = page.frameLocator("iframe");
     await expect(game.locator("#hint")).toContainText("Arrastra para girar");
     const buttons = game.locator("[data-action]");
-    await expect(buttons).toHaveCount(4);
+    await expect(buttons).toHaveText(["Bloquear", "Reiniciar", "Acercar", "Alejar"]);
     for (const button of await buttons.all()) {
-      await expect(button).toBeVisible();
-      expect(
-        await button.evaluate((el) => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return range.getClientRects().length;
-        }),
-      ).toBe(1);
+      const caption = button.locator("span");
+      await expect(caption).toBeVisible();
+      const layout = await caption.evaluate((el) => {
+        // Measure only text lines. Selecting the button also counts the caption box.
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const b = el.getBoundingClientRect();
+        const lines = [...range.getClientRects()];
+        // Account for subpixel rounding between font metrics and CSS line boxes.
+        const overflow = lines.map((rect) =>
+          Math.max(b.left - rect.left, rect.right - b.right, b.top - rect.top, rect.bottom - b.bottom),
+        );
+        return { label: el.textContent, lines: lines.length, overflow: Math.max(...overflow) };
+      });
+      expect(layout.lines).toBeGreaterThan(0);
+      expect(layout.lines).toBeLessThanOrEqual(2);
+      expect(layout.overflow, layout.label).toBeLessThanOrEqual(1);
     }
     await game.getByRole("button", { name: "Bloquear", exact: true }).tap();
     await expect(game.locator("#hint")).toContainText("Cámara bloqueada");

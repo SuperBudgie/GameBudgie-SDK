@@ -7,7 +7,7 @@ The first release uses one npm package with independent ESM subpath exports to s
 ## Input contract
 
 - Movement: joystick or D-pad, X right and Y down, normalized vector magnitude at most one. Keyboard WASD/arrows. No axis declaration.
-- Actions keep their manifest order. Slots 1–4 use A, X, Y, B and Space, J, K, Shift respectively. The desktop guide places them at bottom, left, top and right. Touch controls place X, Y and B in an arc around A.
+- Actions keep their manifest order. Slots 1–4 use A, X, Y, B and Space, J, K, Shift respectively. The desktop guide places them at bottom, left, top and right. Touch controls show localized action labels, with slots 2–4 in an arc around the larger primary button.
 - Physical controllers remain outside the current SDK. A future standard gamepad adapter would map the four slots to button indices 0, 2, 3 and 1 respectively.
 - Action pressed/released are consumed edges, held is persistent. Ordered edges include cancellation; cancellation is never a normal release. One readFrame consumer per game loop.
 - Camera: pan-zoom, orbit, free-look. Drag deltas in normalized scene units for pan and radians for rotate. Rates are per second; zoom is logarithmic, positive zooms in. Free-look does not zoom. Mouse wheel and two-pointer pinch zoom where supported.

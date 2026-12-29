@@ -27,9 +27,9 @@
   user-select: none;
   -webkit-user-select: none;
   box-sizing: border-box;
-  border: 1px solid #ffffff70;
+  border: 1px solid #ffffffa6;
   color: white;
-  background: #291911b8;
+  background: #17152266;
   outline-offset: 3px;
 }
 .stick {
@@ -48,7 +48,7 @@
   width: 44%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #ffe1aeaa;
+  background: #ffffffa6;
   pointer-events: none;
   display: grid;
   place-items: center;
@@ -75,17 +75,32 @@
   width: var(--size);
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 2px solid #fff8eccc;
-  background: #211722ad;
-  font: 900 calc(var(--size) * 0.46)/1 system-ui;
+  display: grid;
+  place-items: center;
+  height: var(--size);
+  border: 1.5px solid #ffffffb3;
+  background: #17152280;
+  text-shadow: 0 1px 3px #000;
+  box-shadow: 0 2px 5px #0003;
+  font: 700 clamp(11px, 2.8vmin, 14px)/1.25 system-ui;
   padding: 0;
+}
+.action span {
+  pointer-events: none;
+  width: 92%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .action[data-action="action1"] {
   width: 100%;
-  font-size: calc(var(--size) * 0.72);
+  height: 100%;
+  font-size: clamp(14px, 3.5vmin, 18px);
   border-color: #ffe08a;
-  background: #ffc32aee;
-  color: #291008;
+  background: #ac6000a6;
 }
 .action[data-action="action2"] {
   left: calc(50% - var(--radius));
@@ -97,19 +112,22 @@
 .action[data-action="action4"] {
   top: calc(50% - var(--radius));
 }
+.stick:active,
 .action:active,
 .action[data-held] {
-  background: #ffcf69;
+  background-color: #ffcf69;
+  text-shadow: none;
   color: #210e08;
 }
 .stick.dpad {
   background: url("../icons/dpad.svg") center/contain no-repeat;
   border: none;
-  opacity: 0.86;
+  opacity: 0.68;
 }
 .dpad .knob {
   display: none;
 }
 .dpad:active {
+  opacity: 1;
   filter: brightness(1.4);
 }
