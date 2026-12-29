@@ -60,6 +60,10 @@ test("desktop shell fits the stage above the fold with square corners", async ({
   await page.goto("http://127.0.0.1:4173/");
   const shell = page.locator(".shell");
   await expect(shell).toHaveCSS("border-top-left-radius", "0px");
+  await expect(page.locator(".title")).toHaveCSS("color", "rgb(255, 255, 255)");
+  const language = page.getByRole("combobox");
+  await expect(language).toHaveCSS("background-image", /data:image\/svg/);
+  await expect(language).toHaveCSS("border-top-width", "2px");
   for (const [width, height] of [
     [1280, 720],
     [1440, 900],
@@ -226,7 +230,7 @@ test("the header loads its bundled wordmark and the diamond and touch arc share 
   if (mobile) return;
   const brand = page.locator(".brand");
   await expect(brand).toHaveCSS("font-weight", "1000");
-  await expect(brand.locator("b")).toHaveCSS("color", "rgb(13, 99, 243)");
+  await expect(brand.locator("b")).toHaveCSS("color", "rgb(54, 186, 255)");
   expect(
     await brand.evaluate(async (el) => {
       const faces = await document.fonts.load('1000 26px "GameBudgie Nunito"');

@@ -17,6 +17,19 @@
       <stop stop-color="#351105" stop-opacity=".85"/>
       <stop offset="1" stop-color="#401704" stop-opacity="0"/>
     </radialGradient>
+    <radialGradient id="highlight">
+      <stop stop-color="#ffd5a5" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#ed9355" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#ffc78b" stop-opacity=".6"/>
+      <stop offset=".4" stop-color="#ff9233" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#260b04" stop-opacity=".65"/>
+    </linearGradient>
+    <pattern id="grain" width="9" height="8" patternUnits="userSpaceOnUse">
+      <path stroke="#ffe0bb" d="M1 1h1M5 4h1M2 7h1M8 2h1"/>
+      <path stroke="#250901" d="M1 2h1M5 5h1M2 8h1M8 3h1"/>
+    </pattern>
     <clipPath id="outline"><use href="#body"/></clipPath>
   </defs>
   <use href="#body" fill="url(#shell)" stroke="url(#edge)" stroke-width="3"/>
@@ -24,7 +37,11 @@
     <ellipse cx="320" cy="226" rx="246" ry="65" fill="url(#grip)"/>
     <ellipse cx="65" cy="303" rx="100" ry="84" fill="url(#grip)"/>
     <ellipse cx="575" cy="303" rx="100" ry="84" fill="url(#grip)"/>
-    <use href="#body" fill="none" stroke="#ffad5b" stroke-width="10" opacity=".14"/>
+    <ellipse cx="135" cy="29" rx="136" ry="50" fill="url(#highlight)"/>
+    <ellipse cx="505" cy="29" rx="136" ry="50" fill="url(#highlight)"/>
+    <use href="#body" fill="url(#grain)" opacity=".115"/>
+    <use href="#body" fill="none" stroke="url(#rim)" stroke-width="20" opacity=".35"/>
+    <use href="#body" fill="none" stroke="url(#rim)" stroke-width="8"/>
   </g>
   <g fill="none" stroke="#ffda99" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
     <path d="M292 95Q302 89 309 70C317 49 346 52 347 74L344 82L336 75L347 74M337 83Q334 112 308 99L292 95ZM329 102L326 94"/>
