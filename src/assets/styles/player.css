@@ -478,44 +478,42 @@ select {
 }
 .controller {
   display: grid;
-  grid-template-columns: minmax(260px, 368px) minmax(280px, 380px);
+  grid-template-columns: minmax(250px, 420px) minmax(270px, 400px);
   justify-content: center;
   align-items: center;
   margin-top: 20px;
-  padding-block: 22px 10px;
-  border-top: 1px solid var(--border);
-  column-gap: 6%;
-  row-gap: 12px;
+  padding-block: 14px 10px;
+  border-top: 2px solid #da8d38;
+  column-gap: 4%;
+  row-gap: 6px;
+  font-family: "GameBudgie Nunito", system-ui;
 }
 .controller h3 {
-  grid-column: 2;
-  align-self: end;
-  font-size: 21px;
+  grid-column: 1 / -1;
+  font-size: 24px;
+  font-weight: 1000;
   margin: 0;
 }
 .pad {
   background: url("../images/pad.webp") center/contain no-repeat;
   position: relative;
-  grid-area: 1 / 1 / 3 / 2;
   width: 100%;
-  aspect-ratio: 16/9;
-  filter: drop-shadow(0 5px 6px #130804);
+  aspect-ratio: 2;
+  filter: drop-shadow(0 7px 5px #130804aa);
   user-select: none;
 }
-/* Align both overlays with the recessed circles in the controller artwork. */
 .pad .dpad,
 .joystick,
 .pad-actions {
   position: absolute;
   left: 26%;
-  top: 38%;
-  width: 21%;
+  top: 46%;
+  width: 30%;
   aspect-ratio: 1;
   translate: -50% -50%;
 }
 .pad-actions {
   left: 74%;
-  width: 23%;
   container-type: inline-size;
 }
 .pad-actions b,
@@ -523,33 +521,25 @@ select {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-weight: 900;
-  color: #361805;
-  background: linear-gradient(#ffe068, #ffad04);
-  border: 2px solid #ffdc77;
+  font-weight: 1000;
+  color: #411b08;
+  background: linear-gradient(#ffe64c, #ffaf00);
+  border: 1px solid #ffec80;
   box-shadow:
-    0 3px 0 #9d4a0c,
-    0 4px 10px #180803,
-    inset 0 2px 2px #fff8;
-  padding: 0;
+    inset 0 2px 3px #fff8ae,
+    inset 0 -3px 3px #ff9200,
+    0 3px 0 #a64b0c,
+    0 5px 6px #150703;
 }
 .pad-actions b {
   position: absolute;
   width: 36%;
   aspect-ratio: 1;
-  font:
-    1000 22cqw/1 "GameBudgie Nunito",
-    system-ui;
+  font-size: 21cqw;
+  line-height: 1;
   translate: -50% -50%;
   left: 50%;
   top: 80%;
-  border: 1px solid #e69312;
-  background: radial-gradient(circle at 50% 65%, #ffcf18, #ee8c00 70%);
-  box-shadow:
-    inset 0 2px 2px #fff6a9,
-    inset 0 -2px 2px #ffc126,
-    0 2px 0 #7b3107,
-    0 3px 5px #100500;
 }
 .pad-actions b:nth-child(2) {
   left: 80%;
@@ -564,8 +554,20 @@ select {
 }
 .pad-actions b:only-child {
   top: 50%;
-  width: 58%;
-  font-size: 34cqw;
+  width: 78%;
+}
+/* A single action uses the same glyph in both the diagram and its key legend. */
+.pad-actions b:only-child,
+.controller:has(.pad-actions b:only-child) .legend b {
+  font-size: 0;
+}
+.pad-actions b:only-child::before,
+.controller:has(.pad-actions b:only-child) .legend b::before {
+  content: "";
+  width: 68%;
+  aspect-ratio: 1;
+  background: currentColor;
+  mask: url("../icons/action.svg") center / contain no-repeat;
 }
 .pad-actions:has(> :last-child:nth-child(2)) b {
   width: 44%;
@@ -581,17 +583,17 @@ select {
 }
 .pad .dpad {
   background: url("../icons/dpad.svg") center/contain no-repeat;
-  filter: drop-shadow(0 3px 2px #100703);
+  filter: drop-shadow(0 4px 3px #100703);
 }
 .joystick {
   border-radius: 50%;
-  background: radial-gradient(#20140d, #100a06);
+  background: radial-gradient(#0d0908 46%, #453635 65%, #130b09 70%);
   border: 2px solid #797979;
   display: grid;
   place-items: center;
 }
 .joystick span {
-  width: 57%;
+  width: 68%;
   aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(at 45% 20%, #666, #292929 68%);
@@ -599,30 +601,35 @@ select {
   box-shadow: 0 4px 5px black;
 }
 .legend {
-  align-self: start;
   display: grid;
-  gap: 10px;
-
-  font-size: 17px;
-  font-weight: 700;
+  gap: 12px;
+  padding: 10px 0 10px 7%;
+  border-inline-start: 2px solid #bc783b;
+  font-size: clamp(17px, 2cqw, 22px);
+  font-weight: 900;
   overflow-wrap: anywhere;
 }
-.legend:empty {
-  display: none;
-}
 .legend b {
-  min-width: 28px;
-  height: 28px;
-  font-size: 14px;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  font-size: 19px;
 }
-kbd {
+.legend kbd {
   margin-inline-start: auto;
-  background: #ffe6c1;
-  color: #2d190c;
-  padding: 4px 10px;
-  border-radius: 6px;
-  box-shadow: 0 3px #bb8a63;
-  font: 700 14px system-ui;
+  flex: none;
+  color: #36190d;
+  padding: 4px 12px;
+  border: 1px solid #fff5d6;
+  border-radius: 9px;
+  background: linear-gradient(#fff1ce, #f4d2a6);
+  box-shadow:
+    inset 0 -2px 2px #fff1d9,
+    0 4px #ae734e,
+    0 6px 5px #16090099;
+  font:
+    1000 clamp(13px, 1.5cqw, 17px) "GameBudgie Nunito",
+    system-ui;
 }
 :host(:fullscreen) .shell,
 :host(:fullscreen) .stage {

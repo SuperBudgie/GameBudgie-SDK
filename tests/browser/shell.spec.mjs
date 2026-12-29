@@ -155,6 +155,18 @@ test("the header loads its bundled wordmark and the pad shows only declared acti
     await page.goto("http://127.0.0.1:4173/");
     const pad = page.locator(".pad-actions");
     await expect(pad).toHaveText("ABCD".slice(0, count));
+    const legend = page.locator(".legend");
+    await expect(legend.locator("b")).toHaveCount(count);
+    await expect(legend.locator("kbd")).toHaveText(
+      ["WASD / ↑ ← ↓ →", "Space", "Shift", "J", "E"].slice(0, count + 1),
+    );
+    if (count === 1) {
+      for (const icon of [pad.locator("b"), legend.locator("b")]) {
+        expect(await icon.evaluate((el) => getComputedStyle(el, "::before").maskImage)).toContain(
+          "data:image/svg+xml",
+        );
+      }
+    }
     const boxes = await pad
       .locator("b")
       .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().toJSON()));
