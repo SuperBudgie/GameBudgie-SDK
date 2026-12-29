@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320">
+  <defs>
+    <path id="body" d="M154 11C213 3 247 20 320 20S427 3 486 11C573 22 630 162 633 247C636 308 575 336 530 293C463 228 408 218 320 218S177 228 110 293C65 336 4 308 7 247C10 162 67 22 154 11Z"/>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#dc8752"/>
+      <stop offset=".06" stop-color="#a85532"/>
+      <stop offset=".32" stop-color="#874023"/>
+      <stop offset=".62" stop-color="#733218"/>
+      <stop offset="1" stop-color="#341509"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#ffe1a1"/>
+      <stop offset=".5" stop-color="#df7933"/>
+      <stop offset="1" stop-color="#9c481e"/>
+    </linearGradient>
+    <radialGradient id="grip">
+      <stop stop-color="#351105" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#401704" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="outline"><use href="#body"/></clipPath>
+  </defs>
+  <use href="#body" fill="url(#shell)" stroke="url(#edge)" stroke-width="3"/>
+  <g clip-path="url(#outline)">
+    <ellipse cx="320" cy="226" rx="246" ry="65" fill="url(#grip)"/>
+    <ellipse cx="65" cy="303" rx="100" ry="84" fill="url(#grip)"/>
+    <ellipse cx="575" cy="303" rx="100" ry="84" fill="url(#grip)"/>
+    <use href="#body" fill="none" stroke="#ffad5b" stroke-width="10" opacity=".14"/>
+  </g>
+  <g fill="none" stroke="#ffda99" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M292 95Q302 89 309 70C317 49 346 52 347 74L344 82L336 75L347 74M337 83Q334 112 308 99L292 95ZM329 102L326 94"/>
+    <circle cx="334" cy="68" r="1.5"/>
+  </g>
+</svg>

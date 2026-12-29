@@ -485,7 +485,7 @@ select {
 }
 .controller {
   display: grid;
-  grid-template-columns: minmax(250px, 420px) minmax(270px, 400px);
+  grid-template-columns: minmax(300px, 500px) minmax(270px, 400px);
   justify-content: center;
   align-items: center;
   margin-top: 20px;
@@ -502,56 +502,92 @@ select {
   margin: 0;
 }
 .pad {
-  background: url("../images/pad.webp") center/contain no-repeat;
   position: relative;
   width: 100%;
-  aspect-ratio: 16/9;
-  filter: drop-shadow(0 7px 5px #130804aa);
+  aspect-ratio: 2;
+  background: url("../images/pad.svg") center/contain no-repeat;
+  filter: drop-shadow(0 8px 6px #130804aa);
+  container-type: inline-size;
   user-select: none;
+}
+.pad button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  justify-content: center;
+  touch-action: none;
+}
+.pad-system {
+  position: absolute;
+  top: 35%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 1cqw;
+}
+.pad-system button {
+  flex-direction: column;
+  gap: 1cqw;
+  width: 10cqw;
+  height: 8cqw;
+  text-transform: uppercase;
+  font-size: max(9px, 2.1cqw);
+  border: none;
+  background: transparent;
+}
+.pad-system button::after {
+  content: "";
+  width: 65%;
+  height: 34%;
+  border-radius: 2cqw;
+  background: linear-gradient(#985635, #49200f);
+  box-shadow:
+    inset 0 1px #ffcd9377,
+    0 0 0 1px #250d05,
+    0 2px 3px #170803;
+}
+.pad-system button:active::after {
+  translate: 0 2px;
 }
 .pad .dpad,
 .joystick,
 .pad-actions {
   position: absolute;
-  left: 26%;
-  top: 38%;
-  width: 21%;
+  left: 24%;
+  top: 42%;
+  width: 26%;
   aspect-ratio: 1;
   translate: -50% -50%;
+  touch-action: none;
 }
 .pad-actions {
-  left: 74%;
-  width: 24%;
+  left: 76%;
+  width: 28%;
   container-type: inline-size;
 }
-.pad-actions b,
+.pad-actions button,
 .legend b {
   display: grid;
   place-items: center;
   border-radius: 50%;
   font-weight: 1000;
-  color: #fff7e9;
-  background: linear-gradient(#4b4749, #211e20);
-  border: 1px solid #aba4a1;
+  color: #55230e;
+  background: linear-gradient(#fff2cd, #f6ba76);
+  border: 1px solid #ffe3ae;
   box-shadow:
-    inset 0 2px 2px #fff2,
-    0 3px 0 #110f12,
-    0 4px 5px #000a;
+    inset 0 2px 3px #fff9,
+    inset 0 -3px 3px #ba660955,
+    0 3px #8f4217,
+    0 5px 6px #1d0904;
 }
-.pad-actions b:first-child,
+.pad-actions button:first-child,
 .legend b[data-action="action1"] {
-  color: #411b08;
-  background: linear-gradient(#ffe64c, #ffaf00);
-  border: 1px solid #ffec80;
-  box-shadow:
-    inset 0 2px 3px #fff8ae,
-    inset 0 -3px 3px #ff9200,
-    0 3px 0 #a64b0c,
-    0 5px 6px #150703;
+  background: linear-gradient(#ffdf49, #ff9800);
+  border-color: #ffc34a;
 }
-.pad-actions b {
+.pad-actions button {
   position: absolute;
-  width: 36%;
+  width: 37%;
   aspect-ratio: 1;
   font-size: 21cqw;
   line-height: 1;
@@ -571,20 +607,34 @@ select {
 .pad-actions [data-action="action4"] {
   left: 81%;
 }
-.pad-actions b[data-disabled] {
-  background: #201e20;
-  color: #827e80;
-  border-color: #393739;
-  box-shadow: inset 0 2px 3px #090809;
+.pad-actions button:disabled {
+  opacity: 1;
+  background: linear-gradient(#925338, #63321e);
+  color: #d8a578;
+  border-color: #b27451;
+  box-shadow: 0 2px 4px #200b04;
 }
 .pad .dpad {
   background: url("../icons/dpad.svg") center/contain no-repeat;
-  filter: drop-shadow(0 4px 3px #100703);
+  filter: sepia(0.75) hue-rotate(-20deg) saturate(1.8) drop-shadow(0 4px 3px #100703);
+}
+.pad .dpad,
+.joystick {
+  cursor: pointer;
+}
+.pad-actions button:enabled:hover,
+.pad-system button:hover::after {
+  filter: brightness(1.12);
+}
+.pad-actions button.pressed,
+.pad .dpad.pressed {
+  transform: translateY(2px) scale(0.96);
+  filter: drop-shadow(0 0 5px #ffaf38);
 }
 .joystick {
   border-radius: 50%;
-  background: radial-gradient(#0d0908 46%, #453635 65%, #130b09 70%);
-  border: 2px solid #797979;
+  background: radial-gradient(#190907 46%, #512616 65%, #28110b 70%);
+  border: 2px solid #b76b43;
   display: grid;
   place-items: center;
 }
@@ -592,8 +642,8 @@ select {
   width: 68%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(at 45% 20%, #666, #292929 68%);
-  border: 2px solid #616161;
+  background: radial-gradient(at 45% 20%, #9a5937, #39180e 68%);
+  border: 2px solid #b77654;
   box-shadow: 0 4px 5px black;
 }
 .legend {

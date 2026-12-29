@@ -104,7 +104,12 @@ for (const movement of ["dpad", "joystick"]) {
       if (mobile) await expect(frame.locator(".move.dpad")).toHaveCount(movement === "dpad" ? 1 : 0);
       const read = () => frame.locator("body").evaluate(() => window.game.input.readFrame());
       if (!mobile) {
-        await expect(pad.locator("button")).toHaveCount(0);
+        await expect(pad.locator(".pad-actions button")).toHaveCount(4);
+        const start = pad.getByRole("button", { name: "Start" });
+        await pad.getByRole("button", { name: "Select" }).click();
+        await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "true");
+        await start.click();
+        await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "false");
         await expect(pad).toContainText("WASD");
         await expect(pad).toContainText("Boost");
         await expect(pad).toContainText("Space");
@@ -117,7 +122,6 @@ for (const movement of ["dpad", "joystick"]) {
         await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
         await page.keyboard.up("Space");
         await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
-        return;
       }
       await control.scrollIntoViewIfNeeded();
       const rect = await control.boundingBox();
@@ -129,12 +133,31 @@ for (const movement of ["dpad", "joystick"]) {
       else expect(y).toBeGreaterThan(0);
       await page.mouse.up();
       await expect.poll(async () => (await read()).movement).toEqual({ x: 0, y: 0 });
-      const boost = frame.locator("[data-action=action1]");
+      const boost = mobile
+        ? frame.locator("[data-action=action1]")
+        : pad.locator("button[data-action=action1]");
       await boost.hover();
       await page.mouse.down();
       await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+      if (!mobile) await expect(boost).toHaveClass(/pressed/);
+      await page.mouse.move(5, 5);
       await page.mouse.up();
       await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
+      if (mobile) return;
+
+      // A lost window or paused session can swallow the matching pointerup.
+      for (const interrupt of ["blur", "pause"]) {
+        await boost.hover();
+        await page.mouse.down();
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+        const start = pad.getByRole("button", { name: "Start" });
+        if (interrupt === "blur") await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+        else await start.evaluate((key) => key.click());
+        await expect(boost).not.toHaveClass(/pressed/);
+        await page.mouse.up();
+        if (interrupt === "pause") await start.click();
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
+      }
     },
   );
 }
@@ -154,7 +177,7 @@ test("the header loads its bundled wordmark and the diamond and touch arc share 
   for (; count <= 4; count++) {
     await page.goto("http://127.0.0.1:4173/");
     const pad = page.locator(".pad-actions");
-    const slots = mobile ? page.frameLocator("iframe").locator(".actions button") : pad.locator("b");
+    const slots = mobile ? page.frameLocator("iframe").locator(".actions button") : pad.locator("button");
     await expect(page.locator(".menu")).toBeEnabled();
     await expect(slots).toHaveCount(mobile ? count : 4);
     await expect(slots).toHaveText(["A", "X", "Y", "B"].slice(0, mobile ? count : 4));
@@ -182,14 +205,14 @@ test("the header loads its bundled wordmark and the diamond and touch arc share 
       }
     }
     if (mobile) continue;
-    await expect(pad.locator("[data-disabled]")).toHaveCount(4 - count);
+    await expect(pad.locator("button:disabled")).toHaveCount(4 - count);
     const legend = page.locator(".legend");
     await expect(legend.locator("b")).toHaveCount(count);
     await expect(legend.locator("kbd")).toHaveText(
       ["WASD / ↑ ← ↓ →", "Space", "J", "K", "Shift"].slice(0, count + 1),
     );
     const boxes = await pad
-      .locator("b")
+      .locator("button")
       .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().toJSON()));
     for (const [index, box] of boxes.entries()) {
       expect(box.width).toBeGreaterThan(20);

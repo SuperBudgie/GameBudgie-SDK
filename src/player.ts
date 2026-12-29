@@ -155,7 +155,12 @@ export class GamePlayer extends EventTarget {
       });
       if (navigator.canShare({ files: [file] })) this.shareFile = file;
     }
-    this.controller = new Controller(options.manifest.input ?? {});
+    this.controller = new Controller(options.manifest.input ?? {}, {
+      signal: this.abort.signal,
+      send: (input) => this.send("pad", input),
+      menu: () => this.toggleMenu(),
+      togglePlayback: () => (this.preview ? this.play() : this.togglePauseMenu()),
+    });
     this.preview = this.createPreview();
     this.mount();
     this.bindSession(this.abort.signal);
@@ -361,13 +366,15 @@ export class GamePlayer extends EventTarget {
     this.menuPaused = this.userPaused;
   }
 
+  private toggleMenu(): void {
+    if (this.preview) {
+      this.previewMenu = !this.previewMenu;
+      this.render();
+    } else this.togglePauseMenu();
+  }
+
   private bindToolbar(signal: AbortSignal): void {
-    this.menu.onclick = () => {
-      if (this.preview) {
-        this.previewMenu = !this.previewMenu;
-        this.render();
-      } else this.togglePauseMenu();
-    };
+    this.menu.onclick = () => this.toggleMenu();
     this.pauseButton.onclick = () => this.play();
     // Wait for click so the gesture that dismisses the overlay cannot hit the game.
     document.addEventListener(
@@ -377,6 +384,7 @@ export class GamePlayer extends EventTarget {
         const path = event.composedPath();
         if (
           path.includes(this.tools) ||
+          path.includes(this.controller.root) ||
           path.includes(this.menu) ||
           path.includes(this.closeButton) ||
           path.includes(this.fullscreenButton) ||
@@ -558,6 +566,7 @@ export class GamePlayer extends EventTarget {
     if (this.abort.signal.aborted) return;
     this.clearToast();
     this.shares.cancel();
+    this.controller.reset();
     const closing = this.closeFrame();
     this.connected = false;
     this.setPlaying(false);
@@ -632,6 +641,10 @@ export class GamePlayer extends EventTarget {
         Array.from(this.language.options).some((option) => option.value === tag),
       ) ?? "en";
     this.controller.update(metadata.input, messages);
+    this.controller.setState(
+      { ready: this.ready, paused: this.state.paused, preview: !!this.preview },
+      messages,
+    );
 
     // The preloaded frame must not capture input behind the preview or pause menu.
     this.iframe.title = metadata.title;

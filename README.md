@@ -166,7 +166,7 @@ The example assumes your engine implements the methods shown. Mount a positioned
 }
 ```
 
-Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. The desktop guide shows four equal buttons in a diamond. On touch screens, X, Y and B form an arc around the larger A button. Unused slots are dimmed on desktop and omitted from the shortcut list and touch controls.
+Action IDs are fixed: action1 through action4. Labels must be contiguous, nonempty and at most four. Movement exposes X/Y without axis configuration. The optional camera joystick is hidden by default; scene gestures remain enabled. The desktop controller shows four equal buttons in a diamond. On touch screens, X, Y and B form an arc around the larger A button. Unused slots are dimmed on desktop and omitted from the shortcut list and touch controls.
 
 ### Standard desktop and mobile input
 
@@ -334,10 +334,11 @@ reloading the game. Reserve the upper end corner for Menu and Close in fullscree
 
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
 game and exposes Resume and Restart. Share and language stay with the title. On desktop, the shell
-keeps the header and game in view and places the controls guide below the game.
-The illustration reflects the declared movement and actions. Use the listed keyboard
-shortcuts or interact directly with the game using the mouse. Touch devices retain
-interactive controls over the game.
+keeps the header and game in view and places an interactive controller below the game.
+Drag the D-pad or joystick to move, or hold an enabled face button to perform its action.
+Select toggles the player menu. Start launches the game from preview or toggles pause during play.
+These two buttons belong to the player and never consume manifest action slots.
+Touch devices retain their in-game controls.
 
 ### Optional game preview
 
