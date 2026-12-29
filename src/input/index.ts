@@ -1,7 +1,7 @@
-import { actionBindings } from "../action-bindings.js";
 import { direction } from "./direction.js";
 import stylesheet from "../assets/styles/input.css.js";
 import {
+  ACTION_BINDINGS,
   ACTION_IDS,
   validateInput,
   type PadInput,
@@ -212,7 +212,7 @@ export class GameInput extends EventTarget {
   private keyDown(event: KeyboardEvent): void {
     const movement = this.config.movement && Object.hasOwn(movementKeys, event.code);
     const code = event.code === "ShiftRight" ? "ShiftLeft" : event.code;
-    const index = actionBindings.findIndex((binding) => binding.code === code);
+    const index = ACTION_BINDINGS.findIndex((binding) => binding.code === code);
     const action = index >= 0 && index < (this.config.actions?.length ?? 0) ? ACTION_IDS[index] : undefined;
     if (!movement && !action) return;
     if (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -349,7 +349,7 @@ export class GameInput extends EventTarget {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "action";
-      button.textContent = actionBindings[index]!.symbol;
+      button.textContent = ACTION_BINDINGS[index]!.symbol;
       button.setAttribute("aria-label", label);
       button.dataset.action = id;
       panel.append(button);

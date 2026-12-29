@@ -143,6 +143,10 @@ test("default build plays from a single local file while offline", async ({ page
     const game = page.frameLocator("iframe");
     const pause = page.getByRole("button", { name: "Menu", exact: true });
     await expect(pause).toBeEnabled();
+    const faces = await page.evaluate(
+      async () => (await document.fonts.load('1000 26px "GameBudgie Nunito"')).length,
+    );
+    expect(faces).toBeGreaterThan(0);
     await expect
       .poll(() => game.locator("#scene").evaluate((c) => c.getContext("2d").getImageData(1, 1, 1, 1).data[3]))
       .toBe(255);

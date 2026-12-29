@@ -1,3 +1,4 @@
+import { generate, parse } from "css-tree";
 import { build } from "esbuild";
 import { chmod, readFile, cp, rm, mkdir, writeFile, glob } from "node:fs/promises";
 import { dirname, relative, sep } from "node:path";
@@ -50,15 +51,26 @@ async function buildStyles() {
   });
   await mkdir(outdir, { recursive: true });
   for (const file of outputFiles) {
-    // Keep the font's redistribution license with the embedded face in every export.
-    let css = file.text;
-    if (file.path.endsWith("wordmark.css")) {
+    // Shadow styles stay private. Only font faces need document-wide registration.
+    const sheet = parse(file.text);
+    const faces = [];
+    sheet.children.forEach((node, item, list) => {
+      if (node.type === "Atrule" && node.name === "font-face") {
+        faces.push(generate(node));
+        list.remove(item);
+      }
+    });
+    if (faces.length) {
       const license = await readFile(
         new URL(import.meta.resolve("@fontsource-variable/nunito/LICENSE")),
         "utf8",
       );
-      css = "/* " + license + " */\n" + css;
+      faces.unshift("/* " + license + " */");
     }
-    await writeFile(file.path + ".js", "export default " + JSON.stringify(css) + ";\n");
+    const exports = [
+      "export const fontFaces = " + JSON.stringify(faces.join("\n")) + ";",
+      "export default " + JSON.stringify(generate(sheet)) + ";",
+    ];
+    await writeFile(file.path + ".js", exports.join("\n") + "\n");
   }
 }

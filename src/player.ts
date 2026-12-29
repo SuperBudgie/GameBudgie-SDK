@@ -1,8 +1,6 @@
-import { createWordmark } from "./brand.js";
-import wordmark from "./assets/styles/wordmark.css.js";
 import { Controller } from "./controller.js";
 import { GamePreview } from "./preview.js";
-import stylesheet from "./assets/styles/player.css.js";
+import stylesheet, { fontFaces } from "./assets/styles/player.css.js";
 import { isGameShare, prepareShare, executeShare, type SharePlan, type GameShare } from "./share.js";
 import {
   isGameFailure,
@@ -17,6 +15,17 @@ import {
 } from "./protocol.js";
 import { ShareRequests } from "./share-dialog.js";
 import { localeChain, localizedGame, messagesFor, normalizeLocale, textDirection } from "./i18n.js";
+
+/** Build the same left-to-right wordmark for the toolbar and missing-media fallback. */
+function createWordmark(): HTMLSpanElement {
+  const brand = document.createElement("span");
+  brand.className = "brand";
+  brand.dir = "ltr";
+  const suffix = document.createElement("b");
+  suffix.textContent = "Budgie";
+  brand.append("Game", suffix);
+  return brand;
+}
 
 /** Mount point, game location and initial player preferences. */
 export interface PlayerOptions {
@@ -161,6 +170,7 @@ export class GamePlayer extends EventTarget {
       return path ? new URL(path, base).href : undefined;
     };
     return new GamePreview(
+      createWordmark(),
       media("cover"),
       media("video"),
       () => this.play(),
@@ -186,7 +196,7 @@ export class GamePlayer extends EventTarget {
     if (!document.head.querySelector("style[data-gamebudgie-wordmark]")) {
       const font = document.createElement("style");
       font.dataset.gamebudgieWordmark = "";
-      font.textContent = wordmark;
+      font.textContent = fontFaces;
       document.head.append(font);
     }
     const shadow = this.host.attachShadow({ mode: "open" });

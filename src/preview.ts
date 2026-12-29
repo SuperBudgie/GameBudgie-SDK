@@ -1,4 +1,3 @@
-import { createWordmark } from "./brand.js";
 import type { AudioState } from "./protocol.js";
 import type { Messages } from "./i18n.js";
 
@@ -17,6 +16,7 @@ export class GamePreview {
 
   /** Keep the cover visible until a frame is actually playing. */
   constructor(
+    fallback: HTMLElement,
     cover: string | undefined,
     clip: string | undefined,
     onPlay: () => void,
@@ -26,7 +26,6 @@ export class GamePreview {
     this.root.className = "preview";
     const media = document.createElement("div");
     media.className = "preview-media";
-    const fallback = createWordmark();
     fallback.setAttribute("aria-hidden", "true");
     media.append(fallback);
     if (cover) {

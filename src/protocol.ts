@@ -4,6 +4,14 @@ export const ACTION_IDS = ["action1", "action2", "action3", "action4"] as const;
 /** Stable slot identifier used in input frames. */
 export type ActionId = (typeof ACTION_IDS)[number];
 
+/** Shared face symbols and physical shortcuts in manifest order. */
+export const ACTION_BINDINGS = [
+  { symbol: "A", code: "Space", key: "Space" },
+  { symbol: "X", code: "KeyJ", key: "J" },
+  { symbol: "Y", code: "KeyK", key: "K" },
+  { symbol: "B", code: "ShiftLeft", key: "Shift" },
+] as const;
+
 /** Gesture mode. Free look excludes wheel and pinch zoom. */
 export type CameraType = "pan-zoom" | "orbit" | "free-look";
 

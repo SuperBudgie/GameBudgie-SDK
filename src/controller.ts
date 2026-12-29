@@ -1,5 +1,4 @@
-import { actionBindings } from "./action-bindings.js";
-import { ACTION_IDS, type InputConfig } from "./protocol.js";
+import { ACTION_BINDINGS, ACTION_IDS, type InputConfig } from "./protocol.js";
 import type { Messages } from "./i18n.js";
 
 /** Non-interactive desktop guide for the game’s declared controls. */
@@ -37,7 +36,7 @@ export class Controller {
     pad.append(actions);
     ACTION_IDS.forEach((id, i) => {
       const button = document.createElement("b");
-      const symbol = actionBindings[i]!.symbol;
+      const symbol = ACTION_BINDINGS[i]!.symbol;
       button.textContent = symbol;
       button.dataset.action = id;
       actions.append(button);
@@ -52,7 +51,7 @@ export class Controller {
       const label = document.createElement("span");
       this.labels.push(label);
       const key = document.createElement("kbd");
-      key.textContent = actionBindings[i]!.key;
+      key.textContent = ACTION_BINDINGS[i]!.key;
       row.append(badge, label, key);
       legend.append(row);
     });
