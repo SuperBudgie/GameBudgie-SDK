@@ -166,16 +166,17 @@ for (const movement of ["dpad", "joystick"]) {
   );
 }
 
-test("the header loads its bundled wordmark and the diamond and touch arc share action symbols", async ({
+test("the touch arc shows action labels and the desktop guide retains symbols and wordmark", async ({
   page,
 }, info) => {
   const mobile = info.project.name === "mobile-chromium";
+  const labels = ["Boost", "Jump", "Grab", "Fire"];
   let count = 0;
   await page.route("**/game/game.json", async (route) => {
     const response = await route.fetch();
     const manifest = await response.json();
     delete manifest.translations;
-    manifest.input.actions = ["Boost", "Jump", "Grab", "Fire"].slice(0, count);
+    manifest.input.actions = labels.slice(0, count);
     await route.fulfill({ response, json: manifest });
   });
   for (; count <= 4; count++) {
@@ -184,7 +185,7 @@ test("the header loads its bundled wordmark and the diamond and touch arc share 
     const slots = mobile ? page.frameLocator("iframe").locator(".actions button") : pad.locator("button");
     await expect(page.locator(".menu")).toBeEnabled();
     await expect(slots).toHaveCount(mobile ? count : 4);
-    await expect(slots).toHaveText(["A", "X", "Y", "B"].slice(0, mobile ? count : 4));
+    await expect(slots).toHaveText(mobile ? labels.slice(0, count) : ["A", "X", "Y", "B"]);
     const centers = await slots.evaluateAll((nodes) =>
       nodes.map((node) => {
         const { x, y, width, height } = node.getBoundingClientRect();
@@ -239,4 +240,40 @@ test("the header loads its bundled wordmark and the diamond and touch arc share 
       return faces.length > 0 && getComputedStyle(el, "::before").transform === "none";
     }),
   ).toBe(true);
+});
+
+test("touch labels update in place without resizing controls", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/");
+  const result = await page.evaluate(async () => {
+    const { createGameInput } = await import("./game/_sdk/input/index.js");
+    const root = document.createElement("div");
+    const scene = document.createElement("div");
+    root.append(scene);
+    document.body.append(root);
+    const input = createGameInput({
+      root,
+      scene,
+      controls: "always",
+      config: { actions: ["Boost", "Jump"] },
+    });
+    try {
+      const buttons = [...root.lastElementChild.shadowRoot.querySelectorAll(".action")];
+      const sizes = () => buttons.map((button) => [button.offsetWidth, button.offsetHeight]);
+      const before = sizes();
+      input.setLocale("de", ["Turbo", "Spezialfähigkeit"]);
+      return {
+        before,
+        after: sizes(),
+        labels: buttons.map((button) => [button.textContent, button.getAttribute("aria-label")]),
+      };
+    } finally {
+      input.dispose();
+      root.remove();
+    }
+  });
+  expect(result.labels).toEqual([
+    ["Turbo", "Turbo"],
+    ["Spezialfähigkeit", "Spezialfähigkeit"],
+  ]);
+  expect(result.after).toEqual(result.before);
 });

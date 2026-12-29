@@ -190,7 +190,7 @@ export class GameInput extends EventTarget {
     this.overlay.querySelector(".move")?.setAttribute("aria-label", m.movement);
     if (labels && labels.length === this.config.actions?.length) {
       this.actionsPanel?.querySelectorAll("button").forEach((button, i) => {
-        button.setAttribute("aria-label", labels[i] ?? "");
+        this.setActionLabel(button, labels[i]!);
       });
     }
   }
@@ -318,6 +318,15 @@ export class GameInput extends EventTarget {
       );
   }
 
+  /** Keep the full accessible name when a long translation exceeds two lines. */
+  private setActionLabel(button: HTMLButtonElement, label: string): void {
+    const caption = document.createElement("span");
+    caption.dir = "auto";
+    caption.textContent = label;
+    button.replaceChildren(caption);
+    button.setAttribute("aria-label", label);
+  }
+
   private makeActions(): void {
     const panel = document.createElement("div");
     panel.className = "actions";
@@ -328,8 +337,7 @@ export class GameInput extends EventTarget {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "action";
-      button.textContent = ACTION_BINDINGS[id].symbol;
-      button.setAttribute("aria-label", label);
+      this.setActionLabel(button, label);
       button.dataset.action = id;
       panel.append(button);
       const active = new Set<number>();
