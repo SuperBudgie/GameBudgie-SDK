@@ -18,7 +18,7 @@ function button(text: string): HTMLButtonElement {
 
 /** Desktop controls for the current game session and its keyboard legend. */
 export class Controller {
-  /** Persistent controls section below the game. */
+  /** Persistent controls for the desktop sidebar. */
   readonly root = document.createElement("section");
   private readonly heading = document.createElement("h3");
   private readonly movement = document.createElement("span");
@@ -56,8 +56,19 @@ export class Controller {
     if (input.movement) {
       this.addMovement(input.movement);
       const row = document.createElement("div");
-      const keys = document.createElement("kbd");
-      keys.textContent = "WASD / ↑ ← ↓ →";
+      const keys = document.createElement("span");
+      keys.className = "directions";
+      keys.dir = "ltr";
+      // Preserve the physical arrangement of both movement clusters in every locale.
+      for (const layout of ["WASD", "↑←↓→"]) {
+        const cluster = document.createElement("span");
+        for (const symbol of layout) {
+          const key = document.createElement("kbd");
+          key.textContent = symbol;
+          cluster.append(key);
+        }
+        keys.append(cluster);
+      }
       row.append(this.movement, keys);
       legend.append(row);
     }

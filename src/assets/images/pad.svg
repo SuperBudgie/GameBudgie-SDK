@@ -2,24 +2,24 @@
   <defs>
     <path id="body" d="M154 11C213 3 247 20 320 20S427 3 486 11C573 22 630 162 633 247C636 308 575 336 530 293C463 228 408 218 320 218S177 228 110 293C65 336 4 308 7 247C10 162 67 22 154 11Z"/>
     <linearGradient id="shell" x2="0" y2="1">
-      <stop stop-color="#dc8752"/>
-      <stop offset=".06" stop-color="#a85532"/>
-      <stop offset=".32" stop-color="#874023"/>
-      <stop offset=".62" stop-color="#733218"/>
-      <stop offset="1" stop-color="#341509"/>
+      <stop stop-color="#bd9577"/>
+      <stop offset=".06" stop-color="#514a48"/>
+      <stop offset=".32" stop-color="#302e30"/>
+      <stop offset=".62" stop-color="#211f21"/>
+      <stop offset="1" stop-color="#100f11"/>
     </linearGradient>
     <linearGradient id="edge" x2="0" y2="1">
-      <stop stop-color="#ffe1a1"/>
-      <stop offset=".5" stop-color="#df7933"/>
-      <stop offset="1" stop-color="#9c481e"/>
+      <stop stop-color="#fff7cf"/>
+      <stop offset=".5" stop-color="#ffb050"/>
+      <stop offset="1" stop-color="#753114"/>
     </linearGradient>
     <radialGradient id="grip">
-      <stop stop-color="#351105" stop-opacity=".85"/>
-      <stop offset="1" stop-color="#401704" stop-opacity="0"/>
+      <stop stop-color="#070608" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#080709" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="highlight">
-      <stop stop-color="#ffd5a5" stop-opacity=".45"/>
-      <stop offset="1" stop-color="#ed9355" stop-opacity="0"/>
+      <stop stop-color="#f3d0af" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#96887c" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="rim" x2="0" y2="1">
       <stop stop-color="#ffc78b" stop-opacity=".6"/>
@@ -42,9 +42,5 @@
     <use href="#body" fill="url(#grain)" opacity=".115"/>
     <use href="#body" fill="none" stroke="url(#rim)" stroke-width="20" opacity=".35"/>
     <use href="#body" fill="none" stroke="url(#rim)" stroke-width="8"/>
-  </g>
-  <g fill="none" stroke="#ffda99" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M292 95Q302 89 309 70C317 49 346 52 347 74L344 82L336 75L347 74M337 83Q334 112 308 99L292 95ZM329 102L326 94"/>
-    <circle cx="334" cy="68" r="1.5"/>
   </g>
 </svg>

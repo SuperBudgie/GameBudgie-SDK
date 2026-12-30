@@ -136,6 +136,9 @@ test("default build plays from a single local file while offline", async ({ page
     });
     await page.goto(pathToFileURL(join(dir, "demo.html")).href);
     await expect(page).toHaveTitle("Demo");
+    const close = page.locator(".bar .close");
+    await expect(close).toBeHidden();
+    await expect(page.locator(".metadata .share")).toBeVisible();
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
       "Play Demo in your browser.",
@@ -192,6 +195,7 @@ test("default build plays from a single local file while offline", async ({ page
     await page.getByRole("button", { name: "Restart", exact: true }).click();
     await expect(pause).toBeEnabled();
     await checkFullscreen(page);
+    await expect(close).toBeHidden();
     expect(requests).toEqual([]);
     expect(errors).toEqual([]);
   } finally {

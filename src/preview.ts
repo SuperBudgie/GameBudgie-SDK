@@ -5,6 +5,7 @@ interface PreviewOptions {
   fallback: HTMLElement;
   cover: string | undefined;
   clip: string | undefined;
+  onFullscreen: () => void;
   onPlay: () => void;
   audio: AudioState;
   setAudio: (value: AudioState) => void;
@@ -23,6 +24,8 @@ export class GamePreview {
   private readonly volume = document.createElement("input");
   private readonly time = document.createElement("span");
   private readonly play = document.createElement("button");
+  private readonly expand = document.createElement("button");
+  private readonly transportToggle = document.createElement("button");
   private readonly toggle = document.createElement("button");
   private messages?: Messages;
   private readonly video?: HTMLVideoElement;
@@ -48,6 +51,7 @@ export class GamePreview {
     if (clip && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       this.video = document.createElement("video");
       this.setAudio(options.audio);
+      this.expand.onclick = options.onFullscreen;
       this.mountClip(media, this.video, clip, options.setAudio);
     }
     this.play.type = "button";
@@ -77,7 +81,13 @@ export class GamePreview {
       this.timeline.value = String(video.currentTime);
       this.time.textContent = timestamp(video.currentTime) + " / " + timestamp(video.duration);
     };
-    strip.append(this.sound, this.volume, this.timeline, this.time);
+    this.transportToggle.type = "button";
+    this.transportToggle.className = "video-toggle";
+    this.transportToggle.onclick = () => this.toggle.click();
+    this.expand.type = "button";
+    this.expand.className = "expand";
+    this.expand.disabled = !document.fullscreenEnabled;
+    strip.append(this.transportToggle, this.time, this.timeline, this.sound, this.volume, this.expand);
     strip.hidden = true;
     return strip;
   }
@@ -162,8 +172,12 @@ export class GamePreview {
   private updateToggle() {
     if (!this.video || !this.messages) return;
     const paused = this.video.paused;
-    this.toggle.classList.toggle("paused", paused);
-    this.toggle.setAttribute("aria-label", paused ? this.messages.resumePreview : this.messages.pausePreview);
+    this.expand.hidden = !!document.fullscreenElement;
+    this.expand.setAttribute("aria-label", this.messages.fullscreen);
+    for (const button of [this.toggle, this.transportToggle]) {
+      button.classList.toggle("paused", paused);
+      button.setAttribute("aria-label", paused ? this.messages.resumePreview : this.messages.pausePreview);
+    }
   }
 
   /** Stop downloading media when starting or leaving the game. */

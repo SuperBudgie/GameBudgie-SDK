@@ -72,7 +72,10 @@ test("desktop shell fits the stage above the fold with square corners", async ({
   ]) {
     await page.setViewportSize({ width, height });
     const stage = await page.locator(".stage").boundingBox();
-    expect(stage.width).toBeGreaterThanOrEqual(Math.min(width * 0.89, 1596));
+    const shellWidth = (await shell.boundingBox()).width;
+    const sidebar = await page.locator(".sidebar").boundingBox();
+    expect(Math.abs(stage.height - sidebar.height)).toBeLessThan(1);
+    expect(Math.abs(stage.width + sidebar.width - shellWidth)).toBeLessThan(1);
     expect(stage.width / stage.height).toBeCloseTo(16 / 9, 2);
     expect(stage.y + stage.height).toBeLessThanOrEqual(height);
   }
@@ -114,10 +117,17 @@ for (const movement of ["dpad", "joystick"]) {
         await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "true");
         await start.click();
         await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "false");
-        await expect(pad).toContainText("WASD");
+        const keys = pad.locator(".directions kbd");
+        await expect(keys).toHaveText(["W", "A", "S", "D", "↑", "←", "↓", "→"]);
+        await expect(keys.first()).toBeInViewport();
+        await expect(keys.last()).toBeInViewport();
         await expect(pad).toContainText("Boost");
         await expect(pad).toContainText("Space");
         await frame.locator("#scene").click();
+        await page.keyboard.down("KeyW");
+        await expect.poll(async () => (await read()).movement.y).toBe(-1);
+        await page.keyboard.up("KeyW");
+        await expect.poll(async () => (await read()).movement.y).toBe(0);
         await page.keyboard.down("ArrowRight");
         await expect.poll(async () => (await read()).movement.x).toBe(1);
         await page.keyboard.up("ArrowRight");
@@ -215,9 +225,7 @@ test("the touch arc shows action labels and the desktop guide retains symbols an
     await expect(pad.locator("button:disabled")).toHaveCount(4 - count);
     const legend = page.locator(".legend");
     await expect(legend.locator("b")).toHaveCount(count);
-    await expect(legend.locator("kbd")).toHaveText(
-      ["WASD / ↑ ← ↓ →", "Space", "J", "K", "Shift"].slice(0, count + 1),
-    );
+    await expect(legend.locator("div > kbd")).toHaveText(["Space", "J", "K", "Shift"].slice(0, count));
     const boxes = await pad
       .locator("button")
       .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().toJSON()));

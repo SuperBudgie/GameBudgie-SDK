@@ -17,6 +17,8 @@ const en = {
   fullscreen: "Fullscreen",
   exitFullscreen: "Exit fullscreen",
   share: "Share",
+  saveCopy: "Save a copy",
+  fileHint: "Save this game as an HTML file to share with friends. They can open it in a browser.",
   cancel: "Cancel",
   close: "Close",
   shareHeading: "Share this game?",
@@ -25,7 +27,7 @@ const en = {
   copied: "Link copied",
   loading: "Loading game",
   error: "Game could not load",
-  movement: "Movement",
+  movement: "Move",
   language: "Language",
 };
 
@@ -52,6 +54,9 @@ const catalogs = new Map<string, Partial<Messages>>([
       fullscreen: "Pantalla completa",
       exitFullscreen: "Salir de pantalla completa",
       share: "Compartir",
+      saveCopy: "Guardar una copia",
+      fileHint:
+        "Guarda el juego como archivo HTML y compártelo con tus amigos. Podrán abrirlo en su navegador.",
       cancel: "Cancelar",
       close: "Cerrar",
       shareHeading: "¿Compartir este juego?",
@@ -83,6 +88,8 @@ const catalogs = new Map<string, Partial<Messages>>([
       fullscreen: "全屏",
       exitFullscreen: "退出全屏",
       share: "分享",
+      saveCopy: "保存副本",
+      fileHint: "将游戏保存为 HTML 文件并分享给好友。好友可以直接用浏览器打开。",
       cancel: "取消",
       close: "关闭",
       shareHeading: "分享这个游戏？",

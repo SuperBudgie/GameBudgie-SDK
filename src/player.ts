@@ -38,7 +38,7 @@ function createWordmark(): HTMLSpanElement {
 export interface PlayerOptions {
   /** True skips the optional media preview. False preloads paused. */
   autoplay?: boolean;
-  /** Handle windowed Close from preview, gameplay or pause. */
+  /** Handle windowed Close in a hosted player. Standalone HTML has no windowed Close. */
   onClose?: () => void;
   /** Set false to disable game prompts while retaining toolbar sharing. */
   allowGameSharing?: boolean;
@@ -106,6 +106,7 @@ export class GamePlayer extends EventTarget {
   private session = "";
   private embeddedPort?: MessagePort;
   private readonly shareFile?: File;
+  private readonly offlineCopy?: File;
   private readonly loadTimeoutMs: number;
   private closing: Promise<void> | undefined;
   private connected = false;
@@ -147,12 +148,17 @@ export class GamePlayer extends EventTarget {
       audio: options.audio && isAudioState(options.audio) ? { ...options.audio } : loadAudio(),
       locale: normalizeLocale(options.locale ?? navigator.language),
     };
-    if (location.protocol === "file:" && options.embeddedHtml && navigator.canShare) {
+    if (location.protocol === "file:" && options.embeddedHtml) {
       // Capture only the original document before any session UI is mounted.
       const file = new File(["<!doctype html>\n", document.documentElement.outerHTML], "game.html", {
         type: "text/html",
       });
-      if (navigator.canShare({ files: [file] })) this.shareFile = file;
+      this.offlineCopy = file;
+      try {
+        if (navigator.canShare?.({ files: [file] })) this.shareFile = file;
+      } catch {
+        // Browsers may deny file capability probes in embedded contexts.
+      }
     }
     this.controller = new Controller(options.manifest.input ?? {}, {
       signal: this.abort.signal,
@@ -187,6 +193,7 @@ export class GamePlayer extends EventTarget {
       cover: media("cover"),
       clip: media("video"),
       onPlay: () => this.play(),
+      onFullscreen: () => this.fullscreenButton.click(),
       audio: this.state.audio,
       setAudio: (value) => this.setAudio(value),
     });
@@ -265,11 +272,22 @@ export class GamePlayer extends EventTarget {
       if (this.ready && !this.userPaused) this.iframe.focus({ preventScroll: true });
     };
     row.append(this.title, this.shareButton, this.language);
-    details.append(row, this.description, this.controller.root);
+    details.append(row, this.description);
     this.toast.className = "toast";
     this.toast.setAttribute("role", "status");
     this.toast.setAttribute("aria-atomic", "true");
-    this.shell.append(this.bar, stage, details, this.toast);
+    const sidebar = document.createElement("aside");
+    sidebar.className = "sidebar";
+    if (this.controller.root.hidden) {
+      const companion = document.createElement("slot");
+      companion.name = "companion";
+      const fallback = document.createElement("div");
+      fallback.className = "companion";
+      fallback.setAttribute("aria-hidden", "true");
+      companion.append(fallback);
+      sidebar.append(companion);
+    } else sidebar.append(this.controller.root);
+    this.shell.append(this.bar, stage, sidebar, details, this.toast);
     shadow.append(style, this.shell);
     root.append(this.host);
   }
@@ -415,7 +433,47 @@ export class GamePlayer extends EventTarget {
       },
       { signal },
     );
-    this.shareButton.addEventListener("click", () => void this.share(this.prepare({})), { signal });
+    this.shareButton.addEventListener(
+      "click",
+      () => {
+        const plan = this.prepare({});
+        if (!plan && this.offlineCopy) this.offerCopy(this.offlineCopy);
+        else void this.share(plan);
+      },
+      { signal },
+    );
+  }
+
+  /** Local paths are private. Offer an explicit file transfer only from the host button. */
+  private offerCopy(file: File): void {
+    const messages = messagesFor(this.state.locale);
+    const dialog = document.createElement("dialog");
+    const heading = document.createElement("h2");
+    heading.id = "copy-title";
+    heading.textContent = messages.shareHeading;
+    dialog.setAttribute("aria-labelledby", heading.id);
+    const hint = document.createElement("p");
+    hint.textContent = messages.fileHint;
+    const actions = document.createElement("footer");
+    const cancel = document.createElement("button");
+    cancel.textContent = messages.cancel;
+    cancel.autofocus = true;
+    cancel.onclick = () => dialog.close();
+    const save = document.createElement("button");
+    save.textContent = messages.saveCopy;
+    save.onclick = () => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = this.options.manifest.name + ".html";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      dialog.close();
+    };
+    dialog.onclose = () => dialog.remove();
+    actions.append(cancel, save);
+    dialog.append(heading, hint, actions);
+    this.shell.append(dialog);
+    dialog.showModal();
   }
 
   private prepare(content: GameShare) {
@@ -638,7 +696,9 @@ export class GamePlayer extends EventTarget {
 
   private renderToolbar(messages: Messages): void {
     const fullscreen = document.fullscreenElement === this.host;
-    this.closeButton.hidden = !fullscreen && !this.options.onClose;
+    // Standalone files have no parent catalog. Fullscreen still needs an exit.
+    this.closeButton.hidden =
+      !fullscreen && (this.options.embeddedHtml !== undefined || !this.options.onClose);
     this.closeButton.textContent = fullscreen ? messages.exitFullscreen : messages.close;
     this.fullscreenButton.hidden = fullscreen;
     this.menu.textContent = messages.menu;
@@ -660,7 +720,7 @@ export class GamePlayer extends EventTarget {
     this.fullscreenButton.textContent = messages.fullscreen;
     this.fullscreenButton.setAttribute("aria-pressed", String(fullscreen));
     this.fullscreenButton.disabled = !document.fullscreenEnabled;
-    this.shareButton.hidden = location.protocol === "file:" && !this.shareFile;
+    this.shareButton.hidden = location.protocol === "file:" && !this.offlineCopy;
     this.shareButton.textContent = messages.share;
     this.pauseButton.disabled = !this.ready;
     for (const button of this.bar.querySelectorAll("button")) button.title = button.textContent ?? "";

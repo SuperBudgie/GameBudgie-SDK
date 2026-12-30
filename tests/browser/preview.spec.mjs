@@ -77,10 +77,16 @@ test("portrait clip pauses and resumes independently of gameplay", async ({ page
   );
   await openPreview(page, { body, contentType: "video/webm" });
   const video = page.locator(".preview video");
-  await page.getByRole("button", { name: "Pause preview" }).click();
+  await page
+    .locator(".clip-toggle")
+    .and(page.getByRole("button", { name: "Pause preview" }))
+    .click();
   await expect(video).toHaveJSProperty("paused", true);
   expect((await video.boundingBox()).height).toBeGreaterThan(320);
-  await page.getByRole("button", { name: "Resume preview" }).click();
+  await page
+    .locator(".clip-toggle")
+    .and(page.getByRole("button", { name: "Resume preview" }))
+    .click();
   await expect(video).toHaveJSProperty("paused", false);
   expect(await page.evaluate(() => window.starts)).toBe(0);
   const menu = page.locator(".menu");
@@ -88,12 +94,12 @@ test("portrait clip pauses and resumes independently of gameplay", async ({ page
   await expect(page.locator(".restart")).toBeHidden();
   await page.locator(".audio button").click();
   await expect(page.locator(".audio input")).toBeDisabled();
-  await expect(page.locator(".transport input[type=range]").first()).toBeDisabled();
+  await expect(page.locator(".transport input:not(.seek)").first()).toBeDisabled();
   await page.locator(".audio button").click();
   await page.locator(".audio input").fill("35");
   await expect.poll(() => video.evaluate((clip) => clip.volume)).toBeCloseTo(0.35, 5);
   await menu.click();
-  await page.locator(".transport button").click();
+  await page.locator(".transport :is(.muted, .sound)").click();
   const muted = await video.evaluate((el) => el.muted);
   const title = await page.locator(".title").boundingBox();
   await page.getByRole("button", { name: "Play game" }).click();
