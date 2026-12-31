@@ -23,23 +23,33 @@ test("menu keeps audio and lifecycle separate from the persistent share action",
   await expect(button("Restart")).toBeHidden();
   await button("Menu").click();
   await expect(page.getByText("Game paused", { exact: true })).toBeVisible();
-  await expect(page.locator(".status strong")).toHaveText("Star Collector");
+  await expect(page.locator(".tools > span")).toHaveText("Star Collector");
   expect(await page.locator(".status").evaluate((el) => getComputedStyle(el).backgroundColor)).toContain(
     "rgba",
   );
+  const stage = await page.locator(".stage").boundingBox();
+  const tools = await page.locator(".tools").boundingBox();
+  expect(Math.abs(tools.x + tools.width / 2 - stage.x - stage.width / 2)).toBeLessThan(2);
+  expect(Math.abs(tools.y + tools.height / 2 - stage.y - stage.height / 2)).toBeLessThan(2);
   const audio = await button("Mute").boundingBox();
   expect((await button("Restart").boundingBox()).y).toBeGreaterThan(audio.y + audio.height);
   await expect(button("Share")).toBeInViewport();
   await expect(button("Restart")).toBeInViewport();
   await page.evaluate(() => {
     Object.defineProperty(navigator, "share", { value: undefined });
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } });
+    window.open = (url) => {
+      window.destination = url;
+      return null;
+    };
     window.player.setLocale("es");
   });
   await button("Compartir").click();
   await expect(button("Continuar")).toBeHidden();
   await expect(button("Compartir")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Enlace copiado" })).toBeInViewport();
+  await button("Telegram").click();
+  expect(await page.evaluate(() => window.destination)).toBe(
+    "https://t.me/share/url?url=" + encodeURIComponent(page.url()),
+  );
   await page.evaluate(() => window.player.setLocale("en"));
   await button("Menu").click();
   await page.setViewportSize({ width: 740, height: 360 });
@@ -53,6 +63,24 @@ test("menu keeps audio and lifecycle separate from the persistent share action",
   await expect(page.locator(".brand")).toHaveText("GameBudgie");
   await button("Close").click();
   expect(await page.evaluate(() => window.closedPlayer)).toBe(true);
+});
+
+test("the shortcut guide dismisses the menu and Select toggles it once", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile-chromium");
+  await page.goto("http://127.0.0.1:4173/");
+  const menu = page.locator(".menu");
+  const guide = page.locator(".legend kbd").last();
+  await menu.click();
+  await guide.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".status.paused")).toBeHidden();
+
+  // Both clicks belong to Select. Document capture must not toggle the menu twice.
+  const select = page.locator(".pad-system button").first();
+  await select.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await select.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
 });
 
 test("desktop shell fits the stage above the fold with square corners", async ({ page }, info) => {
@@ -72,7 +100,11 @@ test("desktop shell fits the stage above the fold with square corners", async ({
   ]) {
     await page.setViewportSize({ width, height });
     const stage = await page.locator(".stage").boundingBox();
-    expect(stage.width).toBeGreaterThanOrEqual(Math.min(width * 0.89, 1596));
+    const shellWidth = (await shell.boundingBox()).width;
+    await expect(page.locator(".sidebar")).toBeVisible();
+    const sidebar = await page.locator(".sidebar").boundingBox();
+    expect(Math.abs(stage.height - sidebar.height)).toBeLessThan(1);
+    expect(Math.abs(stage.width + sidebar.width - shellWidth)).toBeLessThan(1);
     expect(stage.width / stage.height).toBeCloseTo(16 / 9, 2);
     expect(stage.y + stage.height).toBeLessThanOrEqual(height);
   }
@@ -114,10 +146,66 @@ for (const movement of ["dpad", "joystick"]) {
         await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "true");
         await start.click();
         await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "false");
-        await expect(pad).toContainText("WASD");
+        const keys = pad.locator(".directions kbd");
+        await expect(keys).toHaveText(["W", "A", "S", "D", "↑", "←", "↓", "→"]);
+        await expect(keys.first()).toBeInViewport();
+        await expect(keys.last()).toBeInViewport();
         await expect(pad).toContainText("Boost");
         await expect(pad).toContainText("Space");
+        // Plain page content can hold focus without suspending keyboard play.
+        await page.locator(".title").evaluate((el) => {
+          el.tabIndex = -1;
+          el.focus();
+        });
+        await page.keyboard.down("KeyW");
+        await expect.poll(async () => (await read()).movement.y).toBe(-1);
+        // Release the pad while both host keyboard bindings remain held.
+        await page.keyboard.down("Space");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+        await pad.locator('[data-action="action1"]').first().click();
+        const bounds = await control.boundingBox();
+        await page.mouse.move(bounds.x + bounds.width * 0.85, bounds.y + bounds.height / 2);
+        await page.mouse.down();
+        await expect.poll(async () => (await read()).movement.x).toBeGreaterThan(0);
+        await page.mouse.up();
+        await expect.poll(async () => (await read()).movement.x).toBe(0);
+        const held = await read();
+        expect(held.movement.y).toBe(-1);
+        expect(held.actions.action1.held).toBe(true);
+        await page.keyboard.up("Space");
+        await page.keyboard.up("KeyW");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
+        await page.keyboard.press("Escape");
+        const resume = page.locator(".resume");
+        await expect(resume).toBeVisible();
+        await resume.click();
+        await expect.poll(() => frame.locator("body").evaluate(() => window.game.paused)).toBe(false);
+        await page.keyboard.down("Space");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+        await page.keyboard.up("Space");
+
+        for (const type of ["search", "radio"]) {
+          await page.evaluate((type) => {
+            const input = document.createElement("input");
+            input.type = type;
+            document.body.append(input);
+            input.focus();
+          }, type);
+          await expect(resume).toBeVisible();
+          const field = page.locator('body > input[type="' + type + '"]');
+          await expect(field).toBeFocused();
+          await page.keyboard.press("Space");
+          if (type === "radio") await expect(field).toBeChecked();
+          else await expect(field).toHaveValue(" ");
+          await expect(resume).toBeVisible();
+          await resume.click();
+          await expect.poll(() => frame.locator("body").evaluate(() => window.game.paused)).toBe(false);
+        }
         await frame.locator("#scene").click();
+        await page.keyboard.down("KeyW");
+        await expect.poll(async () => (await read()).movement.y).toBe(-1);
+        await page.keyboard.up("KeyW");
+        await expect.poll(async () => (await read()).movement.y).toBe(0);
         await page.keyboard.down("ArrowRight");
         await expect.poll(async () => (await read()).movement.x).toBe(1);
         await page.keyboard.up("ArrowRight");
@@ -212,12 +300,16 @@ test("the touch arc shows action labels and the desktop guide retains symbols an
       }
     }
     if (mobile) continue;
+    const sidebar = page.locator(".sidebar");
+    await expect(sidebar).toBeVisible();
+    const overflow = await sidebar.evaluate((el) =>
+      Math.max(el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth),
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
     await expect(pad.locator("button:disabled")).toHaveCount(4 - count);
     const legend = page.locator(".legend");
     await expect(legend.locator("b")).toHaveCount(count);
-    await expect(legend.locator("kbd")).toHaveText(
-      ["WASD / ↑ ← ↓ →", "Space", "J", "K", "Shift"].slice(0, count + 1),
-    );
+    await expect(legend.locator("div > kbd")).toHaveText(["Space", "J", "K", "Shift"].slice(0, count));
     const boxes = await pad
       .locator("button")
       .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().toJSON()));
@@ -231,6 +323,10 @@ test("the touch arc shows action labels and the desktop guide retains symbols an
     }
   }
   if (mobile) return;
+  const bodySize = await page.locator(".details p").evaluate((el) => getComputedStyle(el).fontSize);
+  for (const selector of [".bar .menu", ".metadata .share", ".metadata select", ".legend"]) {
+    await expect(page.locator(selector)).toHaveCSS("font-size", bodySize);
+  }
   const brand = page.locator(".brand");
   await expect(brand).toHaveCSS("font-weight", "1000");
   await expect(brand.locator("b")).toHaveCSS("color", "rgb(54, 186, 255)");

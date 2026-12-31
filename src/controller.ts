@@ -1,5 +1,13 @@
 import { direction } from "./input/direction.js";
-import { ACTION_BINDINGS, ACTION_IDS, type InputConfig, type PadInput } from "./protocol.js";
+import {
+  keyboardBinding,
+  keyboardMovement,
+  type ActionId,
+  ACTION_BINDINGS,
+  ACTION_IDS,
+  type InputConfig,
+  type PadInput,
+} from "./protocol.js";
 import type { Messages } from "./i18n.js";
 
 interface PadHost {
@@ -18,7 +26,7 @@ function button(text: string): HTMLButtonElement {
 
 /** Desktop controls for the current game session and its keyboard legend. */
 export class Controller {
-  /** Persistent controls section below the game. */
+  /** Persistent controls for the desktop sidebar. */
   readonly root = document.createElement("section");
   private readonly heading = document.createElement("h3");
   private readonly movement = document.createElement("span");
@@ -34,7 +42,7 @@ export class Controller {
    * @param host - Session commands and the lifetime of the owning player.
    */
   constructor(
-    input: InputConfig,
+    private readonly input: InputConfig,
     private readonly host: PadHost,
   ) {
     this.root.className = "controller";
@@ -56,8 +64,19 @@ export class Controller {
     if (input.movement) {
       this.addMovement(input.movement);
       const row = document.createElement("div");
-      const keys = document.createElement("kbd");
-      keys.textContent = "WASD / ↑ ← ↓ →";
+      const keys = document.createElement("span");
+      keys.className = "directions";
+      keys.dir = "ltr";
+      // Preserve the physical arrangement of both movement clusters in every locale.
+      for (const layout of ["WASD", "↑←↓→"]) {
+        const cluster = document.createElement("span");
+        for (const symbol of layout) {
+          const key = document.createElement("kbd");
+          key.textContent = symbol;
+          cluster.append(key);
+        }
+        keys.append(cluster);
+      }
       row.append(this.movement, keys);
       legend.append(row);
     }
@@ -167,8 +186,47 @@ export class Controller {
     };
   }
 
+  /** Select and Start handle their own menu transitions after document capture. */
+  isSystemCommand(path: EventTarget[]): boolean {
+    return path.includes(this.select) || path.includes(this.start);
+  }
+
+  private readonly keys = new Map<string, ActionId | undefined>();
+
+  /** Route host keys over the existing pad channel without forwarding arbitrary keystrokes. */
+  keyDown(event: KeyboardEvent): void {
+    const binding = keyboardBinding(this.input, event.code);
+    if (!binding || this.controls.inert) return;
+    event.preventDefault();
+    if (event.repeat || this.keys.has(event.code)) return;
+    this.keys.set(event.code, binding.action);
+    this.sendKey(binding.action, true, false);
+  }
+
+  /** Release a press even if the focused element changed in the meantime. */
+  keyUp(code: string, cancelled = false): void {
+    const action = this.keys.get(code);
+    if (this.keys.delete(code)) this.sendKey(action, false, cancelled);
+  }
+
+  private sendKey(action: ActionId | undefined, down: boolean, cancelled: boolean): void {
+    if (!action)
+      this.host.send({ source: "keyboard", ...keyboardMovement(this.keys.keys(), this.input.movement) });
+    else {
+      // Either Shift key can keep the same action held.
+      const held = [...this.keys.values()].includes(action);
+      if (down || !held) this.host.send({ source: "keyboard", action, down, cancelled });
+    }
+  }
+
+  /** A frame focus change can move keyup into a different document. */
+  releaseKeys(): void {
+    for (const code of this.keys.keys()) this.keyUp(code, true);
+  }
+
   /** Cancel held input before the player disconnects the current frame. */
   reset(): void {
+    this.releaseKeys();
     for (const cancel of this.held.values()) cancel();
   }
 

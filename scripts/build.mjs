@@ -1,6 +1,6 @@
 import { generate, parse } from "css-tree";
 import { build } from "esbuild";
-import { chmod, readFile, cp, rm, mkdir, writeFile, glob } from "node:fs/promises";
+import { chmod, readFile, rm, mkdir, writeFile, glob } from "node:fs/promises";
 import { dirname, relative, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 
@@ -11,7 +11,14 @@ execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconf
 await buildStyles();
 
 // The browser shell is a static template, separate from the Node CLI.
-await cp("cli/site", "dist/cli/site", { recursive: true });
+// Inline the header mascot so offline games and nested shell URLs need no favicon request.
+const template = await readFile("cli/site/index.html", "utf8");
+const mascot = await readFile("src/assets/images/mascot.webp", "base64");
+await mkdir("dist/cli/site", { recursive: true });
+await writeFile(
+  "dist/cli/site/index.html",
+  template.replace("mascot.webp", "data:image/webp;base64," + mascot),
+);
 // Bundle once per SDK release. The host must never import code from the game origin.
 await build({
   entryPoints: ["dist/src/player.js"],

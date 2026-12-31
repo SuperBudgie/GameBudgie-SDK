@@ -25,7 +25,7 @@ const en = {
   copied: "Link copied",
   loading: "Loading game",
   error: "Game could not load",
-  movement: "Movement",
+  movement: "Move",
   language: "Language",
 };
 

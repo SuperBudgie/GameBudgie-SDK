@@ -38,7 +38,7 @@ function createWordmark(): HTMLSpanElement {
 export interface PlayerOptions {
   /** True skips the optional media preview. False preloads paused. */
   autoplay?: boolean;
-  /** Handle windowed Close from preview, gameplay or pause. */
+  /** Handle windowed Close in a hosted player. Standalone HTML has no windowed Close. */
   onClose?: () => void;
   /** Set false to disable game prompts while retaining toolbar sharing. */
   allowGameSharing?: boolean;
@@ -95,6 +95,9 @@ export class GamePlayer extends EventTarget {
   private readonly tools = document.createElement("div");
   private previewMenu = false;
   private menuPaused = false;
+  private static keyboardOwner?: GamePlayer;
+  private readonly pauseTitle = document.createElement("span");
+  private readonly pauseHeading = document.createElement("strong");
   private readonly pauseButton = document.createElement("button");
   private readonly muteButton = document.createElement("button");
   private readonly restartButton = document.createElement("button");
@@ -105,7 +108,6 @@ export class GamePlayer extends EventTarget {
   private readonly shares = new ShareRequests();
   private session = "";
   private embeddedPort?: MessagePort;
-  private readonly shareFile?: File;
   private readonly loadTimeoutMs: number;
   private closing: Promise<void> | undefined;
   private connected = false;
@@ -147,13 +149,6 @@ export class GamePlayer extends EventTarget {
       audio: options.audio && isAudioState(options.audio) ? { ...options.audio } : loadAudio(),
       locale: normalizeLocale(options.locale ?? navigator.language),
     };
-    if (location.protocol === "file:" && options.embeddedHtml && navigator.canShare) {
-      // Capture only the original document before any session UI is mounted.
-      const file = new File(["<!doctype html>\n", document.documentElement.outerHTML], "game.html", {
-        type: "text/html",
-      });
-      if (navigator.canShare({ files: [file] })) this.shareFile = file;
-    }
     this.controller = new Controller(options.manifest.input ?? {}, {
       signal: this.abort.signal,
       send: (input) => this.send("pad", input),
@@ -186,10 +181,32 @@ export class GamePlayer extends EventTarget {
       fallback: createWordmark(),
       cover: media("cover"),
       clip: media("video"),
-      onPlay: () => this.play(),
+      onPlay: (event) => {
+        // Request while the tap still has transient activation. Playback must
+        // proceed immediately even if the browser delays or denies fullscreen.
+        if (
+          event.isTrusted &&
+          matchMedia("(pointer: coarse)").matches &&
+          document.fullscreenEnabled &&
+          !document.fullscreenElement
+        ) {
+          void this.enterMobileFullscreen();
+        }
+        this.play();
+      },
+      onFullscreen: () => this.fullscreenButton.click(),
       audio: this.state.audio,
       setAudio: (value) => this.setAudio(value),
     });
+  }
+
+  /** Automatic entry is optional in embedded browsers and permission-restricted frames. */
+  private async enterMobileFullscreen(): Promise<void> {
+    try {
+      await this.host.requestFullscreen();
+    } catch {
+      // Keep the windowed shell and its manual fullscreen control available.
+    }
   }
 
   /** Exit fullscreen in place or let the host close the shell. */
@@ -243,10 +260,11 @@ export class GamePlayer extends EventTarget {
     audio.className = "audio";
     audio.append(this.muteButton, this.volume);
     tools.id = "game-menu";
-    tools.append(this.pauseButton, audio, this.restartButton);
+    tools.append(this.pauseHeading, this.pauseTitle, this.pauseButton, audio, this.restartButton);
     this.menu.className = "menu";
     this.menu.setAttribute("aria-controls", tools.id);
-    this.bar.append(brand, this.menu, this.fullscreenButton, this.closeButton, tools);
+    this.bar.append(brand, this.menu, this.fullscreenButton, this.closeButton);
+    stage.append(tools);
     const details = document.createElement("section");
     details.className = "details";
     const row = document.createElement("div");
@@ -265,11 +283,22 @@ export class GamePlayer extends EventTarget {
       if (this.ready && !this.userPaused) this.iframe.focus({ preventScroll: true });
     };
     row.append(this.title, this.shareButton, this.language);
-    details.append(row, this.description, this.controller.root);
+    details.append(row, this.description);
     this.toast.className = "toast";
     this.toast.setAttribute("role", "status");
     this.toast.setAttribute("aria-atomic", "true");
-    this.shell.append(this.bar, stage, details, this.toast);
+    const sidebar = document.createElement("aside");
+    sidebar.className = "sidebar";
+    if (this.controller.root.hidden) {
+      const companion = document.createElement("slot");
+      companion.name = "companion";
+      const fallback = document.createElement("div");
+      fallback.className = "companion";
+      fallback.setAttribute("aria-hidden", "true");
+      companion.append(fallback);
+      sidebar.append(companion);
+    } else sidebar.append(this.controller.root);
+    this.shell.append(this.bar, stage, sidebar, details, this.toast);
     shadow.append(style, this.shell);
     root.append(this.host);
   }
@@ -277,6 +306,11 @@ export class GamePlayer extends EventTarget {
   private setPlaying(active: boolean) {
     if (this.active === active) return;
     this.active = active;
+    if (active && !this.state.paused) {
+      const previous = GamePlayer.keyboardOwner;
+      if (previous && previous !== this) previous.pause();
+      GamePlayer.keyboardOwner = this;
+    } else this.releaseKeyboard();
     this.dispatchEvent(new Event(active ? "gameplaystart" : "gameplaystop"));
   }
   private bindSession(signal: AbortSignal): void {
@@ -361,6 +395,7 @@ export class GamePlayer extends EventTarget {
   private togglePauseMenu(): void {
     this.setPaused(!this.userPaused);
     this.menuPaused = this.userPaused;
+    if (this.menuPaused) this.pauseButton.focus({ preventScroll: true });
   }
 
   private toggleMenu(): void {
@@ -380,8 +415,9 @@ export class GamePlayer extends EventTarget {
         if (this.tools.hidden || this.failed) return;
         const path = event.composedPath();
         if (
+          this.externalInput(path) ||
           path.includes(this.tools) ||
-          path.includes(this.controller.root) ||
+          this.controller.isSystemCommand(path) ||
           path.includes(this.menu) ||
           path.includes(this.closeButton) ||
           path.includes(this.fullscreenButton) ||
@@ -415,12 +451,64 @@ export class GamePlayer extends EventTarget {
       },
       { signal },
     );
-    this.shareButton.addEventListener("click", () => void this.share(this.prepare({})), { signal });
+    this.shareButton.addEventListener(
+      "click",
+      async () => {
+        if (!/^https?:$/.test(location.protocol) || this.shareButton.disabled) return;
+        const session = this.session;
+        const plan = this.prepare({});
+        if (plan?.method === "native") {
+          this.shareButton.disabled = true;
+          try {
+            const status = await executeShare(plan);
+            // A deliberate dismissal must never open a second prompt.
+            if (status !== "failed" && status !== "unavailable") return;
+          } finally {
+            this.shareButton.disabled = false;
+          }
+        }
+        if (!signal.aborted && session === this.session) this.showSocialLinks();
+      },
+      { signal },
+    );
+  }
+
+  /** Open a composer only after the player chooses a destination. */
+  private showSocialLinks(): void {
+    const labels = messagesFor(this.state.locale);
+    const dialog = document.createElement("dialog");
+    const heading = document.createElement("h2");
+    heading.id = "social-title";
+    heading.textContent = labels.shareHeading;
+    dialog.setAttribute("aria-labelledby", heading.id);
+    dialog.append(heading);
+    const url = encodeURIComponent(location.href);
+    for (const [name, href] of [
+      ["X", "https://twitter.com/intent/tweet?url=" + url],
+      ["Telegram", "https://t.me/share/url?url=" + url],
+      ["WhatsApp", "https://wa.me/?text=" + url],
+    ] as const) {
+      const button = document.createElement("button");
+      button.textContent = name;
+      button.onclick = () => {
+        window.open(href, "_blank", "noopener,noreferrer");
+        dialog.close();
+      };
+      dialog.append(button);
+    }
+    const cancel = document.createElement("button");
+    cancel.textContent = labels.cancel;
+    cancel.autofocus = true;
+    cancel.onclick = () => dialog.close();
+    dialog.append(cancel);
+    dialog.onclose = () => dialog.remove();
+    this.shell.append(dialog);
+    dialog.showModal();
   }
 
   private prepare(content: GameShare) {
     const title = localizedGame(this.options.manifest, this.state.locale).title;
-    return prepareShare(title, content, this.shareFile);
+    return prepareShare(title, content);
   }
 
   private async share(plan: SharePlan | undefined) {
@@ -442,6 +530,24 @@ export class GamePlayer extends EventTarget {
     this.toast.textContent = "";
   }
 
+  private releaseKeyboard(): void {
+    if (GamePlayer.keyboardOwner === this) GamePlayer.keyboardOwner = undefined;
+    this.controller.releaseKeys();
+  }
+
+  /** Ignore the player's own controls and inspect the original target across open shadow roots. */
+  private externalInput(path: EventTarget[]): boolean {
+    return (
+      !path.includes(this.host) &&
+      path.some(
+        (node) =>
+          node instanceof Element &&
+          (node.matches("input,textarea,select,[role=textbox],[role=radio],[role=combobox]") ||
+            (node instanceof HTMLElement && node.isContentEditable)),
+      )
+    );
+  }
+
   private bindLifecycle(signal: AbortSignal): void {
     document.addEventListener(
       "visibilitychange",
@@ -451,16 +557,43 @@ export class GamePlayer extends EventTarget {
       },
       { signal },
     );
+    const pauseForInput = (event: Event) => {
+      if (GamePlayer.keyboardOwner === this && this.externalInput(event.composedPath())) this.pause();
+    };
+    document.addEventListener("focusin", pauseForInput, { capture: true, signal });
+    document.addEventListener("pointerdown", pauseForInput, { capture: true, signal });
+    window.addEventListener("blur", () => this.controller.releaseKeys(), { signal });
+    window.addEventListener("keyup", (event) => this.controller.keyUp(event.code), { capture: true, signal });
     window.addEventListener(
       "keydown",
       (e) => {
-        if (this.previewMenu && e.code === "Escape") {
+        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        const path = e.composedPath();
+        if (this.externalInput(path) || path.some((node) => node instanceof HTMLDialogElement)) return;
+        const ownsKeys = GamePlayer.keyboardOwner === this;
+        if (e.code !== "Escape") {
+          // Preserve native button activation, browser navigation and host shortcuts.
+          if (
+            ownsKeys &&
+            !path.some(
+              (node) =>
+                node instanceof Element &&
+                node.matches(
+                  "button,a[href],input,textarea,select,[contenteditable],[role=button],[role=link],summary",
+                ),
+            )
+          )
+            this.controller.keyDown(e);
+          return;
+        }
+        if (e.repeat) return;
+        if (this.previewMenu && this.host.matches(":focus-within")) {
           this.previewMenu = false;
           this.render();
           this.menu.focus();
           return;
         }
-        if (this.preview || e.code !== "Escape" || e.repeat || !this.host.matches(":focus-within")) return;
+        if (this.preview || !this.ready || (!ownsKeys && !this.host.matches(":focus-within"))) return;
         e.preventDefault();
         this.togglePauseMenu();
       },
@@ -485,6 +618,7 @@ export class GamePlayer extends EventTarget {
 
   private syncPause(): void {
     this.state = { ...this.state, paused: this.userPaused || this.hidden };
+    if (this.state.paused) this.releaseKeyboard();
     this.render();
     this.sendState();
   }
@@ -638,7 +772,9 @@ export class GamePlayer extends EventTarget {
 
   private renderToolbar(messages: Messages): void {
     const fullscreen = document.fullscreenElement === this.host;
-    this.closeButton.hidden = !fullscreen && !this.options.onClose;
+    // Standalone files have no parent catalog. Fullscreen still needs an exit.
+    this.closeButton.hidden =
+      !fullscreen && (this.options.embeddedHtml !== undefined || !this.options.onClose);
     this.closeButton.textContent = fullscreen ? messages.exitFullscreen : messages.close;
     this.fullscreenButton.hidden = fullscreen;
     this.menu.textContent = messages.menu;
@@ -660,10 +796,11 @@ export class GamePlayer extends EventTarget {
     this.fullscreenButton.textContent = messages.fullscreen;
     this.fullscreenButton.setAttribute("aria-pressed", String(fullscreen));
     this.fullscreenButton.disabled = !document.fullscreenEnabled;
-    this.shareButton.hidden = location.protocol === "file:" && !this.shareFile;
+    this.shareButton.hidden = !/^https?:$/.test(location.protocol);
     this.shareButton.textContent = messages.share;
     this.pauseButton.disabled = !this.ready;
-    for (const button of this.bar.querySelectorAll("button")) button.title = button.textContent ?? "";
+    for (const button of this.shell.querySelectorAll<HTMLButtonElement>(".bar button, .tools button"))
+      button.title = button.textContent ?? "";
   }
 
   private renderStatus(messages: Messages): void {
@@ -671,15 +808,11 @@ export class GamePlayer extends EventTarget {
     const paused = !this.preview && this.ready && this.userPaused && !this.failed;
     this.status.classList.toggle("paused", paused);
     this.shell.classList.toggle("paused", paused);
-    if (paused) {
-      const name = document.createElement("strong");
-      name.textContent = this.title.textContent;
-      const state = document.createElement("span");
-      state.textContent = messages.paused;
-      this.status.replaceChildren(name, state);
-    } else {
-      this.status.textContent = this.failed ? messages.error : messages.loading;
-    }
+    this.pauseTitle.hidden = !paused;
+    this.pauseTitle.textContent = paused ? this.title.textContent : "";
+    this.pauseHeading.hidden = !paused;
+    this.pauseHeading.textContent = paused ? messages.paused : "";
+    this.status.textContent = paused ? "" : this.failed ? messages.error : messages.loading;
   }
 
   private closeFrame(): Promise<void> | undefined {

@@ -207,3 +207,23 @@ test("long messages open at the beginning with fixed confirmation controls", asy
   await cancel.click();
   expect(await frame.evaluate(() => window.request)).toBe("cancelled");
 });
+
+for (const reason of ["NotAllowedError", "AbortError"]) {
+  test("shell handles native share rejection: " + reason, async ({ page }) => {
+    await setup(page);
+    await page.evaluate((name) => {
+      Object.defineProperty(navigator, "share", {
+        value: async () => {
+          window.attempted = true;
+          throw new DOMException("Rejected", name);
+        },
+      });
+    }, reason);
+    const share = page.locator(".metadata .share");
+    await share.click();
+    await expect.poll(() => page.evaluate(() => window.attempted)).toBe(true);
+    await expect(share).toBeEnabled();
+    if (reason === "AbortError") await expect(page.getByRole("dialog")).toHaveCount(0);
+    else await expect(page.getByRole("button", { name: "Telegram" })).toBeVisible();
+  });
+}

@@ -36,14 +36,13 @@ export interface SharePlan {
 }
 
 /** Resolve capabilities once so the confirmation and operation cannot diverge. */
-export function prepareShare(title: string, content: GameShare, file?: File): SharePlan | undefined {
+export function prepareShare(title: string, content: GameShare): SharePlan | undefined {
   const data: ShareData = { title };
   if (content.text) data.text = content.text;
   if (["https:", "http:"].includes(location.protocol)) data.url = location.href;
-  else if (!file) return;
+  else return;
   if (typeof navigator.share === "function") {
-    if (file) data.files = [file];
-    else if (content.image) {
+    if (content.image) {
       const image = new File([content.image], "game." + formats.get(content.image.type), {
         type: content.image.type,
       });
@@ -76,6 +75,6 @@ export async function executeShare(plan?: SharePlan): Promise<ShareStatus> {
 }
 
 /** Share directly from a top-level game with no host bridge. */
-export function shareGame(title: string, content: GameShare, file?: File): Promise<ShareStatus> {
-  return executeShare(prepareShare(title, content, file));
+export function shareGame(title: string, content: GameShare): Promise<ShareStatus> {
+  return executeShare(prepareShare(title, content));
 }

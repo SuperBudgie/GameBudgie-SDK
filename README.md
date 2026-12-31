@@ -61,7 +61,7 @@ Run `gamebudgie build [source] [output] [--platform html|web|gamebudgie]` with t
 
 Standalone builds allow only inline JSON data scripts inside `<template>`. Keep executable code in the main module so shared dependencies initialize once. Use `build --platform web` if templates need their own scripts.
 
-The standalone HTML embeds the same player and toolbar as dev and web builds. Fullscreen toggles the entire player when the browser allows it. Local file sharing is visible only when the browser supports sharing the HTML file. Hosted games share their URL. Use embedded HTML only for trusted game code. Use one external module entry, relative imports, linked CSS, and local media referenced in HTML, CSS or literal `new URL("./asset.png", import.meta.url)` expressions. Stylesheet links retain their media rules and attributes. Use build --platform web for stylesheets with integrity hashes because bundling changes the CSS bytes. The standard manifest fetch is embedded. Dynamic requests, external services and generated URLs may still require a server. Test offline before sharing. Browser persistence on file URLs varies. Use web for projects needing HTTP or separate resources. The CLI never overwrites an existing output. ZIP and HTML assembly use memory proportional to the game size.
+The standalone HTML embeds the same player and toolbar as dev and web builds. Fullscreen toggles the entire player when the browser allows it. Share opens the native share sheet or a choice of social platforms for HTTP(S) games. Local files hide Share because they have no public link. Use embedded HTML only for trusted game code. Use one external module entry, relative imports, linked CSS, and local media referenced in HTML, CSS or literal `new URL("./asset.png", import.meta.url)` expressions. Stylesheet links retain their media rules and attributes. Use build --platform web for stylesheets with integrity hashes because bundling changes the CSS bytes. The standard manifest fetch is embedded. Dynamic requests, external services and generated URLs may still require a server. Test offline before sharing. Browser persistence on file URLs varies. Use web for projects needing HTTP or separate resources. The CLI never overwrites an existing output. ZIP and HTML assembly use memory proportional to the game size.
 
 The previous export, pack and preview commands have been removed. Open the HTML directly or serve the web directory over HTTP.
 
@@ -285,8 +285,7 @@ shareButton.onclick = async () => {
 Use `game.share()` for a plain game link. The player owns the localized title and URL.
 Game requests require confirmation in the player before native sharing or clipboard access.
 Text is optional (2,000 UTF-16 units maximum). Optional PNG, JPEG or WebP blobs up to 5 MiB are
-attached when supported. Clipboard fallback copies text and the link. Local standalone builds share
-the HTML file instead of an image when supported and never copy a file path.
+attached when supported. Clipboard fallback copies text and the link. Local files return `unavailable`.
 Outcomes are `shared`, `copied`, `cancelled`, `unavailable` or `failed`.
 
 ```js
@@ -316,8 +315,8 @@ The SDK bundles the mascot and toolbar icons locally. The toolbar sits above the
 share dialog uses the same espresso background, cream text and amber actions. Labels follow the
 player locale and remain available to assistive technology when controls collapse to icons.
 
-Windowed Close calls `onClose` directly from preview, gameplay and pause. Without a
-handler it stays hidden. Clicking outside the menu resumes a paused game or leaves
+In hosted shells, windowed Close calls `onClose` directly from preview, gameplay and pause.
+It stays hidden without a handler and in standalone HTML files. Clicking outside the menu resumes a paused game or leaves
 the preview visible. Muting disables the volume sliders and preserves the gain.
 
 ### Game viewport
@@ -331,12 +330,20 @@ Move instructions and statistics into dialogs when space is limited.
 
 Check at least 640 × 360, 960 × 540, 360 × 640 and 844 × 390.
 
-Fullscreen is opt-in. Its floating Close exits fullscreen without
+On devices with a coarse primary pointer, tapping **Play game** requests fullscreen
+for the player. Playback starts immediately, even if fullscreen is unavailable or denied.
+Desktop play, autoplay, programmatic play and resume leave the current display mode unchanged.
+The floating Close exits fullscreen without
 reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.
+
+The playing SDK player handles configured keyboard shortcuts even when focus moves to ordinary page content.
+Focusing an external form field or editable region pauses the game without taking focus away from that field.
+Menu and Escape open a centered pause menu. Resume restores game focus. The virtual pad keeps gameplay active.
+These rules apply within the document that mounts the player, including third-party pages using `createPlayer`.
 
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
 game and exposes Resume and Restart. Share and language stay with the title. On desktop, the shell
-keeps the header and game in view and places an interactive controller below the game.
+keeps the 16:9 game beside a scrollable controls panel on wide landscape screens without a coarse primary pointer. Games without movement or actions expose a named `companion` slot in its place. A host can supply an illustration or interactive scene by appending an element with `slot="companion"` to the player host. The default artwork shows Budgie flying a toy plane. The movement guide shows WASD and the arrow keys together. Standard shortcuts fit beside the stage. The panel scrolls if translated labels need more space. Narrow layouts and fullscreen hide the sidebar.
 Drag the D-pad or joystick to move, or hold an enabled face button to perform its action.
 Select toggles the player menu. Start launches the game from preview or toggles pause during play.
 These two buttons belong to the player and never consume manifest action slots.
