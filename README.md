@@ -336,7 +336,7 @@ reloading the game. Reserve the upper end corner for Menu and Close in fullscree
 
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
 game and exposes Resume and Restart. Share and language stay with the title. On desktop, the shell
-keeps the 16:9 game beside a scrollable controls panel on wide screens with a fine pointer. Games without movement or actions expose a named `companion` slot in its place. A host can supply an illustration or interactive scene by appending an element with `slot="companion"` to the player host. The default artwork shows Budgie flying a toy plane. The movement guide shows WASD and the arrow keys together. Narrow layouts and fullscreen hide the sidebar.
+keeps the 16:9 game beside a scrollable controls panel on wide landscape screens without a coarse primary pointer. Games without movement or actions expose a named `companion` slot in its place. A host can supply an illustration or interactive scene by appending an element with `slot="companion"` to the player host. The default artwork shows Budgie flying a toy plane. The movement guide shows WASD and the arrow keys together. Standard shortcuts fit beside the stage. The panel scrolls if translated labels need more space. Narrow layouts and fullscreen hide the sidebar.
 Drag the D-pad or joystick to move, or hold an enabled face button to perform its action.
 Select toggles the player menu. Start launches the game from preview or toggles pause during play.
 These two buttons belong to the player and never consume manifest action slots.

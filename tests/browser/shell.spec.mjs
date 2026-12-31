@@ -55,6 +55,24 @@ test("menu keeps audio and lifecycle separate from the persistent share action",
   expect(await page.evaluate(() => window.closedPlayer)).toBe(true);
 });
 
+test("the shortcut guide dismisses the menu and Select toggles it once", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile-chromium");
+  await page.goto("http://127.0.0.1:4173/");
+  const menu = page.locator(".menu");
+  const guide = page.locator(".legend kbd").last();
+  await menu.click();
+  await guide.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".status.paused")).toBeHidden();
+
+  // Both clicks belong to Select. Document capture must not toggle the menu twice.
+  const select = page.locator(".pad-system button").first();
+  await select.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await select.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+});
+
 test("desktop shell fits the stage above the fold with square corners", async ({ page }, info) => {
   test.skip(info.project.name === "mobile-chromium");
   await page.goto("http://127.0.0.1:4173/");
@@ -73,6 +91,7 @@ test("desktop shell fits the stage above the fold with square corners", async ({
     await page.setViewportSize({ width, height });
     const stage = await page.locator(".stage").boundingBox();
     const shellWidth = (await shell.boundingBox()).width;
+    await expect(page.locator(".sidebar")).toBeVisible();
     const sidebar = await page.locator(".sidebar").boundingBox();
     expect(Math.abs(stage.height - sidebar.height)).toBeLessThan(1);
     expect(Math.abs(stage.width + sidebar.width - shellWidth)).toBeLessThan(1);
@@ -222,6 +241,12 @@ test("the touch arc shows action labels and the desktop guide retains symbols an
       }
     }
     if (mobile) continue;
+    const sidebar = page.locator(".sidebar");
+    await expect(sidebar).toBeVisible();
+    const overflow = await sidebar.evaluate((el) =>
+      Math.max(el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth),
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
     await expect(pad.locator("button:disabled")).toHaveCount(4 - count);
     const legend = page.locator(".legend");
     await expect(legend.locator("b")).toHaveCount(count);
@@ -239,6 +264,10 @@ test("the touch arc shows action labels and the desktop guide retains symbols an
     }
   }
   if (mobile) return;
+  const bodySize = await page.locator(".details p").evaluate((el) => getComputedStyle(el).fontSize);
+  for (const selector of [".bar .menu", ".metadata .share", ".metadata select", ".legend"]) {
+    await expect(page.locator(selector)).toHaveCSS("font-size", bodySize);
+  }
   const brand = page.locator(".brand");
   await expect(brand).toHaveCSS("font-weight", "1000");
   await expect(brand.locator("b")).toHaveCSS("color", "rgb(54, 186, 255)");

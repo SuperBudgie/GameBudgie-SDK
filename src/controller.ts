@@ -178,6 +178,11 @@ export class Controller {
     };
   }
 
+  /** Select and Start handle their own menu transitions after document capture. */
+  isSystemCommand(path: EventTarget[]): boolean {
+    return path.includes(this.select) || path.includes(this.start);
+  }
+
   /** Cancel held input before the player disconnects the current frame. */
   reset(): void {
     for (const cancel of this.held.values()) cancel();

@@ -1,4 +1,4 @@
-/* The wordmark needs only the Latin subset, even in localized shells. */
+/* The bundled Latin face falls back to system fonts for other scripts. */
 @font-face {
   font-family: "GameBudgie Nunito";
   font-style: normal;
@@ -16,7 +16,7 @@
   --border: #875336;
   --accent: #ffc32a;
   display: block;
-  container-type: inline-size;
+  container: player / inline-size;
   font:
     500 14px/1.4 "GameBudgie Nunito",
     ui-rounded,
@@ -54,7 +54,7 @@ dialog footer {
 .brand {
   margin-inline-end: auto;
   font-family: "GameBudgie Nunito", system-ui;
-  font-size: clamp(26px, 2.48cqw, 42px);
+  font-size: 1.75em;
   font-weight: 1000;
   letter-spacing: -1.2px;
   gap: 0;
@@ -73,7 +73,7 @@ dialog footer {
   width: 47px;
   height: 56px;
   margin-inline-end: 6px;
-  background: url("../images/mascot.webp") left center / auto 100% no-repeat;
+  background: url("../images/mascot.webp") center / contain no-repeat;
 }
 iframe,
 .status {
@@ -91,7 +91,6 @@ iframe,
   background: radial-gradient(ellipse at center, #512613, var(--base));
   text-align: center;
   padding: 12px;
-  font-size: 18px;
   font-weight: 800;
 }
 .status::before {
@@ -146,7 +145,7 @@ dialog button:last-child,
 .bar .resume {
   background: linear-gradient(#ffd54a, #ffb608);
   color: var(--base);
-  font-size: 14px;
+  font-size: 1em;
   gap: 6px;
   padding: 0 16px;
 }
@@ -193,10 +192,9 @@ dialog button:last-child,
   gap: 4px;
   overflow-wrap: anywhere;
   color: #ffe0a0;
-  font-size: 16px;
 }
 .status.paused strong {
-  font-size: 22px;
+  font-size: 1.35em;
   color: var(--ink);
   max-width: 100%;
   overflow: hidden;
@@ -259,7 +257,7 @@ dialog img {
   border-radius: 12px;
 }
 dialog h2 {
-  font-size: 1.35rem;
+  font-size: 1.35em;
   margin: 0 0 10px;
 }
 dialog p {
@@ -327,7 +325,6 @@ dialog footer {
   color: var(--base);
   background: linear-gradient(#ffdb50, #ffb608);
   box-shadow: 0 3px 16px #1c0c0866;
-  font-size: 16px;
   font-weight: 800;
 }
 .preview-media > button::before {
@@ -338,7 +335,7 @@ dialog footer {
   background: currentColor;
 }
 .preview-media > button:last-child {
-  font-size: clamp(16px, 2.16cqw, 27px);
+  font-size: 1.25em;
   padding: 0.48em 1em;
   border-radius: 2em;
   border-color: #ffc441;
@@ -372,6 +369,8 @@ dialog footer {
 }
 .shell {
   position: relative;
+  /* Menu, metadata and shortcut labels share one readable body size. */
+  font-size: clamp(16px, min(1.35cqw, 2.4dvh), 20px);
   --stage-limit: calc(100dvh - 74px);
   margin: auto;
   overflow: clip;
@@ -379,7 +378,7 @@ dialog footer {
 }
 /* Keep the video and header in view on short landscape screens. */
 @media (orientation: landscape) and (min-height: 481px) {
-  @container (min-width: 701px) {
+  @container player (min-width: 701px) {
     .shell {
       max-width: min(96%, 1600px, calc(var(--stage-limit) * 16 / 9));
     }
@@ -387,7 +386,7 @@ dialog footer {
 }
 .bar .menu,
 .bar .restart {
-  font-size: clamp(15px, 1.21cqw, 20px);
+  font-size: 1em;
   gap: 7px;
   border: var(--control-border);
   padding: 0 15px;
@@ -445,7 +444,7 @@ dialog footer {
   border-top: 1px solid #ffffff30;
   min-height: clamp(42px, 5cqw, 62px);
   font-weight: 800;
-  font-size: clamp(13px, 1.42cqw, 19px);
+  font-size: 0.875em;
   font-variant-numeric: tabular-nums;
   direction: ltr;
 }
@@ -480,7 +479,7 @@ dialog footer {
 }
 .details {
   font-family: "GameBudgie Nunito", system-ui;
-  padding: clamp(14px, 1.55cqw, 27px) 2.1cqw 22px;
+  padding: clamp(14px, 1.55%, 24px) 2.1% 18px;
   border-top: 1px solid #784529;
 }
 .metadata {
@@ -490,15 +489,16 @@ dialog footer {
 .title {
   font-weight: 1000;
   flex: 1 1 240px;
-  font-size: clamp(20px, 2.82cqw, 48px);
+  font-size: 1.75em;
+  line-height: 1.2;
   margin: 0;
   letter-spacing: -0.5px;
   overflow-wrap: anywhere;
 }
 .metadata .share,
 select {
-  font-size: clamp(15px, 1.45cqw, 24px);
-  min-height: clamp(44px, 3.8cqw, 66px);
+  font-size: 1em;
+  min-height: clamp(44px, 3.8cqw, 54px);
   border-radius: 40px;
   font-weight: 850;
   border: var(--control-border);
@@ -518,7 +518,6 @@ select:dir(rtl) {
   background-position: right 12px center;
 }
 .details p {
-  font-size: clamp(16px, 1.43cqw, 23px);
   line-height: 1.4;
   margin: 3px 0 0;
   color: #fff0dc;
@@ -531,8 +530,15 @@ select:dir(rtl) {
   height: 100%;
   background: #25160f url("../images/companion.webp") center / cover no-repeat;
 }
-@media (pointer: fine) and (min-height: 481px) and (orientation: landscape) {
-  @container (min-width:1000px) {
+/* A slotted iframe cannot bubble a click to the host. Let the first click
+   reach the sidebar while the menu is open, without activating the scene. */
+.shell:has(.tools:not([hidden])) .sidebar slot::slotted(*) {
+  pointer-events: none;
+}
+
+/* Keyboard-only desktops can report no primary pointer. */
+@media (min-height: 481px) and (orientation: landscape) and (not (pointer: coarse)) {
+  @container player (min-width: 1000px) {
     :host(:not(:fullscreen)) .shell {
       display: grid;
       grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
@@ -554,7 +560,7 @@ select:dir(rtl) {
       grid-column: 2;
       grid-row: 2;
       position: relative;
-      contain: size;
+      container-type: size;
       overflow: auto;
       scrollbar-width: thin;
       scrollbar-color: #805238 transparent;
@@ -570,12 +576,29 @@ select:dir(rtl) {
       align-content: safe center;
       min-height: 100%;
       margin: 0;
-      padding: clamp(14px, 1.55cqw, 32px);
-      gap: clamp(20px, 2.25cqw, 42px);
+      padding: 4cqw 5cqw;
+      gap: 5cqw;
       border: none;
     }
     .controller h3 {
-      font-size: clamp(22px, 2.44cqw, 42px);
+      font-size: 1.35em;
+      line-height: 1.2;
+    }
+    /* Keep the complete diagram visible as shortcuts are added. Long
+       localized labels may still wrap and scroll within the sidebar. */
+    .controller:has(.legend div:nth-child(4)) {
+      padding-block: 2.5cqw;
+      gap: 2cqw;
+    }
+    .controller:has(.legend div:nth-child(4)) .pad {
+      width: 86%;
+      justify-self: center;
+    }
+    .legend:has(div:nth-child(4)) div {
+      padding-block: 1.85cqw;
+    }
+    .legend:has(div:nth-child(4)) div:has(.directions) {
+      padding-bottom: 3cqw;
     }
   }
 }
@@ -627,7 +650,7 @@ select:dir(rtl) {
   width: 10cqw;
   height: 8cqw;
   text-transform: uppercase;
-  font-size: max(8px, 2.36cqw);
+  font-size: clamp(7px, 2.36cqw, 13px);
   border: none;
   background: transparent;
 }
@@ -755,14 +778,13 @@ select:dir(rtl) {
 }
 .legend {
   display: grid;
-  font-size: clamp(16px, 1.72cqw, 28px);
   font-weight: 900;
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
 .legend div {
   gap: 4cqw;
-  padding: 4.5cqw 1.5cqw;
+  padding: 3.1cqw 0;
 }
 .legend div + div {
   border-top: 1px solid #be927666;
@@ -798,7 +820,7 @@ select:dir(rtl) {
   flex: none;
   width: 10cqw;
   height: 10cqw;
-  font-size: 6cqw;
+  font-size: clamp(14px, 6cqw, 22px);
 }
 .legend kbd {
   margin-inline-start: auto;
@@ -814,9 +836,9 @@ select:dir(rtl) {
     inset 0 -2px 2px #fff1d9,
     0 4px #ae734e,
     0 6px 5px #16090099;
-  font:
-    1000 clamp(14px, 5.7cqw, 26px) "GameBudgie Nunito",
-    system-ui;
+  font: inherit;
+  font-size: 0.9em;
+  line-height: 1.25;
 }
 .directions kbd {
   width: 100%;
@@ -826,7 +848,7 @@ select:dir(rtl) {
   font-family: system-ui;
   font-weight: 800;
   line-height: 1.2;
-  font-size: max(12px, 5cqw);
+  font-size: clamp(12px, 5cqw, 20px);
 }
 :host(:fullscreen) .shell,
 :host(:fullscreen) .stage {
@@ -865,20 +887,17 @@ select:dir(rtl) {
   width: max-content;
   max-width: calc(100cqw - 24px);
 }
-@container (max-width:700px) {
+@container player (max-width:700px) {
   .shell {
     border: 0;
     border-radius: 0;
-  }
-  .controller {
-    display: none;
   }
   .bar {
     gap: 2px;
     padding: 5px 8px;
   }
   .brand {
-    font-size: 17px;
+    font-size: 1.25em;
   }
   .brand::before {
     width: 33px;
@@ -903,9 +922,7 @@ select:dir(rtl) {
   }
   .title {
     flex-basis: 100%;
-  }
-  .details p {
-    font-size: 14px;
+    font-size: 1.35em;
   }
   .transport {
     padding: 0 8px;
@@ -914,11 +931,6 @@ select:dir(rtl) {
   }
   .transport .expand,
   .transport input:not(.seek) {
-    display: none;
-  }
-}
-@media (pointer: coarse) {
-  .controller {
     display: none;
   }
 }
@@ -937,7 +949,7 @@ select:dir(rtl) {
     padding-block: 3px;
   }
 }
-@container (min-width:701px) {
+@container player (min-width:701px) {
   .status.paused {
     background: #12080535;
     color: transparent;
@@ -949,7 +961,7 @@ select:dir(rtl) {
     visibility: hidden;
   }
 }
-@container (max-width:700px) {
+@container player (max-width:700px) {
   .tools {
     inset-inline: 8px;
     width: fit-content;

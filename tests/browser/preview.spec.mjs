@@ -67,6 +67,16 @@ test("preview waits for Play, localizes copy and falls back to the cover", async
   await expect(page.locator("iframe")).toHaveJSProperty("inert", false);
 });
 
+test("dismissing the preview menu from the panel keeps the game paused", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile-chromium");
+  await openPreview(page);
+  await page.locator(".menu").click();
+  await page.locator(".legend kbd").last().click();
+  await expect(page.locator(".tools")).toBeHidden();
+  await expect(page.locator(".preview")).toBeVisible();
+  expect(await page.evaluate(() => window.starts)).toBe(0);
+});
+
 test("portrait clip pauses and resumes independently of gameplay", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.emulateMedia({ reducedMotion: "no-preference" });

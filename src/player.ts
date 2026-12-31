@@ -399,7 +399,7 @@ export class GamePlayer extends EventTarget {
         const path = event.composedPath();
         if (
           path.includes(this.tools) ||
-          path.includes(this.controller.root) ||
+          this.controller.isSystemCommand(path) ||
           path.includes(this.menu) ||
           path.includes(this.closeButton) ||
           path.includes(this.fullscreenButton) ||
