@@ -387,6 +387,8 @@ async function usePointerGame(page) {
 test("the companion loads only for a visible desktop slot and releases its canvases", async ({
   page,
 }, info) => {
+  // Keep the GPU idle between keyboard steps, including under software WebGL.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const requests = [];
   page.on("request", (request) => {
     if (request.url().endsWith("/_sdk/companion/index.js")) requests.push(request.url());

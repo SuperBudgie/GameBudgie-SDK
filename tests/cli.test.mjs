@@ -620,3 +620,22 @@ test("preview files are required across exporters and inlined in standalone HTML
     await rm(cwd, { recursive: true, force: true });
   }
 });
+
+test("standalone HTML embeds the Blender mesh only for companion games", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-companion-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const root = join(cwd, "demo");
+  await cp("templates/canvas", root, { recursive: true });
+  const mesh = (await readFile("src/assets/companion/budgie.gz", "base64")).slice(0, 80);
+  const build = async (output) => {
+    execFileSync(process.execPath, [cli, "build", "demo", output], { cwd, stdio: "pipe" });
+    return readFile(join(cwd, output), "utf8");
+  };
+  assert.ok(!(await build("controller.html")).includes(mesh));
+  const path = join(root, "game.json");
+  const manifest = JSON.parse(await readFile(path, "utf8"));
+  delete manifest.input;
+  delete manifest.translations;
+  await writeFile(path, JSON.stringify(manifest));
+  assert.ok((await build("pointer.html")).includes(mesh));
+});

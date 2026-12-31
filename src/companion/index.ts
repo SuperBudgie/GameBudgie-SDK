@@ -54,7 +54,7 @@ export async function mountCompanion(panel: HTMLButtonElement, signal: AbortSign
     spin = 0.32;
   let bank = gazeX,
     lift = gazeY,
-    blinkStart = -1000,
+    blinkTime = 232,
     blinkTimer: number | undefined;
   const trail: (Point & { now: number })[] = [],
     stars: (Point & { a: number })[] = [];
@@ -68,7 +68,7 @@ export async function mountCompanion(panel: HTMLButtonElement, signal: AbortSign
       () => {
         blinkTimer = undefined;
         if (!signal.aborted && !document.hidden && !calm.matches && performance.now() > flightUntil) {
-          blinkStart = performance.now();
+          blinkTime = 0;
         }
         wake();
       },
@@ -130,8 +130,9 @@ export async function mountCompanion(panel: HTMLButtonElement, signal: AbortSign
     const grip = move ? 1 - Math.exp(-dt / 155) : 1;
     bank += (clamp(lookX * 0.84 + dx * 0.008, -1, 1) - bank) * grip;
     lift += (clamp(lookY * 0.79 - dy * 0.01, -1, 1) - lift) * grip;
-    const blinkTime = now - blinkStart;
-    const blinking = move && blinkTime >= 0 && blinkTime < 232;
+    // Slow frames must still show the eyelids closing and reopening.
+    blinkTime = move ? Math.min(232, blinkTime + Math.min(dt, 48)) : 232;
+    const blinking = blinkTime < 232;
     const blink = blinking ? Math.min(1, blinkTime / 83, (232 - blinkTime) / 126) : 0;
     const tap = move && age < 260 ? Math.sin((Math.max(0, age) / 260) * Math.PI) : 0;
     pose(gazeX, gazeY, jump, blink, bank, lift, tap);
