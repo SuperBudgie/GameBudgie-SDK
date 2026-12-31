@@ -1,5 +1,13 @@
 import { direction } from "./input/direction.js";
-import { ACTION_BINDINGS, ACTION_IDS, type InputConfig, type PadInput } from "./protocol.js";
+import {
+  keyboardBinding,
+  keyboardMovement,
+  type ActionId,
+  ACTION_BINDINGS,
+  ACTION_IDS,
+  type InputConfig,
+  type PadInput,
+} from "./protocol.js";
 import type { Messages } from "./i18n.js";
 
 interface PadHost {
@@ -34,7 +42,7 @@ export class Controller {
    * @param host - Session commands and the lifetime of the owning player.
    */
   constructor(
-    input: InputConfig,
+    private readonly input: InputConfig,
     private readonly host: PadHost,
   ) {
     this.root.className = "controller";
@@ -183,8 +191,41 @@ export class Controller {
     return path.includes(this.select) || path.includes(this.start);
   }
 
+  private readonly keys = new Map<string, ActionId | undefined>();
+
+  /** Route host keys over the existing pad channel without forwarding arbitrary keystrokes. */
+  keyDown(event: KeyboardEvent): void {
+    const binding = keyboardBinding(this.input, event.code);
+    if (!binding || this.controls.inert) return;
+    event.preventDefault();
+    if (event.repeat || this.keys.has(event.code)) return;
+    this.keys.set(event.code, binding.action);
+    this.sendKey(binding.action, true, false);
+  }
+
+  /** Release a press even if the focused element changed in the meantime. */
+  keyUp(code: string, cancelled = false): void {
+    const action = this.keys.get(code);
+    if (this.keys.delete(code)) this.sendKey(action, false, cancelled);
+  }
+
+  private sendKey(action: ActionId | undefined, down: boolean, cancelled: boolean): void {
+    if (!action) this.host.send(keyboardMovement(this.keys.keys(), this.input.movement));
+    else {
+      // Either Shift key can keep the same action held.
+      const held = [...this.keys.values()].includes(action);
+      if (down || !held) this.host.send({ action, down, cancelled });
+    }
+  }
+
+  /** A frame focus change can move keyup into a different document. */
+  releaseKeys(): void {
+    for (const code of this.keys.keys()) this.keyUp(code, true);
+  }
+
   /** Cancel held input before the player disconnects the current frame. */
   reset(): void {
+    this.releaseKeys();
     for (const cancel of this.held.values()) cancel();
   }
 

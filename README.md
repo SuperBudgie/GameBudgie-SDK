@@ -336,6 +336,11 @@ Desktop play, autoplay, programmatic play and resume leave the current display m
 The floating Close exits fullscreen without
 reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.
 
+The playing SDK player handles configured keyboard shortcuts even when focus moves to ordinary page content.
+Focusing an external form field or editable region pauses the game without taking focus away from that field.
+Menu and Escape open a centered pause menu. Resume restores game focus. The virtual pad keeps gameplay active.
+These rules apply within the document that mounts the player, including third-party pages using `createPlayer`.
+
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
 game and exposes Resume and Restart. Share and language stay with the title. On desktop, the shell
 keeps the 16:9 game beside a scrollable controls panel on wide landscape screens without a coarse primary pointer. Games without movement or actions expose a named `companion` slot in its place. A host can supply an illustration or interactive scene by appending an element with `slot="companion"` to the player host. The default artwork shows Budgie flying a toy plane. The movement guide shows WASD and the arrow keys together. Standard shortcuts fit beside the stage. The panel scrolls if translated labels need more space. Narrow layouts and fullscreen hide the sidebar.

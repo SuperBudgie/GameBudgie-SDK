@@ -95,6 +95,9 @@ export class GamePlayer extends EventTarget {
   private readonly tools = document.createElement("div");
   private previewMenu = false;
   private menuPaused = false;
+  private static keyboardOwner?: GamePlayer;
+  private readonly pauseTitle = document.createElement("span");
+  private readonly pauseHeading = document.createElement("strong");
   private readonly pauseButton = document.createElement("button");
   private readonly muteButton = document.createElement("button");
   private readonly restartButton = document.createElement("button");
@@ -257,10 +260,11 @@ export class GamePlayer extends EventTarget {
     audio.className = "audio";
     audio.append(this.muteButton, this.volume);
     tools.id = "game-menu";
-    tools.append(this.pauseButton, audio, this.restartButton);
+    tools.append(this.pauseHeading, this.pauseTitle, this.pauseButton, audio, this.restartButton);
     this.menu.className = "menu";
     this.menu.setAttribute("aria-controls", tools.id);
-    this.bar.append(brand, this.menu, this.fullscreenButton, this.closeButton, tools);
+    this.bar.append(brand, this.menu, this.fullscreenButton, this.closeButton);
+    stage.append(tools);
     const details = document.createElement("section");
     details.className = "details";
     const row = document.createElement("div");
@@ -302,6 +306,11 @@ export class GamePlayer extends EventTarget {
   private setPlaying(active: boolean) {
     if (this.active === active) return;
     this.active = active;
+    if (active && !this.state.paused) {
+      const previous = GamePlayer.keyboardOwner;
+      if (previous && previous !== this) previous.pause();
+      GamePlayer.keyboardOwner = this;
+    } else this.releaseKeyboard();
     this.dispatchEvent(new Event(active ? "gameplaystart" : "gameplaystop"));
   }
   private bindSession(signal: AbortSignal): void {
@@ -386,6 +395,7 @@ export class GamePlayer extends EventTarget {
   private togglePauseMenu(): void {
     this.setPaused(!this.userPaused);
     this.menuPaused = this.userPaused;
+    if (this.menuPaused) this.pauseButton.focus({ preventScroll: true });
   }
 
   private toggleMenu(): void {
@@ -405,6 +415,7 @@ export class GamePlayer extends EventTarget {
         if (this.tools.hidden || this.failed) return;
         const path = event.composedPath();
         if (
+          this.externalInput(path) ||
           path.includes(this.tools) ||
           this.controller.isSystemCommand(path) ||
           path.includes(this.menu) ||
@@ -508,6 +519,24 @@ export class GamePlayer extends EventTarget {
     this.toast.textContent = "";
   }
 
+  private releaseKeyboard(): void {
+    if (GamePlayer.keyboardOwner === this) GamePlayer.keyboardOwner = undefined;
+    this.controller.releaseKeys();
+  }
+
+  /** Ignore the player's own controls and inspect the original target across open shadow roots. */
+  private externalInput(path: EventTarget[]): boolean {
+    return (
+      !path.includes(this.host) &&
+      path.some(
+        (node) =>
+          node instanceof Element &&
+          (node.matches("input,textarea,select,[role=textbox],[role=radio],[role=combobox]") ||
+            (node instanceof HTMLElement && node.isContentEditable)),
+      )
+    );
+  }
+
   private bindLifecycle(signal: AbortSignal): void {
     document.addEventListener(
       "visibilitychange",
@@ -517,16 +546,43 @@ export class GamePlayer extends EventTarget {
       },
       { signal },
     );
+    const pauseForInput = (event: Event) => {
+      if (GamePlayer.keyboardOwner === this && this.externalInput(event.composedPath())) this.pause();
+    };
+    document.addEventListener("focusin", pauseForInput, { capture: true, signal });
+    document.addEventListener("pointerdown", pauseForInput, { capture: true, signal });
+    window.addEventListener("blur", () => this.controller.releaseKeys(), { signal });
+    window.addEventListener("keyup", (event) => this.controller.keyUp(event.code), { capture: true, signal });
     window.addEventListener(
       "keydown",
       (e) => {
-        if (this.previewMenu && e.code === "Escape") {
+        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+        const path = e.composedPath();
+        if (this.externalInput(path) || path.some((node) => node instanceof HTMLDialogElement)) return;
+        const ownsKeys = GamePlayer.keyboardOwner === this;
+        if (e.code !== "Escape") {
+          // Preserve native button activation, browser navigation and host shortcuts.
+          if (
+            ownsKeys &&
+            !path.some(
+              (node) =>
+                node instanceof Element &&
+                node.matches(
+                  "button,a[href],input,textarea,select,[contenteditable],[role=button],[role=link],summary",
+                ),
+            )
+          )
+            this.controller.keyDown(e);
+          return;
+        }
+        if (e.repeat) return;
+        if (this.previewMenu && this.host.matches(":focus-within")) {
           this.previewMenu = false;
           this.render();
           this.menu.focus();
           return;
         }
-        if (this.preview || e.code !== "Escape" || e.repeat || !this.host.matches(":focus-within")) return;
+        if (this.preview || !this.ready || (!ownsKeys && !this.host.matches(":focus-within"))) return;
         e.preventDefault();
         this.togglePauseMenu();
       },
@@ -551,6 +607,7 @@ export class GamePlayer extends EventTarget {
 
   private syncPause(): void {
     this.state = { ...this.state, paused: this.userPaused || this.hidden };
+    if (this.state.paused) this.releaseKeyboard();
     this.render();
     this.sendState();
   }
@@ -731,7 +788,8 @@ export class GamePlayer extends EventTarget {
     this.shareButton.hidden = !/^https?:$/.test(location.protocol);
     this.shareButton.textContent = messages.share;
     this.pauseButton.disabled = !this.ready;
-    for (const button of this.bar.querySelectorAll("button")) button.title = button.textContent ?? "";
+    for (const button of this.shell.querySelectorAll<HTMLButtonElement>(".bar button, .tools button"))
+      button.title = button.textContent ?? "";
   }
 
   private renderStatus(messages: Messages): void {
@@ -739,15 +797,11 @@ export class GamePlayer extends EventTarget {
     const paused = !this.preview && this.ready && this.userPaused && !this.failed;
     this.status.classList.toggle("paused", paused);
     this.shell.classList.toggle("paused", paused);
-    if (paused) {
-      const name = document.createElement("strong");
-      name.textContent = this.title.textContent;
-      const state = document.createElement("span");
-      state.textContent = messages.paused;
-      this.status.replaceChildren(name, state);
-    } else {
-      this.status.textContent = this.failed ? messages.error : messages.loading;
-    }
+    this.pauseTitle.hidden = !paused;
+    this.pauseTitle.textContent = this.title.textContent;
+    this.pauseHeading.hidden = !paused;
+    this.pauseHeading.textContent = messages.paused;
+    this.status.textContent = paused ? "" : this.failed ? messages.error : messages.loading;
   }
 
   private closeFrame(): Promise<void> | undefined {

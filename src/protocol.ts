@@ -316,3 +316,46 @@ export function isPadInput(v: unknown): v is PadInput {
     );
   return typeof v.x === "number" && typeof v.y === "number" && Math.hypot(v.x, v.y) <= 1.000001;
 }
+
+const movementKeys: Record<string, Vector2> = {
+  KeyW: { x: 0, y: -1 },
+  ArrowUp: { x: 0, y: -1 },
+  KeyS: { x: 0, y: 1 },
+  ArrowDown: { x: 0, y: 1 },
+  KeyA: { x: -1, y: 0 },
+  ArrowLeft: { x: -1, y: 0 },
+  KeyD: { x: 1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+};
+
+/** Resolve only keys declared by this game, whether the frame or the host has focus. */
+export function keyboardBinding(
+  config: InputConfig,
+  physicalCode: string,
+): { action?: ActionId } | undefined {
+  const movement = config.movement && Object.hasOwn(movementKeys, physicalCode);
+  // Normalize only the lookup. Each Shift key must release its own physical press.
+  const code = physicalCode === "ShiftRight" ? "ShiftLeft" : physicalCode;
+  const action = ACTION_IDS.find((id, index) => config.actions?.[index] && ACTION_BINDINGS[id].code === code);
+  if (!movement && !action) return;
+  return { action };
+}
+
+/** Combine physical aliases using the same directional rules as the touch controls. */
+export function keyboardMovement(codes: Iterable<string>, mode: InputConfig["movement"]): Vector2 {
+  // Aliases represent the same direction; pressing W and Up must not increase speed.
+  const directions = [...codes]
+    .map((code) => movementKeys[code])
+    .filter((direction): direction is Vector2 => direction !== undefined);
+  const v = {
+    x: Number(directions.some((d) => d.x > 0)) - Number(directions.some((d) => d.x < 0)),
+    y: Number(directions.some((d) => d.y > 0)) - Number(directions.some((d) => d.y < 0)),
+  };
+  if (mode === "dpad") {
+    // Match the touch D-pad's dominant-axis rule (horizontal wins a tie).
+    if (Math.abs(v.x) >= Math.abs(v.y)) v.y = 0;
+    else v.x = 0;
+  }
+  const scale = Math.max(1, Math.hypot(v.x, v.y));
+  return { x: v.x / scale, y: v.y / scale };
+}

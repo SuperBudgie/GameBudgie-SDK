@@ -1,13 +1,13 @@
 import { direction } from "./direction.js";
 import stylesheet from "../assets/styles/input.css.js";
 import {
-  ACTION_BINDINGS,
+  keyboardBinding,
+  keyboardMovement,
   ACTION_IDS,
   validateInput,
   type PadInput,
   type ActionId,
   type InputConfig,
-  type Vector2,
 } from "../protocol.js";
 import { messagesFor } from "../i18n.js";
 import { InputState, type InputFrame } from "./state.js";
@@ -28,17 +28,6 @@ export interface InputOptions {
   /** Visibility policy for the on-screen controls. Defaults to `auto`. */
   controls?: "auto" | "always" | "never";
 }
-
-const movementKeys: Record<string, Vector2> = {
-  KeyW: { x: 0, y: -1 },
-  ArrowUp: { x: 0, y: -1 },
-  KeyS: { x: 0, y: 1 },
-  ArrowDown: { x: 0, y: 1 },
-  KeyA: { x: -1, y: 0 },
-  ArrowLeft: { x: -1, y: 0 },
-  KeyD: { x: 1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-};
 
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof Element &&
@@ -135,6 +124,16 @@ export class GameInput extends EventTarget {
       { signal, capture: true },
     );
     root.addEventListener("keydown", (event) => this.keyDown(event), { signal });
+    // Focusing an iframe after Resume can leave focus on its body until the first tap.
+    if (window.parent !== window && root.id === "game") {
+      window.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.target === document.body && !event.defaultPrevented) this.keyDown(event);
+        },
+        { signal },
+      );
+    }
     // Capture before a focused control can stop propagation. A release belongs
     // to the physical key's original binding, not to the current focus target.
     window.addEventListener(
@@ -196,15 +195,10 @@ export class GameInput extends EventTarget {
   }
 
   private keyDown(event: KeyboardEvent): void {
-    const movement = this.config.movement && Object.hasOwn(movementKeys, event.code);
-    // Normalize only the lookup. Each Shift key must release its own physical press.
-    const code = event.code === "ShiftRight" ? "ShiftLeft" : event.code;
-    const action = ACTION_IDS.find(
-      (id, index) => this.config.actions?.[index] && ACTION_BINDINGS[id].code === code,
-    );
-    if (!movement && !action) return;
+    const binding = keyboardBinding(this.config, event.code);
+    if (!binding) return;
     if (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
-    this.pressKey(event, { action });
+    this.pressKey(event, binding);
   }
 
   private pressKey(event: KeyboardEvent, binding: KeyBinding): void {
@@ -230,19 +224,7 @@ export class GameInput extends EventTarget {
   }
 
   private updateKeyboardMovement(): void {
-    // Aliases represent the same direction; pressing W and Up must not increase speed.
-    const directions = [...this.keys.keys()]
-      .map((code) => movementKeys[code])
-      .filter((direction): direction is Vector2 => direction !== undefined);
-    const v = {
-      x: Number(directions.some((d) => d.x > 0)) - Number(directions.some((d) => d.x < 0)),
-      y: Number(directions.some((d) => d.y > 0)) - Number(directions.some((d) => d.y < 0)),
-    };
-    if (this.config.movement === "dpad") {
-      // Match the touch D-pad's dominant-axis rule (horizontal wins a tie).
-      if (Math.abs(v.x) >= Math.abs(v.y)) v.y = 0;
-      else v.x = 0;
-    }
+    const v = keyboardMovement(this.keys.keys(), this.config.movement);
     this.state.setMovement("keyboard", v);
   }
 

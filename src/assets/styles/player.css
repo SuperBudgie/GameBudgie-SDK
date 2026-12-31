@@ -134,7 +134,7 @@ input[type="range"]:disabled {
 input[type="range"] {
   width: clamp(72px, 10cqw, 132px);
 }
-.bar button {
+:is(.bar, .tools) button {
   padding: 0;
   font-size: 0;
   gap: 0;
@@ -142,28 +142,28 @@ input[type="range"] {
   background: transparent;
 }
 dialog button:last-child,
-.bar .resume {
+.tools .resume {
   background: linear-gradient(#ffd54a, #ffb608);
   color: var(--base);
   font-size: 1em;
   gap: 6px;
   padding: 0 16px;
 }
-.bar button[aria-pressed="true"] {
+:is(.bar, .tools) button[aria-pressed="true"] {
   color: var(--accent);
   background: #ffffff12;
 }
-:is(.bar button, .share, .transport button)::before {
+:is(.bar button, .tools button, .share, .transport button)::before {
   content: "";
   width: 22px;
   height: 22px;
   background: currentColor;
   mask: var(--button-icon) center / contain no-repeat;
 }
-.bar .resume::before {
+.tools .resume::before {
   --button-icon: url("../icons/resume.svg");
 }
-.bar .restart::before {
+.tools .restart::before {
   --button-icon: url("../icons/restart.svg");
 }
 .sound::before {
@@ -193,13 +193,19 @@ dialog button:last-child,
   overflow-wrap: anywhere;
   color: #ffe0a0;
 }
-.status.paused strong {
-  font-size: 1.35em;
-  color: var(--ink);
-  max-width: 100%;
+.status.paused::before {
+  display: none;
+}
+.tools > span {
+  max-width: min(60cqw, 18em);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  text-align: center;
+}
+.tools strong {
+  font-size: 1.2em;
+  text-align: center;
 }
 
 /* Sharing and status messages */
@@ -385,7 +391,7 @@ dialog footer {
   }
 }
 .bar .menu,
-.bar .restart {
+.tools .restart {
   font-size: 1em;
   gap: 7px;
   border: var(--control-border);
@@ -401,8 +407,12 @@ dialog footer {
 }
 .tools {
   position: absolute;
-  inset-inline-end: 12px;
-  top: calc(100% + 8px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: max-content;
+  max-width: calc(100% - 16px);
   flex-direction: column;
   align-items: stretch;
   background: linear-gradient(130deg, #49281b, #21100b);
@@ -410,7 +420,7 @@ dialog footer {
   border: 1px solid #df9848;
   border-radius: 18px;
   box-shadow: 0 6px 28px #12060099;
-  max-height: calc(100dvh - 82px);
+  max-height: min(calc(100% - 16px), 92dvh);
   overflow: auto;
 }
 .audio,
@@ -880,13 +890,6 @@ select:dir(rtl) {
   border: none;
   gap: 0;
 }
-/* Keep the expanded panel wider than the compact fullscreen toolbar. */
-:host(:fullscreen) .tools {
-  inset-inline: auto 0;
-  margin: 0;
-  width: max-content;
-  max-width: calc(100cqw - 24px);
-}
 @container player (max-width:700px) {
   .shell {
     border: 0;
@@ -947,28 +950,5 @@ select:dir(rtl) {
   }
   .bar {
     padding-block: 3px;
-  }
-}
-@container player (min-width:701px) {
-  .status.paused {
-    background: #12080535;
-    color: transparent;
-    text-shadow: none;
-    pointer-events: auto;
-  }
-  .status.paused::before,
-  .status.paused strong {
-    visibility: hidden;
-  }
-}
-@container player (max-width:700px) {
-  .tools {
-    inset-inline: 8px;
-    width: fit-content;
-    margin-inline: auto;
-  }
-  .status.paused {
-    align-content: end;
-    padding-bottom: 28px;
   }
 }

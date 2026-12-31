@@ -23,10 +23,14 @@ test("menu keeps audio and lifecycle separate from the persistent share action",
   await expect(button("Restart")).toBeHidden();
   await button("Menu").click();
   await expect(page.getByText("Game paused", { exact: true })).toBeVisible();
-  await expect(page.locator(".status strong")).toHaveText("Star Collector");
+  await expect(page.locator(".tools > span")).toHaveText("Star Collector");
   expect(await page.locator(".status").evaluate((el) => getComputedStyle(el).backgroundColor)).toContain(
     "rgba",
   );
+  const stage = await page.locator(".stage").boundingBox();
+  const tools = await page.locator(".tools").boundingBox();
+  expect(Math.abs(tools.x + tools.width / 2 - stage.x - stage.width / 2)).toBeLessThan(2);
+  expect(Math.abs(tools.y + tools.height / 2 - stage.y - stage.height / 2)).toBeLessThan(2);
   const audio = await button("Mute").boundingBox();
   expect((await button("Restart").boundingBox()).y).toBeGreaterThan(audio.y + audio.height);
   await expect(button("Share")).toBeInViewport();
@@ -148,6 +152,40 @@ for (const movement of ["dpad", "joystick"]) {
         await expect(keys.last()).toBeInViewport();
         await expect(pad).toContainText("Boost");
         await expect(pad).toContainText("Space");
+        // Plain page content can hold focus without suspending keyboard play.
+        await page.locator(".title").evaluate((el) => {
+          el.tabIndex = -1;
+          el.focus();
+        });
+        await page.keyboard.down("KeyW");
+        await expect.poll(async () => (await read()).movement.y).toBe(-1);
+        await page.keyboard.up("KeyW");
+        await page.keyboard.press("Escape");
+        const resume = page.locator(".resume");
+        await expect(resume).toBeVisible();
+        await resume.click();
+        await expect.poll(() => frame.locator("body").evaluate(() => window.game.paused)).toBe(false);
+        await page.keyboard.down("Space");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+        await page.keyboard.up("Space");
+
+        for (const type of ["search", "radio"]) {
+          await page.evaluate((type) => {
+            const input = document.createElement("input");
+            input.type = type;
+            document.body.append(input);
+            input.focus();
+          }, type);
+          await expect(resume).toBeVisible();
+          const field = page.locator('body > input[type="' + type + '"]');
+          await expect(field).toBeFocused();
+          await page.keyboard.press("Space");
+          if (type === "radio") await expect(field).toBeChecked();
+          else await expect(field).toHaveValue(" ");
+          await expect(resume).toBeVisible();
+          await resume.click();
+          await expect.poll(() => frame.locator("body").evaluate(() => window.game.paused)).toBe(false);
+        }
         await frame.locator("#scene").click();
         await page.keyboard.down("KeyW");
         await expect.poll(async () => (await read()).movement.y).toBe(-1);
