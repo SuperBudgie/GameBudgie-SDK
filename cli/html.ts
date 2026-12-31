@@ -9,7 +9,7 @@ import { parse, serialize, type DefaultTreeAdapterMap } from "parse5";
 import { isSvgImage, normalizeImageSets } from "../platforms/resources.js";
 import { validateManifest } from "../src/protocol.js";
 import { fileURLToPath } from "node:url";
-import { renderShell } from "../platforms/web/exporter.js";
+import { renderShell, usesCompanion } from "../platforms/web/exporter.js";
 import { within } from "../platforms/shared.js";
 
 const media: Record<string, string> = {
@@ -266,19 +266,18 @@ export async function singleHtml(root: string) {
     },
     // Controller games never mount the companion. Exclude the scene from
     // these single-file exports instead of embedding an unused mesh.
-    plugins:
-      metadata.input?.movement || metadata.input?.actions?.length
-        ? [
-            {
-              name: "omit-companion",
-              setup(builder) {
-                builder.onLoad({ filter: /[/\\]companion[/\\]index\.js$/ }, () => ({
-                  contents: "export function mountCompanion() {}",
-                }));
-              },
+    plugins: !usesCompanion(metadata)
+      ? [
+          {
+            name: "omit-companion",
+            setup(builder) {
+              builder.onLoad({ filter: /[/\\]companion[/\\]index\.js$/ }, () => ({
+                contents: "export function mountCompanion() {}",
+              }));
             },
-          ]
-        : [],
+          },
+        ]
+      : [],
     write: false,
     bundle: true,
     format: "esm",

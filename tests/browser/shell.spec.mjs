@@ -374,16 +374,6 @@ test("touch labels update in place without resizing controls", async ({ page }) 
   expect(result.after).toEqual(result.before);
 });
 
-async function usePointerGame(page) {
-  await page.route("**/game/game.json", async (route) => {
-    const response = await route.fetch();
-    const manifest = await response.json();
-    delete manifest.input;
-    delete manifest.translations;
-    await route.fulfill({ response, json: manifest });
-  });
-}
-
 test("the companion loads only for a visible desktop slot and releases its canvases", async ({
   page,
 }, info) => {
@@ -393,9 +383,8 @@ test("the companion loads only for a visible desktop slot and releases its canva
   page.on("request", (request) => {
     if (request.url().endsWith("/_sdk/companion/index.js")) requests.push(request.url());
   });
-  await usePointerGame(page);
   await page.setViewportSize({ width: 820, height: 700 });
-  await page.goto("http://127.0.0.1:4173/");
+  await page.goto("http://127.0.0.1:4175/");
   const panel = page.locator(".companion");
   await expect(panel).toBeAttached();
   await expect(panel).toBeHidden();
@@ -415,8 +404,22 @@ test("the companion loads only for a visible desktop slot and releases its canva
   await expect(panel).toBeEnabled({ timeout: 15000 });
   const layers = panel.locator("canvas");
   await expect(layers).toHaveCount(2);
+  // Measure the rendered sprite center so a size change alone cannot pass the test.
+  const flight = layers.last();
+  await flight.evaluate((canvas) => {
+    const context = canvas.getContext("2d");
+    const draw = context.drawImage.bind(context);
+    context.drawImage = (sprite, x, y, width, height) => {
+      draw(sprite, x, y, width, height);
+      canvas.dataset.center = String(x + width / 2);
+    };
+  });
   await panel.focus();
   await page.keyboard.press("ArrowRight");
+  await expect(flight).toHaveAttribute("data-center", /.+/);
+  const right = Number(await flight.getAttribute("data-center"));
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => Number(await flight.getAttribute("data-center"))).toBeLessThan(right);
   await page.keyboard.press("Enter");
   await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "false");
   await page.setViewportSize({ width: 820, height: 700 });
@@ -425,10 +428,9 @@ test("the companion loads only for a visible desktop slot and releases its canva
 
 test("the static companion remains when the optional scene cannot load", async ({ page }, info) => {
   test.skip(info.project.name === "mobile-chromium");
-  await usePointerGame(page);
   await page.route("**/_sdk/companion/index.js", (route) => route.abort());
   const missing = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/_sdk/companion/index.js"));
-  await page.goto("http://127.0.0.1:4173/");
+  await page.goto("http://127.0.0.1:4175/");
   await missing;
   await expect(page.locator(".companion")).toHaveCSS("background-image", /data:image\/webp/);
   await page.locator(".menu").click();

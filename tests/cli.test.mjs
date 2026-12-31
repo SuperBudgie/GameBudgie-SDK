@@ -151,13 +151,13 @@ test("create, validate and build produce portable static files", async () => {
     for (const file of [
       "site/index.html",
       "site/_sdk/player.js",
-      "site/_sdk/companion/index.js",
       "site/game/game.json",
       "site/game/_sdk/index.js",
       "site/game/_sdk/LICENSE",
     ])
       assert.ok((await stat(join(cwd, file))).isFile());
     await assert.rejects(stat(join(cwd, "site/game/_sdk/cli")), { code: "ENOENT" });
+    await assert.rejects(stat(join(cwd, "site/_sdk/companion")), { code: "ENOENT" });
     const archive = unzipSync(await readFile(join(cwd, "package.zip")));
     assert.ok(!Object.keys(archive).some((name) => name.startsWith("_sdk/cli/")));
     assert.ok(!Object.keys(archive).some((name) => name.includes("/companion/")));
@@ -621,7 +621,7 @@ test("preview files are required across exporters and inlined in standalone HTML
   }
 });
 
-test("standalone HTML embeds the Blender mesh only for companion games", async (t) => {
+test("standalone HTML and web builds include the Blender mesh for companion games", async (t) => {
   const cwd = await mkdtemp(join(tmpdir(), "gb-companion-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const root = join(cwd, "demo");
@@ -638,4 +638,6 @@ test("standalone HTML embeds the Blender mesh only for companion games", async (
   delete manifest.translations;
   await writeFile(path, JSON.stringify(manifest));
   assert.ok((await build("pointer.html")).includes(mesh));
+  execFileSync(process.execPath, [cli, "build", "--platform", "web", "demo", "site"], { cwd });
+  assert.ok((await readFile(join(cwd, "site/_sdk/companion/index.js"), "utf8")).includes(mesh));
 });
