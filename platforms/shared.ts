@@ -69,7 +69,9 @@ export async function copyGame({ root, files }: ExportContext, destination: stri
   await cp(dist, sdk, {
     recursive: true,
     filter: (path) =>
-      !["platforms", "cli", "src/binding.js"].includes(relative(dist, path).split(sep).join("/")) &&
+      !["platforms", "cli", "src/companion", "src/binding.js"].includes(
+        relative(dist, path).split(sep).join("/"),
+      ) &&
       !path.endsWith(".map") &&
       !path.endsWith(".d.ts"),
   });
@@ -179,6 +181,7 @@ export async function validateLayout(
         name.endsWith(".js") &&
         !name.startsWith("platforms/") &&
         !name.startsWith("cli/") &&
+        !name.startsWith("src/companion/") &&
         name !== "src/binding.js"
       )
         expected.set(join(sdk, name), path);

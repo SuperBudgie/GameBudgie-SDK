@@ -3,6 +3,7 @@ import type { GameManifest, InputConfig } from "./protocol.js";
 const en = {
   menu: "Menu",
   controls: "Controls",
+  flight: "Fly the toy plane with the pointer or arrow keys. Click or press Enter for stars.",
   seek: "Preview position",
   pause: "Pause",
   playGame: "Play game",
@@ -38,6 +39,7 @@ const catalogs = new Map<string, Partial<Messages>>([
     {
       menu: "Menú",
       controls: "Controles",
+      flight: "Mueve el avión con el puntero o las flechas. Haz clic o pulsa Intro para lanzar estrellas.",
       seek: "Posición del vídeo",
       pause: "Pausar",
       playGame: "Jugar",
@@ -69,6 +71,7 @@ const catalogs = new Map<string, Partial<Messages>>([
     {
       menu: "菜单",
       controls: "控制",
+      flight: "移动鼠标或使用方向键驾驶玩具飞机，点击或按回车键释放星星。",
       seek: "预览进度",
       pause: "暂停",
       playGame: "开始游戏",

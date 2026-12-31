@@ -536,9 +536,65 @@ select:dir(rtl) {
 .sidebar {
   display: none;
 }
-.companion {
+.companion,
+.companion:disabled {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  opacity: 1;
+  width: 100%;
   height: 100%;
+  cursor: default;
   background: #25160f url("../images/companion.webp") center / cover no-repeat;
+}
+.companion:enabled {
+  cursor: none;
+  background-size: 100% 100%;
+}
+.companion:focus-visible {
+  outline-offset: -3px;
+}
+.companion:enabled::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 32% 4% at 50% 81%, #170502ef, #2b090086 60%, transparent),
+    linear-gradient(transparent 84%, #210d03cc);
+}
+.companion canvas {
+  position: absolute;
+  height: 100%;
+  width: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+.companion canvas:first-child {
+  width: auto;
+  margin: auto;
+}
+.companion strong {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 3%;
+  font:
+    1000 10cqw/1 "GameBudgie Nunito",
+    system-ui;
+  letter-spacing: -0.046em;
+  text-shadow: 0 2px 4px #150604;
+}
+.companion strong b {
+  color: #36baff;
+  font-weight: inherit;
+  text-shadow:
+    0 2px #004995,
+    0 4px 6px #120704;
+}
+.shell:has(.tools:not([hidden])) .companion {
+  pointer-events: none;
 }
 /* A slotted iframe cannot bubble a click to the host. Let the first click
    reach the sidebar while the menu is open, without activating the scene. */

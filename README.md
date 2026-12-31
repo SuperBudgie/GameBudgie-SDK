@@ -343,7 +343,11 @@ These rules apply within the document that mounts the player, including third-pa
 
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
 game and exposes Resume and Restart. Share and language stay with the title. On desktop, the shell
-keeps the 16:9 game beside a scrollable controls panel on wide landscape screens without a coarse primary pointer. Games without movement or actions expose a named `companion` slot in its place. A host can supply an illustration or interactive scene by appending an element with `slot="companion"` to the player host. The default artwork shows Budgie flying a toy plane. The movement guide shows WASD and the arrow keys together. Standard shortcuts fit beside the stage. The panel scrolls if translated labels need more space. Narrow layouts and fullscreen hide the sidebar.
+keeps the 16:9 game beside a scrollable controls panel on wide landscape screens without a coarse primary pointer. Games without movement or actions show the 3D Budgie flying a toy plane. Move the pointer over the panel or focus it and use the arrow keys. Click or press Enter for stars. The plane stays where you leave it. Reduced motion disables automatic blinking, trails and bursts.
+
+The player loads the scene only while the desktop panel is visible. Keep the entire `_sdk` directory together when hosting a web export, including `companion/index.js` beside the player bundle. Standalone HTML includes the scene offline only for games that use it. Bare GameBudgie packages omit the scene. A static poster covers loading and browsers without WebGL 2 or gzip decompression. Hosts can override the panel with a child using `slot="companion"` on the player host.
+
+The movement guide shows WASD and the arrow keys together. Standard shortcuts fit beside the stage. The panel scrolls if translated labels need more space. Narrow layouts and fullscreen hide the sidebar.
 Drag the D-pad or joystick to move, or hold an enabled face button to perform its action.
 Select toggles the player menu. Start launches the game from preview or toggles pause during play.
 These two buttons belong to the player and never consume manifest action slots.

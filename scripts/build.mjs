@@ -19,10 +19,22 @@ await writeFile(
   "dist/cli/site/index.html",
   template.replace("mascot.webp", "data:image/webp;base64," + mascot),
 );
+// Keep the Blender mesh and textures in a single lazy module. Its data URLs
+// also work when esbuild inlines the module for a standalone file.
+await build({
+  entryPoints: ["src/companion/index.ts"],
+  outfile: "dist/src/companion/index.js",
+  bundle: true,
+  format: "esm",
+  target: "es2022",
+  minify: true,
+  loader: { ".gz": "binary", ".webp": "dataurl", ".glsl": "text" },
+});
 // Bundle once per SDK release. The host must never import code from the game origin.
 await build({
   entryPoints: ["dist/src/player.js"],
   outfile: "dist/cli/site/player.js",
+  external: ["./companion/index.js"],
   bundle: true,
   format: "esm",
   target: "es2022",
@@ -32,7 +44,7 @@ await chmod("dist/cli/gamebudgie.js", 0o755);
 
 // Keep published subpaths and existing static game imports stable.
 for await (const path of glob("**/*.js", { cwd: "dist/src" })) {
-  if (path.endsWith(".css.js")) continue;
+  if (path.endsWith(".css.js") || path.split(sep)[0] === "companion") continue;
   const output = "dist/" + path;
   await mkdir(dirname(output), { recursive: true });
   const target = relative(dirname(output), "dist/src/" + path)

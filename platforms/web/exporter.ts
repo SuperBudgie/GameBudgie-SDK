@@ -21,6 +21,10 @@ async function shellFiles({ sdkRoot, manifest }: ExportContext) {
   return {
     "index.html": await renderShell(join(site, "index.html"), manifest),
     [join("_sdk", "LICENSE")]: await readFile(join(sdkRoot, "LICENSE"), "utf8"),
+    [join("_sdk", "companion", "index.js")]: await readFile(
+      join(sdkRoot, "dist", "src", "companion", "index.js"),
+      "utf8",
+    ),
     [join("_sdk", "player.js")]: await readFile(join(site, "player.js"), "utf8"),
   };
 }
@@ -41,7 +45,7 @@ export const exporter: PlatformExporter = {
   async export(context) {
     const { destination } = context;
     await copyGame(context, join(destination, "game"), this.adapterEntry);
-    await mkdir(join(destination, "_sdk"));
+    await mkdir(join(destination, "_sdk", "companion"), { recursive: true });
     for (const [file, contents] of Object.entries(await shellFiles(context)))
       await writeFile(join(destination, file), contents);
   },

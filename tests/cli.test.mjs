@@ -151,6 +151,7 @@ test("create, validate and build produce portable static files", async () => {
     for (const file of [
       "site/index.html",
       "site/_sdk/player.js",
+      "site/_sdk/companion/index.js",
       "site/game/game.json",
       "site/game/_sdk/index.js",
       "site/game/_sdk/LICENSE",
@@ -159,6 +160,8 @@ test("create, validate and build produce portable static files", async () => {
     await assert.rejects(stat(join(cwd, "site/game/_sdk/cli")), { code: "ENOENT" });
     const archive = unzipSync(await readFile(join(cwd, "package.zip")));
     assert.ok(!Object.keys(archive).some((name) => name.startsWith("_sdk/cli/")));
+    assert.ok(!Object.keys(archive).some((name) => name.includes("/companion/")));
+    await assert.rejects(stat(join(cwd, "site/game/_sdk/src/companion")), { code: "ENOENT" });
     assert.equal(JSON.parse(await readFile(join(cwd, "site/game/game.json"), "utf8")).id, manifest.id);
     assert.equal(JSON.parse(Buffer.from(archive["game.json"]).toString()).id, manifest.id);
     assert.deepEqual(await readFile(join(cwd, "site/_sdk/LICENSE")), await readFile("LICENSE"));
