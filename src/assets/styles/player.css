@@ -66,6 +66,9 @@ dialog footer {
     0 3px 4px #140700;
   font-weight: inherit;
 }
+.bar .brand::before {
+  transform: scaleX(-1);
+}
 .brand::before,
 .status::before {
   content: "";
