@@ -453,10 +453,21 @@ export class GamePlayer extends EventTarget {
     );
     this.shareButton.addEventListener(
       "click",
-      () => {
+      async () => {
+        if (!/^https?:$/.test(location.protocol) || this.shareButton.disabled) return;
+        const session = this.session;
         const plan = this.prepare({});
-        if (plan?.method === "native") void this.share(plan);
-        else if (/^https?:$/.test(location.protocol)) this.showSocialLinks();
+        if (plan?.method === "native") {
+          this.shareButton.disabled = true;
+          try {
+            const status = await executeShare(plan);
+            // A deliberate dismissal must never open a second prompt.
+            if (status !== "failed" && status !== "unavailable") return;
+          } finally {
+            this.shareButton.disabled = false;
+          }
+        }
+        if (!signal.aborted && session === this.session) this.showSocialLinks();
       },
       { signal },
     );

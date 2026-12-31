@@ -303,11 +303,14 @@ export function isGameFailure(value: unknown): value is GameFailure {
 }
 
 /** Transient desktop controls use the same slots as in-game touch controls. */
-export type PadInput = Vector2 | { action: ActionId; down: boolean; cancelled: boolean };
+export type PadInput = (Vector2 | { action: ActionId; down: boolean; cancelled: boolean }) & {
+  /** Untagged messages come from the virtual pad, including older hosts. */
+  source?: "keyboard";
+};
 
 /** Validate untrusted input before forwarding it across the adapter boundary. */
 export function isPadInput(v: unknown): v is PadInput {
-  if (!isRecord(v)) return false;
+  if (!isRecord(v) || (v.source !== undefined && v.source !== "keyboard")) return false;
   if ("action" in v)
     return (
       ACTION_IDS.some((id) => id === v.action) &&

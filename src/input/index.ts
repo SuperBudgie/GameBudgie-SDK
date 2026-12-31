@@ -231,10 +231,11 @@ export class GameInput extends EventTarget {
   /** Apply a player control without interrupting keyboard or touch sources. */
   applyPad(value: PadInput) {
     if (this.suspended) return;
+    const source = value.source === "keyboard" ? "host-keyboard" : "player";
     if ("action" in value) {
       if (ACTION_IDS.indexOf(value.action) < (this.config.actions?.length ?? 0))
-        this.state.setAction(value.action, "player", value.down, value.cancelled);
-    } else if (this.config.movement) this.state.setMovement("player", value);
+        this.state.setAction(value.action, source, value.down, value.cancelled);
+    } else if (this.config.movement) this.state.setMovement(source, value);
   }
 
   private makeMovementControl(): void {

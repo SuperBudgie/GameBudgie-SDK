@@ -159,7 +159,22 @@ for (const movement of ["dpad", "joystick"]) {
         });
         await page.keyboard.down("KeyW");
         await expect.poll(async () => (await read()).movement.y).toBe(-1);
+        // Release the pad while both host keyboard bindings remain held.
+        await page.keyboard.down("Space");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(true);
+        await pad.locator('[data-action="action1"]').first().click();
+        const bounds = await control.boundingBox();
+        await page.mouse.move(bounds.x + bounds.width * 0.85, bounds.y + bounds.height / 2);
+        await page.mouse.down();
+        await expect.poll(async () => (await read()).movement.x).toBeGreaterThan(0);
+        await page.mouse.up();
+        await expect.poll(async () => (await read()).movement.x).toBe(0);
+        const held = await read();
+        expect(held.movement.y).toBe(-1);
+        expect(held.actions.action1.held).toBe(true);
+        await page.keyboard.up("Space");
         await page.keyboard.up("KeyW");
+        await expect.poll(async () => (await read()).actions.action1.held).toBe(false);
         await page.keyboard.press("Escape");
         const resume = page.locator(".resume");
         await expect(resume).toBeVisible();

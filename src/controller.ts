@@ -210,11 +210,12 @@ export class Controller {
   }
 
   private sendKey(action: ActionId | undefined, down: boolean, cancelled: boolean): void {
-    if (!action) this.host.send(keyboardMovement(this.keys.keys(), this.input.movement));
+    if (!action)
+      this.host.send({ source: "keyboard", ...keyboardMovement(this.keys.keys(), this.input.movement) });
     else {
       // Either Shift key can keep the same action held.
       const held = [...this.keys.values()].includes(action);
-      if (down || !held) this.host.send({ action, down, cancelled });
+      if (down || !held) this.host.send({ source: "keyboard", action, down, cancelled });
     }
   }
 
