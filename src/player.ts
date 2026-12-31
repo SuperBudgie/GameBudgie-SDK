@@ -798,9 +798,9 @@ export class GamePlayer extends EventTarget {
     this.status.classList.toggle("paused", paused);
     this.shell.classList.toggle("paused", paused);
     this.pauseTitle.hidden = !paused;
-    this.pauseTitle.textContent = this.title.textContent;
+    this.pauseTitle.textContent = paused ? this.title.textContent : "";
     this.pauseHeading.hidden = !paused;
-    this.pauseHeading.textContent = messages.paused;
+    this.pauseHeading.textContent = paused ? messages.paused : "";
     this.status.textContent = paused ? "" : this.failed ? messages.error : messages.loading;
   }
 
