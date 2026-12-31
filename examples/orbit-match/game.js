@@ -204,10 +204,12 @@ await createGame({
 
     localeChange = render;
     pause = () => {
+      scene.dataset.paused = "true";
       cancelAnimationFrame(raf);
       cancel();
     };
     play = () => {
+      scene.dataset.paused = "false";
       last = 0;
       raf = requestAnimationFrame(frame);
     };

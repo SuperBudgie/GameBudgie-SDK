@@ -94,7 +94,8 @@ export async function mountCompanion(panel: HTMLButtonElement, signal: AbortSign
     x += dx * blend;
     y += dy * blend;
 
-    const follow = move ? 1 - Math.exp(-dt / 115) : 1;
+    // Render the parked pose in one frame. Easing starts with the first user gesture.
+    const follow = visited && move ? 1 - Math.exp(-dt / 115) : 1;
     const lookX = clamp((x - 180) / 147, -1, 1),
       lookY = clamp((280 - y) / 198, -0.9, 1);
     gazeX += (lookX - gazeX) * follow;
@@ -127,7 +128,7 @@ export async function mountCompanion(panel: HTMLButtonElement, signal: AbortSign
       ctx.restore();
     }
     const jump = move && burst ? Math.sin((age / 850) * Math.PI) : 0;
-    const grip = move ? 1 - Math.exp(-dt / 155) : 1;
+    const grip = visited && move ? 1 - Math.exp(-dt / 155) : 1;
     bank += (clamp(lookX * 0.84 + dx * 0.008, -1, 1) - bank) * grip;
     lift += (clamp(lookY * 0.79 - dy * 0.01, -1, 1) - lift) * grip;
     // Slow frames must still show the eyelids closing and reopening.

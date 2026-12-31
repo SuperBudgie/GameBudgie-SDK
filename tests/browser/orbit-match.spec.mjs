@@ -69,7 +69,11 @@ test("cancel and pause release selection and restore panning", async ({ page }) 
   await page.mouse.up();
   await select(1);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
+  // The host toggles its menu before the iframe receives the playback message.
+  const scene = game.locator("#scene");
+  await expect(scene).toHaveAttribute("data-paused", "true");
   await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await expect(scene).toHaveAttribute("data-paused", "false");
   await expect(piece(1)).toHaveClass("piece");
   const [x, y] = await center(board);
   await page.mouse.move(x, y);
