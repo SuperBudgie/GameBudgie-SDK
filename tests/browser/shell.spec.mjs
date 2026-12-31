@@ -406,6 +406,9 @@ test("the companion loads only for a visible desktop slot and releases its canva
   await expect(layers).toHaveCount(2);
   // Measure the rendered sprite center so a size change alone cannot pass the test.
   const flight = layers.last();
+  await panel.focus();
+  // Let the initial parked frame finish before observing keyboard-driven draws.
+  await flight.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
   await flight.evaluate((canvas) => {
     const context = canvas.getContext("2d");
     const draw = context.drawImage.bind(context);
@@ -414,7 +417,6 @@ test("the companion loads only for a visible desktop slot and releases its canva
       canvas.dataset.center = String(x + width / 2);
     };
   });
-  await panel.focus();
   await page.keyboard.press("ArrowRight");
   await expect(flight).toHaveAttribute("data-center", /.+/);
   const right = Number(await flight.getAttribute("data-center"));
