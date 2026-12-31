@@ -140,6 +140,8 @@ test("create, validate and build produce portable static files", async () => {
     run("validate", "demo");
     run("build", "--platform", "web", "demo", "site");
     const shell = await readFile(join(cwd, "site/index.html"), "utf8");
+    const mascot = await readFile("src/assets/images/mascot.webp", "base64");
+    assert.ok(shell.includes(`rel="icon" type="image/webp" href="data:image/webp;base64,${mascot}"`));
     assert.ok(shell.includes("<title>Demo</title>"));
     assert.ok(shell.includes('data-game-base="./game/"'));
     assert.ok(shell.includes('from "./_sdk/player.js"'));
