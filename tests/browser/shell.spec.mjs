@@ -33,13 +33,19 @@ test("menu keeps audio and lifecycle separate from the persistent share action",
   await expect(button("Restart")).toBeInViewport();
   await page.evaluate(() => {
     Object.defineProperty(navigator, "share", { value: undefined });
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} } });
+    window.open = (url) => {
+      window.destination = url;
+      return null;
+    };
     window.player.setLocale("es");
   });
   await button("Compartir").click();
   await expect(button("Continuar")).toBeHidden();
   await expect(button("Compartir")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Enlace copiado" })).toBeInViewport();
+  await button("Telegram").click();
+  expect(await page.evaluate(() => window.destination)).toBe(
+    "https://t.me/share/url?url=" + encodeURIComponent(page.url()),
+  );
   await page.evaluate(() => window.player.setLocale("en"));
   await button("Menu").click();
   await page.setViewportSize({ width: 740, height: 360 });

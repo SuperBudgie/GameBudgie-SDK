@@ -138,7 +138,7 @@ test("default build plays from a single local file while offline", async ({ page
     await expect(page).toHaveTitle("Demo");
     const close = page.locator(".bar .close");
     await expect(close).toBeHidden();
-    await expect(page.locator(".metadata .share")).toBeVisible();
+    await expect(page.locator(".metadata .share")).toBeHidden();
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
       "Play Demo in your browser.",

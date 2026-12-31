@@ -61,7 +61,7 @@ Run `gamebudgie build [source] [output] [--platform html|web|gamebudgie]` with t
 
 Standalone builds allow only inline JSON data scripts inside `<template>`. Keep executable code in the main module so shared dependencies initialize once. Use `build --platform web` if templates need their own scripts.
 
-The standalone HTML embeds the same player and toolbar as dev and web builds. Fullscreen toggles the entire player when the browser allows it. Share offers the embedded HTML file through the native share sheet when supported. Otherwise the host offers Save a copy so the player can send the file manually. Hosted games share their URL. Use embedded HTML only for trusted game code. Use one external module entry, relative imports, linked CSS, and local media referenced in HTML, CSS or literal `new URL("./asset.png", import.meta.url)` expressions. Stylesheet links retain their media rules and attributes. Use build --platform web for stylesheets with integrity hashes because bundling changes the CSS bytes. The standard manifest fetch is embedded. Dynamic requests, external services and generated URLs may still require a server. Test offline before sharing. Browser persistence on file URLs varies. Use web for projects needing HTTP or separate resources. The CLI never overwrites an existing output. ZIP and HTML assembly use memory proportional to the game size.
+The standalone HTML embeds the same player and toolbar as dev and web builds. Fullscreen toggles the entire player when the browser allows it. Share opens the native share sheet or a choice of social platforms for HTTP(S) games. Local files hide Share because they have no public link. Use embedded HTML only for trusted game code. Use one external module entry, relative imports, linked CSS, and local media referenced in HTML, CSS or literal `new URL("./asset.png", import.meta.url)` expressions. Stylesheet links retain their media rules and attributes. Use build --platform web for stylesheets with integrity hashes because bundling changes the CSS bytes. The standard manifest fetch is embedded. Dynamic requests, external services and generated URLs may still require a server. Test offline before sharing. Browser persistence on file URLs varies. Use web for projects needing HTTP or separate resources. The CLI never overwrites an existing output. ZIP and HTML assembly use memory proportional to the game size.
 
 The previous export, pack and preview commands have been removed. Open the HTML directly or serve the web directory over HTTP.
 
@@ -285,8 +285,7 @@ shareButton.onclick = async () => {
 Use `game.share()` for a plain game link. The player owns the localized title and URL.
 Game requests require confirmation in the player before native sharing or clipboard access.
 Text is optional (2,000 UTF-16 units maximum). Optional PNG, JPEG or WebP blobs up to 5 MiB are
-attached when supported. Clipboard fallback copies text and the link. Local standalone builds share
-the HTML file instead of an image when supported and never copy a file path.
+attached when supported. Clipboard fallback copies text and the link. Local files return `unavailable`.
 Outcomes are `shared`, `copied`, `cancelled`, `unavailable` or `failed`.
 
 ```js
