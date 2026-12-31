@@ -192,11 +192,32 @@ export class GamePlayer extends EventTarget {
       fallback: createWordmark(),
       cover: media("cover"),
       clip: media("video"),
-      onPlay: () => this.play(),
+      onPlay: (event) => {
+        // Request while the tap still has transient activation. Playback must
+        // proceed immediately even if the browser delays or denies fullscreen.
+        if (
+          event.isTrusted &&
+          matchMedia("(pointer: coarse)").matches &&
+          document.fullscreenEnabled &&
+          !document.fullscreenElement
+        ) {
+          void this.enterMobileFullscreen();
+        }
+        this.play();
+      },
       onFullscreen: () => this.fullscreenButton.click(),
       audio: this.state.audio,
       setAudio: (value) => this.setAudio(value),
     });
+  }
+
+  /** Automatic entry is optional in embedded browsers and permission-restricted frames. */
+  private async enterMobileFullscreen(): Promise<void> {
+    try {
+      await this.host.requestFullscreen();
+    } catch {
+      // Keep the windowed shell and its manual fullscreen control available.
+    }
   }
 
   /** Exit fullscreen in place or let the host close the shell. */

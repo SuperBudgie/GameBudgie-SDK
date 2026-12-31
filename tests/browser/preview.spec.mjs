@@ -77,6 +77,67 @@ test("dismissing the preview menu from the panel keeps the game paused", async (
   expect(await page.evaluate(() => window.starts)).toBe(0);
 });
 
+// Simulate a host that does not grant fullscreen to its embedded player.
+async function disableFullscreen(page) {
+  await page.evaluate(() => Object.defineProperty(document, "fullscreenEnabled", { value: false }));
+}
+
+test("Play requests fullscreen only on touch-first devices and tolerates denial", async ({ page }, info) => {
+  await openPreview(page);
+  const mobile = info.project.name === "mobile-chromium";
+  await page.evaluate(() => {
+    window.requests = 0;
+    Object.defineProperty(document, "fullscreenEnabled", { value: true });
+    Element.prototype.requestFullscreen = async function () {
+      window.requests++;
+      throw new DOMException("Permission denied", "NotAllowedError");
+    };
+  });
+  const play = page.getByRole("button", { name: "Play game" });
+  if (mobile) await play.tap();
+  else await play.click();
+  await expect.poll(() => page.evaluate(() => window.starts)).toBe(1);
+  expect(await page.evaluate(() => window.requests)).toBe(mobile ? 1 : 0);
+  await expect(page.locator(".details")).toBeVisible();
+});
+
+test("mobile fullscreen exits to the same game and stays windowed on resume", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile-chromium");
+  await openPreview(page);
+  await page.evaluate(() => {
+    window.requests = 0;
+    window.outcome = document.fullscreenEnabled ? "pending" : "disabled";
+    const request = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = function (...args) {
+      window.requests++;
+      const result = request.apply(this, args);
+      result.then(
+        () => (window.outcome = "entered"),
+        (error) => (window.outcome = error.name),
+      );
+      return result;
+    };
+  });
+  await page.getByRole("button", { name: "Play game" }).tap();
+  await expect.poll(() => page.evaluate(() => window.starts)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.outcome)).not.toBe("pending");
+  const outcome = await page.evaluate(() => window.outcome);
+  // Browser policy can reject a real tap even with fullscreenEnabled set.
+  if (outcome !== "entered") {
+    expect(["disabled", "NotAllowedError", "SecurityError", "TypeError"]).toContain(outcome);
+    await expect(page.locator(".details")).toBeVisible();
+    return;
+  }
+  await expect(page.locator(".details")).toBeHidden();
+  await page.getByRole("button", { name: "Exit fullscreen" }).tap();
+  await expect(page.locator(".details")).toBeVisible();
+  await expect(page.locator(".preview")).toHaveCount(0);
+  await page.locator(".menu").tap();
+  await page.getByRole("button", { name: "Resume", exact: true }).tap();
+  await expect.poll(() => page.evaluate(() => window.player.playing)).toBe(true);
+  expect(await page.evaluate(() => window.requests)).toBe(1);
+});
+
 test("portrait clip pauses and resumes independently of gameplay", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -111,6 +172,7 @@ test("portrait clip pauses and resumes independently of gameplay", async ({ page
   await menu.click();
   await page.locator(".transport :is(.muted, .sound)").click();
   const muted = await video.evaluate((el) => el.muted);
+  await disableFullscreen(page);
   const title = await page.locator(".title").boundingBox();
   await page.getByRole("button", { name: "Play game" }).click();
   expect(await page.locator(".title").boundingBox()).toEqual(title);
@@ -191,6 +253,7 @@ test("the exported shell can move the runtime to another origin and close direct
   await page.evaluate(() =>
     document.querySelector("#player").addEventListener("gameplaystart", () => (window.started = true)),
   );
+  await disableFullscreen(page);
   await play.click();
   await expect.poll(() => page.evaluate(() => window.started)).toBe(true);
   await page.getByRole("button", { name: "Menu", exact: true }).click();

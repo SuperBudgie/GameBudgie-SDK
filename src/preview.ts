@@ -6,7 +6,7 @@ interface PreviewOptions {
   cover: string | undefined;
   clip: string | undefined;
   onFullscreen: () => void;
-  onPlay: () => void;
+  onPlay: (event: MouseEvent) => void;
   audio: AudioState;
   setAudio: (value: AudioState) => void;
 }

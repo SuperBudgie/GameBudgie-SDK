@@ -331,7 +331,10 @@ Move instructions and statistics into dialogs when space is limited.
 
 Check at least 640 × 360, 960 × 540, 360 × 640 and 844 × 390.
 
-Fullscreen is opt-in. Its floating Close exits fullscreen without
+On devices with a coarse primary pointer, tapping **Play game** requests fullscreen
+for the player. Playback starts immediately, even if fullscreen is unavailable or denied.
+Desktop play, autoplay, programmatic play and resume leave the current display mode unchanged.
+The floating Close exits fullscreen without
 reloading the game. Reserve the upper end corner for Menu and Close in fullscreen.
 
 Menu adjusts volume and mute during preview. Opening it during gameplay also pauses the
