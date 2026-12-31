@@ -17,19 +17,28 @@ for (const [port, target] of [
       );
     await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
     // A drag moves board content with the pointer or increases orbit yaw.
-    const bounds = await game.locator("#scene").boundingBox();
-    const startX = bounds.x + bounds.width / 2;
-    const startY = bounds.y + bounds.height / 2;
+    const surface = game.locator("#scene");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    // The game consumes pointer deltas in its animation loop. Let the previous
+    // gesture finish before sampling the baseline for the opposite direction.
+    const nextFrame = () =>
+      surface.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
     const position = () =>
       scene.evaluate((el, parking) => {
         const rect = el.getBoundingClientRect();
         return [parking ? Number(el.dataset.yaw) : rect.x, rect.y];
       }, parking);
     for (const sign of [-1, 1]) {
-      await page.mouse.move(startX, startY);
+      // Locator hover waits for a stable, hit-testable scene inside the iframe.
+      await surface.hover();
+      await nextFrame();
+      const bounds = await surface.boundingBox();
+      const startX = bounds.x + bounds.width / 2;
+      const startY = bounds.y + bounds.height / 2;
       const [x, y] = await position();
       await page.mouse.down();
       try {
+        await nextFrame();
         await page.mouse.move(startX + sign * 30, startY + sign * 20, { steps: 4 });
         await expect
           .poll(async () => {
