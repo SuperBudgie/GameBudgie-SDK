@@ -241,6 +241,8 @@ test("the exported shell can move the runtime to another origin and close direct
     .poll(async () => ({ errors, events: await page.evaluate(() => window.events) }))
     .toMatchObject({ errors: [], events: expect.arrayContaining(["ready"]) });
   await expect(page).toHaveTitle("Orbit Match");
+  // The original controller shell has no companion assets for this remote game.
+  await expect(page.locator(".companion")).toBeDisabled();
   const play = page.getByRole("button", { name: "Play game", exact: true });
   await expect(play).toBeVisible();
   const mask = await play.evaluate((button) => getComputedStyle(button, "::before").maskImage);

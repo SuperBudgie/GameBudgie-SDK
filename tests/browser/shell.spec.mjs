@@ -373,3 +373,68 @@ test("touch labels update in place without resizing controls", async ({ page }) 
   ]);
   expect(result.after).toEqual(result.before);
 });
+
+test("the companion loads only for a visible desktop slot and releases its canvases", async ({
+  page,
+}, info) => {
+  // Keep the GPU idle between keyboard steps, including under software WebGL.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const requests = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/_sdk/companion/index.js")) requests.push(request.url());
+  });
+  await page.setViewportSize({ width: 820, height: 700 });
+  await page.goto("http://127.0.0.1:4175/");
+  const panel = page.locator(".companion");
+  await expect(panel).toBeAttached();
+  await expect(panel).toBeHidden();
+  expect(requests).toHaveLength(0);
+  if (info.project.name === "mobile-chromium") return;
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(panel).toBeVisible();
+  await expect.poll(() => requests.length).toBe(1);
+  const supported = await page.evaluate(
+    () => !!window.DecompressionStream && !!document.createElement("canvas").getContext("webgl2"),
+  );
+  if (!supported) {
+    await expect(panel).toBeDisabled();
+    return;
+  }
+  await expect(panel).toBeEnabled({ timeout: 15000 });
+  const layers = panel.locator("canvas");
+  await expect(layers).toHaveCount(2);
+  // Measure the rendered sprite center so a size change alone cannot pass the test.
+  const flight = layers.last();
+  await panel.focus();
+  // Let the initial parked frame finish before observing keyboard-driven draws.
+  await flight.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
+  await flight.evaluate((canvas) => {
+    const context = canvas.getContext("2d");
+    const draw = context.drawImage.bind(context);
+    context.drawImage = (sprite, x, y, width, height) => {
+      draw(sprite, x, y, width, height);
+      canvas.dataset.center = String(x + width / 2);
+    };
+  });
+  await page.keyboard.press("ArrowRight");
+  await expect(flight).toHaveAttribute("data-center", /.+/);
+  const right = Number(await flight.getAttribute("data-center"));
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => Number(await flight.getAttribute("data-center"))).toBeLessThan(right);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".menu")).toHaveAttribute("aria-expanded", "false");
+  await page.setViewportSize({ width: 820, height: 700 });
+  await expect(layers).toHaveCount(0);
+});
+
+test("the static companion remains when the optional scene cannot load", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile-chromium");
+  await page.route("**/_sdk/companion/index.js", (route) => route.abort());
+  const missing = page.waitForEvent("requestfailed", (r) => r.url().endsWith("/_sdk/companion/index.js"));
+  await page.goto("http://127.0.0.1:4175/");
+  await missing;
+  await expect(page.locator(".companion")).toHaveCSS("background-image", /data:image\/webp/);
+  await page.locator(".menu").click();
+  await expect(page.locator(".resume")).toBeEnabled();
+});

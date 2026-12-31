@@ -157,8 +157,11 @@ test("create, validate and build produce portable static files", async () => {
     ])
       assert.ok((await stat(join(cwd, file))).isFile());
     await assert.rejects(stat(join(cwd, "site/game/_sdk/cli")), { code: "ENOENT" });
+    await assert.rejects(stat(join(cwd, "site/_sdk/companion")), { code: "ENOENT" });
     const archive = unzipSync(await readFile(join(cwd, "package.zip")));
     assert.ok(!Object.keys(archive).some((name) => name.startsWith("_sdk/cli/")));
+    assert.ok(!Object.keys(archive).some((name) => name.includes("/companion/")));
+    await assert.rejects(stat(join(cwd, "site/game/_sdk/src/companion")), { code: "ENOENT" });
     assert.equal(JSON.parse(await readFile(join(cwd, "site/game/game.json"), "utf8")).id, manifest.id);
     assert.equal(JSON.parse(Buffer.from(archive["game.json"]).toString()).id, manifest.id);
     assert.deepEqual(await readFile(join(cwd, "site/_sdk/LICENSE")), await readFile("LICENSE"));
@@ -616,4 +619,25 @@ test("preview files are required across exporters and inlined in standalone HTML
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
+});
+
+test("standalone HTML and web builds include the Blender mesh for companion games", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "gb-companion-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const root = join(cwd, "demo");
+  await cp("templates/canvas", root, { recursive: true });
+  const mesh = (await readFile("src/assets/companion/budgie.gz", "base64")).slice(0, 80);
+  const build = async (output) => {
+    execFileSync(process.execPath, [cli, "build", "demo", output], { cwd, stdio: "pipe" });
+    return readFile(join(cwd, output), "utf8");
+  };
+  assert.ok(!(await build("controller.html")).includes(mesh));
+  const path = join(root, "game.json");
+  const manifest = JSON.parse(await readFile(path, "utf8"));
+  delete manifest.input;
+  delete manifest.translations;
+  await writeFile(path, JSON.stringify(manifest));
+  assert.ok((await build("pointer.html")).includes(mesh));
+  execFileSync(process.execPath, [cli, "build", "--platform", "web", "demo", "site"], { cwd });
+  assert.ok((await readFile(join(cwd, "site/_sdk/companion/index.js"), "utf8")).includes(mesh));
 });

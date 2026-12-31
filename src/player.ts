@@ -90,6 +90,7 @@ export class GamePlayer extends EventTarget {
   private readonly title = document.createElement("h2");
   private readonly description = document.createElement("p");
   private readonly language = document.createElement("select");
+  private companion?: HTMLButtonElement;
   private readonly controller: Controller;
   private readonly menu = document.createElement("button");
   private readonly tools = document.createElement("div");
@@ -292,15 +293,67 @@ export class GamePlayer extends EventTarget {
     if (this.controller.root.hidden) {
       const companion = document.createElement("slot");
       companion.name = "companion";
-      const fallback = document.createElement("div");
-      fallback.className = "companion";
-      fallback.setAttribute("aria-hidden", "true");
+      const fallback = this.createCompanion();
+      this.companion = fallback;
       companion.append(fallback);
       sidebar.append(companion);
     } else sidebar.append(this.controller.root);
     this.shell.append(this.bar, stage, sidebar, details, this.toast);
     shadow.append(style, this.shell);
     root.append(this.host);
+  }
+
+  /** Keep model downloads and GPU resources scoped to a visible desktop panel. */
+  private createCompanion(): HTMLButtonElement {
+    const panel = document.createElement("button");
+    panel.type = "button";
+    panel.className = "companion";
+    panel.disabled = true;
+    // A controller-only export has no scene module, even when repointed to a pointer game.
+    if (this.options.root.dataset.companion === "static") return panel;
+    const { signal } = this.abort;
+    let visible = false;
+    let scene: AbortController | undefined;
+    const stop = () => {
+      scene?.abort();
+      scene = undefined;
+    };
+    const sync = () => {
+      if (signal.aborted || !visible || !panel.clientWidth || document.hidden) {
+        stop();
+        return;
+      }
+      if (scene) return;
+      scene = new AbortController();
+      const lifetime = scene.signal;
+      // Custom slot content, fullscreen and compact layouts hide the fallback.
+      // A missing chunk or unsupported GPU leaves the static poster in place.
+      void import("./companion/index.js")
+        .then(({ mountCompanion }) => (lifetime.aborted ? undefined : mountCompanion(panel, lifetime)))
+        .catch(() => {
+          if (scene?.signal === lifetime) stop();
+        });
+    };
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries.at(-1)?.isIntersecting === true;
+      sync();
+    });
+    // A display:none ancestor can leave an edge-intersecting zero-size box.
+    const size = new ResizeObserver(sync);
+    size.observe(panel);
+    observer.observe(panel);
+    document.addEventListener("visibilitychange", sync, { signal });
+    panel.addEventListener("webglcontextlost", stop, { capture: true, signal });
+    signal.addEventListener(
+      "abort",
+      () => {
+        size.disconnect();
+        observer.disconnect();
+        stop();
+      },
+      { once: true },
+    );
+    return panel;
   }
 
   private setPlaying(active: boolean) {
@@ -756,6 +809,7 @@ export class GamePlayer extends EventTarget {
       localeChain(this.state.locale).find((tag) =>
         Array.from(this.language.options).some((option) => option.value === tag),
       ) ?? "en";
+    if (this.companion) this.companion.setAttribute("aria-label", messages.flight);
     this.controller.update(metadata.input, messages);
     this.controller.setState(
       { ready: this.ready, paused: this.state.paused, preview: !!this.preview },

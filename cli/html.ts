@@ -9,7 +9,7 @@ import { parse, serialize, type DefaultTreeAdapterMap } from "parse5";
 import { isSvgImage, normalizeImageSets } from "../platforms/resources.js";
 import { validateManifest } from "../src/protocol.js";
 import { fileURLToPath } from "node:url";
-import { renderShell } from "../platforms/web/exporter.js";
+import { renderShell, usesCompanion } from "../platforms/web/exporter.js";
 import { within } from "../platforms/shared.js";
 
 const media: Record<string, string> = {
@@ -252,8 +252,8 @@ export async function singleHtml(root: string) {
   const result = await build({
     stdin: {
       contents: `
-      import {createPlayer} from "./_sdk/player.js";
-      import {localizedGame} from "./_sdk/i18n.js";
+      import {createPlayer} from "./player.js";
+      import {localizedGame} from "./i18n.js";
       const manifest=JSON.parse(${JSON.stringify(manifest)});
       const embeddedHtml=${JSON.stringify(serialize(doc))};
       const page=localizedGame(manifest,navigator.language);
@@ -262,8 +262,22 @@ export async function singleHtml(root: string) {
       createPlayer({root:document.querySelector("#player"),manifest,
         gameBase:new URL("./",location.href),trustedLocal:true,embeddedHtml,embeddedPreview:${JSON.stringify(embeddedPreview)}});
     `,
-      resolveDir: root,
+      resolveDir: fileURLToPath(new URL("../src/", import.meta.url)),
     },
+    // Controller games never mount the companion. Exclude the scene from
+    // these single-file exports instead of embedding an unused mesh.
+    plugins: !usesCompanion(metadata)
+      ? [
+          {
+            name: "omit-companion",
+            setup(builder) {
+              builder.onLoad({ filter: /[/\\]companion[/\\]index\.js$/ }, () => ({
+                contents: "export function mountCompanion() {}",
+              }));
+            },
+          },
+        ]
+      : [],
     write: false,
     bundle: true,
     format: "esm",
