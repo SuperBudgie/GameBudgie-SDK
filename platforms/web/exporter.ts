@@ -6,7 +6,11 @@ import { copyGame, validateLayout } from "../shared.js";
 
 /** Render the English metadata before JavaScript selects a browser locale. */
 export async function renderShell(path: string, manifest: GameManifest): Promise<string> {
-  const shell = await readFile(path, "utf8");
+  const template = await readFile(path, "utf8");
+  // A host can redirect this shell to a different manifest after export.
+  const shell = usesCompanion(manifest)
+    ? template
+    : template.replace('<main id="player"', '<main id="player" data-companion="static"');
   const escape = (value: string) =>
     value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   return shell.replace(

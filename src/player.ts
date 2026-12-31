@@ -309,6 +309,8 @@ export class GamePlayer extends EventTarget {
     panel.type = "button";
     panel.className = "companion";
     panel.disabled = true;
+    // A controller-only export has no scene module, even when repointed to a pointer game.
+    if (this.options.root.dataset.companion === "static") return panel;
     const { signal } = this.abort;
     let visible = false;
     let scene: AbortController | undefined;
